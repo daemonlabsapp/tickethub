@@ -22,6 +22,15 @@ class Settings
     /** Cache of decrypted values, keyed by skey. */
     private static ?array $cache = null;
 
+    /**
+     * Forget the cached values so the next read goes to the database. A web
+     * request never needs this; long-lived processes (tests, CLI loops) do.
+     */
+    public static function flush(): void
+    {
+        self::$cache = null;
+    }
+
     public static function all(): array
     {
         if (self::$cache === null) {

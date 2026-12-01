@@ -55,6 +55,11 @@ abstract class FeatureTestCase extends CIUnitTestCase
         // cache instance; rebind it to the fresh MockCache injected by setUp().
         Services::resetSingle('throttler');
 
+        // Settings caches values in a static for the life of the process; the
+        // database was just reset, so a previous test's settings (an SSO policy,
+        // say) must not leak into this one.
+        \App\Libraries\Settings::flush();
+
         // Every seeded account must change its password at first sign-in. That is
         // right for a demo and wrong for nearly every test, so lift it here; tests
         // that exercise the flag set it again explicitly.
