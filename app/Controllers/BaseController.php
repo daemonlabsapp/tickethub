@@ -29,6 +29,10 @@ abstract class BaseController extends Controller
         $this->db      = db_connect();
         $this->session = session();
 
+        if (\App\Filters\SessionUser::isLeakedApiSession($this->session)) {
+            $this->session->destroy();
+            $_SESSION = [];
+        }
         if (! $this->session->get('user_id')) {
             $this->tryRememberedLogin();
         }

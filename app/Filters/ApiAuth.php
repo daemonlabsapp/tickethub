@@ -2,6 +2,7 @@
 
 namespace App\Filters;
 
+use App\Libraries\StatelessSession;
 use CodeIgniter\Filters\FilterInterface;
 use CodeIgniter\HTTP\RequestInterface;
 use CodeIgniter\HTTP\ResponseInterface;
@@ -13,10 +14,12 @@ use CodeIgniter\HTTP\ResponseInterface;
  * scope rather than being an anonymous superuser. The token is only ever stored
  * hashed; the lookup is by hash, so a leaked database yields nothing usable.
  *
- * The session is used purely as an in-request carrier for user_id/role so the
- * controllers work unchanged; it is destroyed again in after() and no session
- * cookie ever leaves the server, so an API token can never turn into a browser
- * login.
+ * The caller is carried in session() so the controllers work unchanged, but
+ * on API routes that session is App\Libraries\StatelessSession: in memory
+ * only, never stored, never sent as a cookie. So an API token can never turn
+ * into a browser login — not even when a controller throws and after filters
+ * are skipped, which is how the previous store-then-destroy approach leaked a
+ * fully signed-in session cookie on 500 responses.
  */
 class ApiAuth implements FilterInterface
 {
@@ -25,6 +28,10 @@ class ApiAuth implements FilterInterface
 
     public function before(RequestInterface $request, $arguments = null)
     {
+        // First, before anything can touch session(): API requests get a
+        // request-only session with no storage and no cookie.
+        StatelessSession::install();
+
         $header = (string) $request->getHeaderLine('Authorization');
         if (! preg_match('/^Bearer\s+(\S+)$/i', $header, $m)) {
             return $this->deny('Missing bearer token', 401);
@@ -69,11 +76,8 @@ class ApiAuth implements FilterInterface
 
     public function after(RequestInterface $request, ResponseInterface $response, $arguments = null)
     {
-        // The session only ever lived for this request.
-        $session = session();
-        if ($session->get('api_token')) {
-            $session->destroy();
-        }
+        // Belt and braces: nothing should have queued a session cookie, but if
+        // anything did, it must not leave on an API response.
         $this->stripSessionCookie($response);
     }
 
