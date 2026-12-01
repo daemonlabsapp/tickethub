@@ -169,7 +169,9 @@ final class AuthTest extends FeatureTestCase
         // fresh cache service after a request, so cache() afterwards reads elsewhere.
         $cache = cache();
         $this->postForm('login', ['email' => self::AGENT_EMAIL, 'password' => 'wrong-once'])->assertRedirectTo('/login');
-        $this->assertSame(1, (int) $cache->get($key));
+        $this->assertSame(1, (int) $cache->get($key), 'cache ' . $cache::class . ' / service ' . service('cache')::class . ' holds: '
+            . json_encode(array_keys((array) $cache->getCacheInfo())) . ' audit: '
+            . json_encode(array_column($this->db->table('audit_log')->select('action')->get()->getResultArray(), 'action')));
 
         $this->postForm('login', ['email' => self::AGENT_EMAIL, 'password' => self::DEMO_PASSWORD])->assertSessionHas('user_id');
         $this->assertNull($cache->get($key));
