@@ -165,11 +165,14 @@ final class AuthTest extends FeatureTestCase
     public function testFailureCountResetsOnSuccess(): void
     {
         $key = 'loginfail_' . md5(self::AGENT_EMAIL);
+        // Hold the instance the requests use: the test harness may hand out a
+        // fresh cache service after a request, so cache() afterwards reads elsewhere.
+        $cache = cache();
         $this->postForm('login', ['email' => self::AGENT_EMAIL, 'password' => 'wrong-once'])->assertRedirectTo('/login');
-        $this->assertSame(1, (int) cache($key));
+        $this->assertSame(1, (int) $cache->get($key));
 
         $this->postForm('login', ['email' => self::AGENT_EMAIL, 'password' => self::DEMO_PASSWORD])->assertSessionHas('user_id');
-        $this->assertNull(cache($key));
+        $this->assertNull($cache->get($key));
     }
 
     /**
