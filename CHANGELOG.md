@@ -8,6 +8,12 @@ Upgrade notes for operators live in [docs/UPGRADING.md](docs/UPGRADING.md).
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-01
+
+The first tagged release, and the first with published Docker images. It
+includes everything listed under 1.0.0 below, which was never tagged or
+published on its own.
+
 ### Added
 
 - **SAML 2.0 single sign-on** — alongside Entra ID, generic OIDC and LDAP.
@@ -112,9 +118,22 @@ Upgrade notes for operators live in [docs/UPGRADING.md](docs/UPGRADING.md).
 
 ### Security
 
+- **CodeIgniter upgraded from 4.7.4 to 4.7.6.** That covers ten framework
+  advisories, including a SQL injection through named bind placeholders in
+  the Query Builder and `$db->query()` (GHSA-25rf-99hr-7pmr). TicketHub does
+  not use the affected upload validation, Parser or `sanitize_filename`
+  paths, but the Query Builder is used everywhere. The new
+  `View::$restrictParserConditionals` hardening option is turned on.
+- **An API token could become a full browser session.** When an API call
+  failed with a server error, the response carried a cookie for a real,
+  signed-in session: the token's user, with no two-factor prompt. API
+  requests now use a request-only session that is never stored and never
+  sent as a cookie. Any stored session still carrying an API marker is
+  rejected, which also logs out sessions created this way before the fix.
+
 ## [1.0.0] - 2026-09-22
 
-First public release. TicketHub is a self-hosted IT service desk built on
+Not tagged or published on its own; ships as part of 1.1.0. TicketHub is a self-hosted IT service desk built on
 CodeIgniter 4 and MySQL/MariaDB: one PHP application, no build step, no
 queue workers.
 
@@ -176,5 +195,5 @@ queue workers.
   every seeded account.
 - API responses never carry a session cookie; tokens are stored hashed.
 
-[Unreleased]: https://github.com/<org>/tickethub/compare/v1.0.0...HEAD
-[1.0.0]: https://github.com/<org>/tickethub/releases/tag/v1.0.0
+[Unreleased]: https://github.com/iamtherealtim/tickethub/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/iamtherealtim/tickethub/releases/tag/v1.1.0

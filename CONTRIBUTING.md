@@ -13,7 +13,7 @@ Requirements: PHP 8.3+ with `intl`, `mbstring`, `mysqli`, `curl`, `openssl`,
 and Composer (for the test tooling only — the framework is vendored in `system/`).
 
 ```bash
-git clone https://github.com/<org>/tickethub.git && cd tickethub
+git clone https://github.com/iamtherealtim/tickethub.git && cd tickethub
 composer install                     # PHPUnit, php-cs-fixer, coding standard
 cp env .env                          # CI_ENVIRONMENT = development, database.default.*
 php spark key:generate               # encryption.key
