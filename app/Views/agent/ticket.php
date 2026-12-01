@@ -170,7 +170,7 @@ $propForm = static function (string $field, string $value, array $opts) use ($ba
               class="w-full text-[13.5px] leading-relaxed resize-y border-0 focus:ring-0 outline-hidden placeholder:text-faint bg-transparent"></textarea>
             <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-line">
               <label class="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg border border-line text-[12.5px] text-muted hover:bg-canvas cursor-pointer">
-                <?= th_icon('clip', 'w-3.5 h-3.5') ?>Attach<input type="file" name="files[]" multiple class="hidden" onchange="this.parentNode.querySelector('span').textContent = this.files.length + ' file(s)'"><span></span></label>
+                <?= th_icon('clip', 'w-3.5 h-3.5') ?>Attach<input type="file" name="files[]" multiple class="hidden" data-file-count><span></span></label>
               <label class="inline-flex items-center gap-1.5 text-[12.5px] text-muted ml-1"><input type="checkbox" name="resolve_on_send" value="1" class="w-[15px] h-[15px] rounded-sm border-line"> Resolve on send</label>
               <div class="flex-1"></div>
               <span class="text-[11.5px] text-faint hidden sm:block">Ctrl ↵ to send</span>

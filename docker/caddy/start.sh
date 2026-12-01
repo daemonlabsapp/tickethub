@@ -37,6 +37,12 @@ DOMAIN=$(printf '%s' "${TICKETHUB_DOMAIN:-}" | tr 'A-Z' 'a-z' | sed -e 's#^[a-z]
 MODE=$(printf '%s' "${TICKETHUB_TLS:-auto}" | tr 'A-Z' 'a-z')
 PROVIDER=$(printf '%s' "${TICKETHUB_DNS_PROVIDER:-}" | tr 'A-Z' 'a-z')
 EMAIL="${TICKETHUB_ACME_EMAIL:-}"
+if [ -n "$EMAIL" ] && ! printf '%s' "$EMAIL" | grep -Eq '^[^[:space:]{}"]+@[^[:space:]{}"]+$'; then
+    fail "TICKETHUB_ACME_EMAIL=\"${EMAIL}\" is not an email address."
+fi
+for f in "${TICKETHUB_CERT_FILE:-tls.crt}" "${TICKETHUB_KEY_FILE:-tls.key}"; do
+    printf '%s' "$f" | grep -Eq '^[A-Za-z0-9._-]+$' || fail "Certificate file names must be plain names inside certs/ (got \"${f}\")."
+done
 
 if [ -n "$DOMAIN" ] && ! printf '%s' "$DOMAIN" | grep -Eq '^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$'; then
     fail "TICKETHUB_DOMAIN=\"${TICKETHUB_DOMAIN}\" is not a valid host name (example: helpdesk.example.com)."
@@ -127,10 +133,16 @@ else
         ;;
     upstream)
         UP="${TICKETHUB_UPSTREAM_PROXIES:-private_ranges}"
+        printf '%s' "$UP" | grep -Eq '^(private_ranges|[0-9A-Fa-f:./ ]+)$' \
+            || fail "TICKETHUB_UPSTREAM_PROXIES=\"${UP}\" must be IP addresses / CIDR ranges separated by spaces (or private_ranges)."
         log "HTTPS for ${DOMAIN}: terminated upstream; plain http on port 80, trusting X-Forwarded-* from ${UP}"
+        [ "$UP" = "private_ranges" ] && log "note: anything on a private network that can reach port 80 directly is trusted to say who the visitor is; set TICKETHUB_UPSTREAM_PROXIES to your proxy's address to narrow that."
+        # Strict: the visitor is the right-most address not in the trusted list,
+        # so a client cannot simply prepend a fake one through an appending proxy.
         GLOBAL="auto_https off
 	servers {
 		trusted_proxies static ${UP}
+		trusted_proxies_strict
 	}"
         SITE_ADDR=":80"
         ;;
@@ -167,7 +179,9 @@ fi
     echo "${SITE_ADDR} {"
     [ -n "$TLS" ] && printf '\t%s\n' "$TLS"
     printf '\tencode zstd gzip\n'
-    printf '\treverse_proxy app:80\n'
+    # Hand the app exactly one address: the visitor as Caddy resolved it. The
+    # app never sees (or has to parse) a chain a client could have padded.
+    printf '\treverse_proxy app:80 {\n\t\theader_up X-Forwarded-For {client_ip}\n\t}\n'
     echo "}"
 } > "$CADDYFILE"
 
@@ -183,15 +197,17 @@ if [ -n "$DOMAIN" ] && [ "$MODE" = "internal" ]; then
     (
         while :; do
             ROOT=/data/caddy/pki/authorities/local/root.crt
-            if [ -f "$ROOT" ] && ! cmp -s "$ROOT" /data/tickethub-root-ca.crt 2>/dev/null; then
-                cp "$ROOT" /data/tickethub-root-ca.crt.tmp && chmod 644 /data/tickethub-root-ca.crt.tmp \
-                    && mv /data/tickethub-root-ca.crt.tmp /data/tickethub-root-ca.crt
+            if [ -f "$ROOT" ] && ! cmp -s "$ROOT" /public/tickethub-root-ca.crt 2>/dev/null; then
+                cp "$ROOT" /public/tickethub-root-ca.crt.tmp && chmod 644 /public/tickethub-root-ca.crt.tmp \
+                    && mv /public/tickethub-root-ca.crt.tmp /public/tickethub-root-ca.crt
             fi
             sleep 30
         done
     ) &
 else
-    rm -f /data/tickethub-root-ca.crt
+    rm -f /public/tickethub-root-ca.crt
 fi
+# Older versions published the copy inside caddy_data, which is no longer shared.
+rm -f /data/tickethub-root-ca.crt
 
 exec caddy run --config "$CADDYFILE" --adapter caddyfile

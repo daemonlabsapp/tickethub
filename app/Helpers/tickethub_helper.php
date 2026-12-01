@@ -1204,7 +1204,27 @@ function th_asset_pdq(array $a): array
  * before any markup is produced, and the result still goes through
  * th_sanitize_html() so nothing the renderer missed can reach the page.
  */
+/** Quote nesting rendered as blockquotes; deeper ">" markers stay plain text. */
+const TH_MD_MAX_QUOTE_DEPTH = 5;
+
+/** Bodies longer than this (bytes) render as escaped plain text, never as Markdown. */
+const TH_MD_MAX_BYTES = 100_000;
+
 function th_markdown(string $md): string
+{
+    // A stored message is re-rendered on every view, so a pathological one
+    // (thousands of nested quotes, a huge paste) must stay cheap rather than
+    // take the ticket page down: size cap here, depth cap in the renderer, and
+    // the sanitizer runs once over the result instead of once per quote level.
+    if (strlen($md) > TH_MD_MAX_BYTES) {
+        return '<p>' . nl2br(esc($md), false) . '</p>';
+    }
+
+    return th_sanitize_html(th_markdown_render($md, 0));
+}
+
+/** th_markdown() without the final sanitizing pass; recursion for blockquotes. */
+function th_markdown_render(string $md, int $depth): string
 {
     $md = str_replace(["\r\n", "\r"], "\n", $md);
     if (trim($md) === '') {
@@ -1251,7 +1271,8 @@ function th_markdown(string $md): string
         }, $text);
         // Bare URLs become links too; replies are full of them.
         $text = preg_replace_callback('#(?<![\w"\'=/])(https?://[^\s<]+[^\s<.,;:!?)\]])#i', static fn ($m) => $keep('<a href="' . $m[1] . '" rel="noopener">' . $m[1] . '</a>'), $text);
-        $text = preg_replace('/\*\*(?=\S)(.+?)(?<=\S)\*\*/s', '<strong>$1</strong>', $text);
+        // No "*" inside bold: keeps this linear on input like "**a **a **a …".
+        $text = preg_replace('/\*\*(?=\S)([^*]+?)(?<=\S)\*\*/', '<strong>$1</strong>', $text);
         $text = preg_replace('/(?<![\w*])\*(?=\S)([^*\n]+?)(?<=\S)\*(?![\w*])/', '<em>$1</em>', $text);
         $text = preg_replace('/(?<![\w_])_(?=\S)([^_\n]+?)(?<=\S)_(?![\w_])/', '<em>$1</em>', $text);
 
@@ -1291,7 +1312,7 @@ function th_markdown(string $md): string
 
             continue;
         }
-        if (preg_match('/^>\s?(.*)$/', $trim)) {
+        if ($depth < TH_MD_MAX_QUOTE_DEPTH && preg_match('/^>\s?(.*)$/', $trim)) {
             $flush();
             $quote = [];
             while ($i < $n && preg_match('/^\s*>\s?(.*)$/', $lines[$i], $q)) {
@@ -1299,7 +1320,7 @@ function th_markdown(string $md): string
                 $i++;
             }
             $i--;
-            $out .= '<blockquote>' . th_markdown(implode("\n", $quote)) . '</blockquote>';
+            $out .= '<blockquote>' . th_markdown_render(implode("\n", $quote), $depth + 1) . '</blockquote>';
 
             continue;
         }
@@ -1342,7 +1363,7 @@ function th_markdown(string $md): string
         $out = preg_replace_callback('/\x1A(\d+)\x1A/', static fn ($m) => $stash[(int) $m[1]] ?? '', $out);
     }
 
-    return th_sanitize_html($out);
+    return $out;
 }
 
 /**
@@ -1382,4 +1403,15 @@ function th_att_visible(string|array|null $atts): array
     $list = is_string($atts) ? (json_decode($atts, true) ?: []) : ($atts ?? []);
 
     return array_values(array_filter($list, static fn ($a) => empty($a['inline'])));
+}
+
+/**
+ * JSON for embedding inside an inline <script>: "<", ">", "&" and quotes are
+ * escaped, so a value like "<!--<script>" (an uploaded file's name in a toast,
+ * a group name) can never change how the browser parses the script block, and
+ * invalid UTF-8 is replaced rather than turning the whole value into `false`.
+ */
+function th_js(mixed $value): string
+{
+    return (string) json_encode($value, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_INVALID_UTF8_SUBSTITUTE | JSON_UNESCAPED_UNICODE);
 }

@@ -10,6 +10,6 @@
     <p class="text-[12px] text-faint mt-3"><?= lang('Auth.logout.hint') ?></p>
   </form>
 </div>
-<script>document.getElementById('logoutForm').submit();</script>
+<script<?= \App\Libraries\Csp::attr() ?>>document.getElementById('logoutForm').submit();</script>
 </body>
 </html>

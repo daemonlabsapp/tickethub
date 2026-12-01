@@ -523,6 +523,9 @@ class TicketsController extends BaseController
                 if ($this->approvalBlocksStatus((int) $t['id'], $value)) {
                     return $fail('This request is still waiting on an approval — approve or reject it first');
                 }
+                if ($this->rejectedBlocksStatus($t, $value)) {
+                    return $fail('This request was rejected, so it stays closed — raise a new request instead');
+                }
                 $upd['status'] = $value;
                 $upd += $this->resolvedAtFor($t, $value, $now);
                 $upd = th_status_change($t, $upd);
@@ -648,6 +651,11 @@ class TicketsController extends BaseController
     public function reopen(string $code)
     {
         $t = $this->ticketScoped($code);
+        if ($t && $this->rejectedBlocksStatus($t, 'Open')) {
+            $this->toast('This request was rejected, so it stays closed — raise a new request instead', 'warn');
+
+            return redirect()->back();
+        }
         if ($t) {
             $this->db->transStart();
             $t = $this->lockTicket((int) $t['id']) ?? $t;
@@ -716,11 +724,22 @@ class TicketsController extends BaseController
      * approvals and links move across; anything that would now point at itself
      * or duplicate an existing row is dropped. The source row is deleted.
      */
-    private function mergeInto(int $srcId, array $tgt): void
+    /**
+     * Moves everything from the source ticket onto the target and deletes the
+     * source. Returns true when the two had different requesters: then the
+     * source's conversation arrives as internal notes (so the target's
+     * requester never sees another person's messages or attachments) and its
+     * watchers are not carried over (so they never receive the target's replies).
+     */
+    private function mergeInto(int $srcId, array $tgt): bool
     {
         $tgtId = (int) $tgt['id'];
+        $src   = $this->db->table('tickets')->select('requester_id')->where('id', $srcId)->get()->getRowArray();
+        $crossRequester = $src !== null && (int) $src['requester_id'] !== (int) $tgt['requester_id'];
         $this->db->query(
-            "UPDATE ticket_messages SET ticket_id = ?, kind = IF(kind='description','reply',kind) WHERE ticket_id = ?",
+            $crossRequester
+                ? "UPDATE ticket_messages SET ticket_id = ?, kind = IF(kind IN ('description','reply'),'note',kind) WHERE ticket_id = ?"
+                : "UPDATE ticket_messages SET ticket_id = ?, kind = IF(kind='description','reply',kind) WHERE ticket_id = ?",
             [$tgtId, $srcId]
         );
         $this->db->table('ticket_tasks')->where('ticket_id', $srcId)->update(['ticket_id' => $tgtId]);
@@ -730,12 +749,15 @@ class TicketsController extends BaseController
         $this->db->table('ticket_field_values')->where('ticket_id', $srcId)->delete();
 
         // Watchers: carry over, minus the target's requester (already notified)
-        // and anyone already watching (unique key).
-        $this->db->query(
-            'INSERT IGNORE INTO ticket_watchers (ticket_id, user_id, added_by, created_at)
-             SELECT ?, user_id, added_by, created_at FROM ticket_watchers WHERE ticket_id = ? AND user_id <> ?',
-            [$tgtId, $srcId, (int) $tgt['requester_id']]
-        );
+        // and anyone already watching (unique key) — but only between tickets of
+        // the same requester; otherwise they would start getting a stranger's replies.
+        if (! $crossRequester) {
+            $this->db->query(
+                'INSERT IGNORE INTO ticket_watchers (ticket_id, user_id, added_by, created_at)
+                 SELECT ?, user_id, added_by, created_at FROM ticket_watchers WHERE ticket_id = ? AND user_id <> ?',
+                [$tgtId, $srcId, (int) $tgt['requester_id']]
+            );
+        }
         $this->db->table('ticket_watchers')->where('ticket_id', $srcId)->delete();
 
         // Links: anything between the pair vanishes; the rest are re-pointed,
@@ -754,6 +776,8 @@ class TicketsController extends BaseController
             // notifications table missing — nothing to re-point
         }
         $this->db->table('tickets')->where('id', $srcId)->delete();
+
+        return $crossRequester;
     }
 
     /**
@@ -856,11 +880,14 @@ class TicketsController extends BaseController
             return redirect()->back();
         }
         $this->db->transStart();
-        $this->mergeInto((int) $src['id'], $tgt);
-        \App\Libraries\Audit::log('ticket.merged', $src['code'] . ' → ' . $tgt['code']);
-        $this->addSystemNote((int) $tgt['id'], $src['code'] . ' merged into this ticket by ' . $this->me['name']);
+        $cross = $this->mergeInto((int) $src['id'], $tgt);
+        \App\Libraries\Audit::log('ticket.merged', $src['code'] . ' → ' . $tgt['code'] . ($cross ? ' (different requesters: kept as notes)' : ''));
+        $this->addSystemNote((int) $tgt['id'], $src['code'] . ' merged into this ticket by ' . $this->me['name']
+            . ($cross ? ' — it had a different requester, so its messages were added as internal notes' : ''));
         $this->db->transComplete();
-        $this->toast($src['code'] . ' merged into ' . $tgt['code']);
+        $this->toast($cross
+            ? $src['code'] . ' merged into ' . $tgt['code'] . '. Different requesters, so its messages were added as internal notes and its watchers were not copied.'
+            : $src['code'] . ' merged into ' . $tgt['code']);
 
         return redirect()->to('/app/tickets/' . $tgt['code']);
     }
@@ -1361,7 +1388,7 @@ class TicketsController extends BaseController
                 // each ticket was.
                 $heldBack = 0;
                 foreach ($statusRows as $row) {
-                    if ($this->approvalBlocksStatus((int) $row['id'], $value)) {
+                    if ($this->approvalBlocksStatus((int) $row['id'], $value) || $this->rejectedBlocksStatus($row, $value)) {
                         $heldBack++;
 
                         continue;
@@ -1412,13 +1439,16 @@ class TicketsController extends BaseController
                 // the only place they survive the merge.
                 $mergedCodes = array_column($this->db->table('tickets')->whereIn('id', $ids)->get()->getResultArray(), 'code');
                 $this->db->transStart();
+                $cross = 0;
                 foreach ($ids as $srcId) {
-                    $this->mergeInto((int) $srcId, $target);
+                    $cross += $this->mergeInto((int) $srcId, $target) ? 1 : 0;
                 }
                 \App\Libraries\Audit::log('ticket.merged', implode(', ', $mergedCodes) . ' → ' . $target['code']);
                 $this->addSystemNote((int) $targetId, 'Merged ' . implode(', ', $mergedCodes) . ' into this ticket by ' . $this->me['name']);
                 $this->db->transComplete();
-                $this->toast('Merged into ' . $target['code']);
+                $this->toast('Merged into ' . $target['code'] . ($cross
+                    ? '. ' . $cross . ' had a different requester, so their messages were added as internal notes.'
+                    : ''));
 
                 return redirect()->to('/app/tickets/' . $target['code']);
 

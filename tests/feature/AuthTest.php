@@ -146,6 +146,33 @@ final class AuthTest extends FeatureTestCase
     }
 
     /**
+     * Failed passwords are also counted per account, whatever IP they come from:
+     * once an account has 10 failures, even the right password is paused.
+     * (Pre-seeded counter = an attacker who rotated through many IPs.)
+     */
+    public function testAccountPausesAfterTenFailuresFromAnyIp(): void
+    {
+        cache()->save('loginfail_' . md5(self::AGENT_EMAIL), 10, 900);
+
+        $result = $this->postForm('login', ['email' => self::AGENT_EMAIL, 'password' => self::DEMO_PASSWORD]);
+
+        $result->assertRedirectTo('/login');
+        $result->assertSessionMissing('user_id');
+        $this->assertSame(1, $this->db->table('audit_log')->where('action', 'login.account_paused')->countAllResults());
+    }
+
+    /** A failure is counted; a successful sign-in clears the count. */
+    public function testFailureCountResetsOnSuccess(): void
+    {
+        $key = 'loginfail_' . md5(self::AGENT_EMAIL);
+        $this->postForm('login', ['email' => self::AGENT_EMAIL, 'password' => 'wrong-once'])->assertRedirectTo('/login');
+        $this->assertSame(1, (int) cache($key));
+
+        $this->postForm('login', ['email' => self::AGENT_EMAIL, 'password' => self::DEMO_PASSWORD])->assertSessionHas('user_id');
+        $this->assertNull(cache($key));
+    }
+
+    /**
      * Five attempts per minute per IP+email; the sixth is throttled even when
      * the password is right. Kept last so no other test shares its bucket.
      */

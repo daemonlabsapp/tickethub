@@ -131,6 +131,36 @@ class TicketIntake
         }
     }
 
+    /**
+     * True when the ticket's most recent approval decision is a rejection. A
+     * rejected service request must stay closed: reopening it (by an agent, a
+     * portal reply, an email or an automation) would let it be fulfilled with
+     * no approval at all.
+     */
+    public static function requestRejected(int $ticketId): bool
+    {
+        $last = db_connect()->table('ticket_approvals')->select('status')
+            ->where('ticket_id', $ticketId)->orderBy('id', 'DESC')->limit(1)->get()->getRowArray();
+
+        return ($last['status'] ?? '') === 'Rejected';
+    }
+
+    /**
+     * Whether the requester may still reopen a finished ticket by replying:
+     * resolved (not closed) within the admin's reopen window — the same
+     * `inbound_reopen_days` setting email replies use — and not a rejected request.
+     */
+    public static function requesterCanReopen(array $t): bool
+    {
+        if (($t['status'] ?? '') !== 'Resolved' || empty($t['resolved_at'])) {
+            return false;
+        }
+        $days = max(0, (int) Settings::get('inbound_reopen_days', '5'));
+
+        return (time() - strtotime((string) $t['resolved_at'])) <= $days * 86400
+            && ! self::requestRejected((int) $t['id']);
+    }
+
     /** User ids watching a ticket. */
     public static function watcherIds(int $ticketId): array
     {
@@ -851,7 +881,9 @@ class TicketIntake
         if ($t && ! th_is_open($t)) {
             $days   = max(0, (int) Settings::get('inbound_reopen_days', '5'));
             $closed = strtotime($t['resolved_at'] ?: $t['updated_at']);
-            if ($closed && (time() - $closed) > $days * 86400) {
+            // A rejected request is never reopened by mail either — the reply
+            // becomes a new ticket, linked back, like one outside the window.
+            if (($closed && (time() - $closed) > $days * 86400) || self::requestRejected((int) $t['id'])) {
                 $followUpOf = $t;
                 $t = null;
             }

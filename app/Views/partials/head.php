@@ -4,7 +4,7 @@
 <meta name="csrf-name" content="<?= csrf_token() ?>">
 <meta name="csrf-value" content="<?= csrf_hash() ?>">
 <title><?= esc($title ?? 'TicketHub') ?></title>
-<script>
+<script<?= \App\Libraries\Csp::attr() ?>>
 /* Pre-paint: apply the saved theme before the stylesheet or fonts load so there is no flash. */
 (function(){try{var t=localStorage.getItem('th-theme');if(t==='dark'||t==='light'){document.documentElement.setAttribute('data-theme',t);}}catch(e){}})();
 </script>

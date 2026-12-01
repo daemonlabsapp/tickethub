@@ -193,6 +193,8 @@ jobs:
           bad -e TICKETHUB_DOMAIN=tickethub.test -e TICKETHUB_TLS=dns -e TICKETHUB_DNS_PROVIDER=cloudflare
           bad -e TICKETHUB_DOMAIN=tickethub.test -e TICKETHUB_TLS=bogus
           bad -e "TICKETHUB_DOMAIN=not a host"
+          bad -e TICKETHUB_DOMAIN=tickethub.test -e "TICKETHUB_ACME_EMAIL=a@b } evil {"
+          bad -e TICKETHUB_DOMAIN=tickethub.test -e TICKETHUB_TLS=upstream -e "TICKETHUB_UPSTREAM_PROXIES=10.0.0.0/8 } import x"
 
       # The compose file users get, exactly — plus compose.build.yaml so this
       # run tests the images built from this commit, not the published ones.
@@ -231,6 +233,14 @@ jobs:
           echo "http  -> $code"; case "$code" in 30[178]\ https://tickethub.test/login) ;; *) echo "::error::http did not redirect to https"; exit 1;; esac
           curl -skfsS -D /tmp/h $R https://tickethub.test/login -o /tmp/login.html
           grep -qi '^strict-transport-security:' /tmp/h || { echo "::error::no HSTS header over https"; cat /tmp/h; exit 1; }
+          # Production CSP: scripts by nonce only (no 'unsafe-inline', no CDN), and
+          # every inline <script> on the page carries this response's nonce.
+          csp=$(grep -i '^content-security-policy:' /tmp/h | tr -d '\r'); echo "$csp"
+          scripts=$(echo "$csp" | grep -o "script-src [^;]*")
+          case "$scripts" in *unsafe-inline*|*cdnjs*|*\**) echo "::error::script-src too loose: $scripts"; exit 1;; esac
+          nonce=$(echo "$scripts" | sed -n "s/.*'nonce-\([^']*\)'.*/\1/p"); test -n "$nonce"
+          bad=$(grep -o '<script[^>]*>' /tmp/login.html | grep -v ' src=' | grep -vc "nonce=\"$nonce\"" || true)
+          test "$bad" = "0" || { echo "::error::$bad inline script(s) without the nonce"; exit 1; }
           # The app, not just Caddy, must see the request as secure (trusted proxy).
           docker compose exec -T app php spark tickethub:url | tee /tmp/url.txt
           grep -q 'https://tickethub.test/' /tmp/url.txt
@@ -239,8 +249,10 @@ jobs:
           docker compose exec -T app php -r 'require "app/Libraries/SiteAddress.php"; echo json_encode(App\Libraries\SiteAddress::inspect("caddy", 443, "tickethub.test"));' | tee /tmp/cert.json
           jq -e '(.names | index("tickethub.test")) and (.issuerCN | test("TicketHub"))' /tmp/cert.json
           # Root certificate published for the download button (within ~30 s).
-          for i in $(seq 1 30); do docker compose exec -T app test -s /caddy-data/tickethub-root-ca.crt && break; sleep 2; done
-          docker compose exec -T app grep -q 'BEGIN CERTIFICATE' /caddy-data/tickethub-root-ca.crt
+          for i in $(seq 1 30); do docker compose exec -T app test -s /caddy-public/tickethub-root-ca.crt && break; sleep 2; done
+          docker compose exec -T app grep -q 'BEGIN CERTIFICATE' /caddy-public/tickethub-root-ca.crt
+          # The app must not be able to reach Caddy's private keys at all.
+          if docker compose exec -T app sh -c 'ls /caddy-data /caddy-public/*.key 2>/dev/null | grep -q .'; then echo "::error::app container can see Caddy key material"; exit 1; fi
           # A real sign-in over HTTPS: Secure cookies + CSRF + proxy trust together.
           pw=$(docker compose exec -T app php spark tickethub:setup --email ci-admin@example.com | awk '/Temporary password/{getline; print $1}')
           test -n "$pw"

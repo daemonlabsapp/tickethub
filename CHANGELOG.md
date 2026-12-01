@@ -8,6 +8,68 @@ Upgrade notes for operators live in [docs/UPGRADING.md](docs/UPGRADING.md).
 
 ## [Unreleased]
 
+### Added
+
+- **Admin → Single sign-on: "Create an account on first sign-in" for OIDC
+  and SAML**, matching the existing Entra switch. It's on by default; turn it
+  off to let only people with an existing TicketHub account sign in.
+
+### Changed
+
+- **Requesters reopen tickets only within the reopen window.** A resolved
+  ticket can be reopened by replying in the portal only within the admin's
+  reopen window (Admin → Email settings, the same setting email replies
+  use). Previously the portal hard-coded 5 days in the page and enforced
+  nothing on the server. Closed tickets aren't reopened from the portal.
+- **Merging tickets from different requesters keeps the source internal.**
+  The merged ticket's messages become internal notes and its watchers are
+  not copied, so neither requester sees the other's conversation or
+  attachments. The agent sees a note saying so.
+
+### Fixed
+
+- **Debug toolbar errors in development**, caused by 1.1.0 enabling
+  CodeIgniter's restricted Parser mode. TicketHub uses no Parser templates,
+  so the option is back to the framework default.
+
+### Security
+
+- **Content-Security-Policy no longer allows inline or CDN scripts.** Each
+  response carries a fresh nonce, every inline script the server writes
+  uses it, and inline event handlers are blocked. So script injected
+  through an XSS bug doesn't run even if escaping ever misses one. The 2FA
+  QR-code library is now self-hosted, which also makes enrolment work on
+  air-gapped installs. The API docs page has its own policy, with Swagger
+  pinned by Subresource Integrity, and it no longer keeps API tokens in
+  localStorage. Values embedded in inline scripts are encoded so they can't
+  break out of the script block.
+- **Password guessing is capped per account, whatever IP it comes from.**
+  After 10 wrong passwords in 15 minutes, password sign-in to that account
+  pauses for 15 minutes. Password-reset emails are capped at 3 per address
+  per hour. With an SSO policy on, every failed sign-in shows the same
+  message, so the login page no longer reveals which addresses are staff.
+- **Rejected service requests stay closed.** Agents, the API, bulk
+  actions, portal replies, email replies and automations can no longer
+  reopen a rejected request, which then let it be fulfilled with no
+  approval. Automations also can't resolve or close a request that is still
+  awaiting approval.
+- **OIDC never creates an account from an unconfirmed email address**
+  (`email_verified`). On providers that allow self-registration, someone
+  could otherwise claim `victim@yourco` before the real person had an
+  account here.
+- **A crafted reply could take a ticket page down.** Thousands of nested
+  quote markers exhausted memory on every view of the ticket. Quote nesting
+  is now capped, the HTML sanitizer runs once per message, bold parsing is
+  linear, and bodies over 100 KB render as plain text.
+- **Docker, `upstream` mode:** Caddy passes the app a single,
+  right-most-untrusted client address instead of a forwarded chain a client
+  could pad. `TICKETHUB_ACME_EMAIL`, `TICKETHUB_UPSTREAM_PROXIES` and the
+  certificate file names are validated before they reach the Caddy config.
+- **Docker, `internal` mode:** the app container no longer mounts Caddy's
+  data volume, which holds the CA's private key. It now gets only the public
+  root certificate, through a separate volume. The admin page and
+  docs/https.md explain what installing that root on every computer means.
+
 ## [1.1.0] - 2026-12-01
 
 The first tagged release, and the first with published Docker images. It
