@@ -14,7 +14,7 @@ number.
    8.2 and needs a newer PHP from a backport repository. The Docker image
    already includes PHP 8.4.
 
-   **Docker users, same release:** the compose file moved to
+   **Docker users coming from a pre-release build:** the compose file moved to
    `docker/compose.yaml`, and it now pulls published images and includes Caddy
    on ports 80 and 443. The app no longer publishes port 8080. Settings moved
    from `.env.docker` to a `.env` next to `compose.yaml`: start from
