@@ -179,14 +179,14 @@
 <?= $this->renderSection('modals') ?>
 
 <?php $toast = session()->getFlashdata('toast'); ?>
-<script>
+<script<?= \App\Libraries\Csp::attr() ?>>
 window.TH = {
   csrfName: '<?= csrf_token() ?>',
   csrfValue: '<?= csrf_hash() ?>',
   appBase: '<?= site_url('app') ?>',
-  locale: <?= json_encode(th_locale()) ?>,
-  i18n: { theme: <?= json_encode(['system' => lang('Common.theme.system'), 'light' => lang('Common.theme.light'), 'dark' => lang('Common.theme.dark'), 'toggle' => lang('Common.theme.toggle', ['{0}'])]) ?> },
-  toast: <?= $toast ? json_encode($toast) : 'null' ?>
+  locale: <?= th_js(th_locale()) ?>,
+  i18n: { theme: <?= th_js(['system' => lang('Common.theme.system'), 'light' => lang('Common.theme.light'), 'dark' => lang('Common.theme.dark'), 'toggle' => lang('Common.theme.toggle', ['{0}'])]) ?> },
+  toast: <?= $toast ? th_js($toast) : 'null' ?>
 };
 </script>
 <script src="<?= base_url('assets/js/theme.js') ?>"></script>

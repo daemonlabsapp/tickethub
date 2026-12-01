@@ -82,6 +82,8 @@ services:
       # losing it means re-issuing certificates (and a new internal root).
       - caddy_data:/data
       - caddy_config:/config
+      # Public CA certificate only (TICKETHUB_TLS=internal), shared with app.
+      - caddy_public:/public
       # TICKETHUB_TLS=files: put tls.crt + tls.key in ./certs next to this file.
       - ./certs:/certs:ro
 
@@ -99,9 +101,10 @@ services:
     volumes:
       # Attachments, sessions, logs and the generated .env survive restarts.
       - app_writable:/var/www/html/writable
-      # Read-only view of Caddy's data, so Admin → Address & HTTPS can offer the
-      # internal CA's root certificate for download (TICKETHUB_TLS=internal).
-      - caddy_data:/caddy-data:ro
+      # Only the internal CA's public root certificate, for the download on
+      # Admin → Address & HTTPS (TICKETHUB_TLS=internal). Never caddy_data:
+      # that holds the CA's private key and the site's certificate keys.
+      - caddy_public:/caddy-public:ro
     healthcheck:
       test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost/login"]
       interval: 30s
@@ -163,3 +166,4 @@ volumes:
   app_writable:
   caddy_data:
   caddy_config:
+  caddy_public:

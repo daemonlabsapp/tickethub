@@ -162,6 +162,9 @@ class TicketsApiController extends ApiController
                     if ($value !== $t['status'] && $this->approvalBlocksStatus((int) $t['id'], $value)) {
                         return $this->fail('This request is still waiting on an approval; approve or reject it first', 409);
                     }
+                    if ($value !== $t['status'] && $this->rejectedBlocksStatus($t, $value)) {
+                        return $this->fail('This request was rejected, so it stays closed; raise a new request instead', 409);
+                    }
                     if ($value !== $t['status']) {
                         $upd['status'] = $value;
                         if ($value === 'Resolved') {

@@ -343,6 +343,17 @@ class AutomationEngine
 
             switch ($type) {
                 case 'set_status':
+                    // The same approval rules as a person: a rule cannot finish a
+                    // request still awaiting approval, nor reopen a rejected one.
+                    $finishing = in_array($value, ['Resolved', 'Closed'], true);
+                    if ($finishing && $this->db->table('ticket_approvals')->where('ticket_id', $t['id'])->where('status', 'Pending')->countAllResults() > 0) {
+                        $done[] = 'status unchanged (waiting on an approval)';
+                        break;
+                    }
+                    if (! $finishing && ! th_is_open($t) && TicketIntake::requestRejected((int) $t['id'])) {
+                        $done[] = 'status unchanged (rejected request)';
+                        break;
+                    }
                     if (isset(TH_STATUS[$value])) {
                         $upd['status'] = $value;
                         $upd['resolved_at'] = $value === 'Resolved' ? $now : ($value === 'Closed' ? ($t['resolved_at'] ?? $now) : null);
