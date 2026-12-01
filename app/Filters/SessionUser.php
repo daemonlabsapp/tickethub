@@ -18,6 +18,12 @@ final class SessionUser
     public static function resolve(): ?array
     {
         $session = session();
+        if (self::isLeakedApiSession($session)) {
+            $session->destroy();
+            $_SESSION = [];
+
+            return null;
+        }
         $uid     = (int) $session->get('user_id');
         if ($uid <= 0) {
             return null;
@@ -33,5 +39,16 @@ final class SessionUser
         }
 
         return ['id' => (int) $row['id'], 'role' => (string) $row['role']];
+    }
+
+    /**
+     * A stored browser session carrying an API token id was minted by an API
+     * request and must never authenticate a browser (API requests now use an
+     * in-memory App\Libraries\StatelessSession, so this only catches sessions
+     * leaked before that fix, or anything that regresses it).
+     */
+    public static function isLeakedApiSession($session): bool
+    {
+        return $session->get('api_token') !== null && ! $session instanceof \App\Libraries\StatelessSession;
     }
 }
