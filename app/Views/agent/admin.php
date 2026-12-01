@@ -1012,13 +1012,13 @@ $ruleForm = static function (?array $r, string $formAction) use ($condRow, $actR
 </template>
 <?php endforeach ?>
 
-<script>
+<script<?= \App\Libraries\Csp::attr() ?>>
 window.THAUTO = {
-  statuses: <?= json_encode(array_keys(TH_STATUS)) ?>,
-  priorities: <?= json_encode(array_keys(TH_PRIORITY)) ?>,
-  groups: <?= json_encode(array_map(static fn ($g) => [(string) $g['id'], $g['name']], $groups)) ?>,
-  agents: <?= json_encode(array_map(static fn ($a) => [(string) $a['id'], $a['name']], array_values(array_filter($agents, static fn ($a) => (int) $a['active'])))) ?>,
-  templates: <?= json_encode(array_map(static fn ($t) => [(string) $t['id'], $t['name'] . ' → ' . $t['recipient']], $templates)) ?>
+  statuses: <?= th_js(array_keys(TH_STATUS)) ?>,
+  priorities: <?= th_js(array_keys(TH_PRIORITY)) ?>,
+  groups: <?= th_js(array_map(static fn ($g) => [(string) $g['id'], $g['name']], $groups)) ?>,
+  agents: <?= th_js(array_map(static fn ($a) => [(string) $a['id'], $a['name']], array_values(array_filter($agents, static fn ($a) => (int) $a['active'])))) ?>,
+  templates: <?= th_js(array_map(static fn ($t) => [(string) $t['id'], $t['name'] . ' → ' . $t['recipient']], $templates)) ?>
 };
 </script>
 

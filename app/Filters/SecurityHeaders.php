@@ -2,6 +2,7 @@
 
 namespace App\Filters;
 
+use App\Libraries\Csp;
 use CodeIgniter\Filters\FilterInterface;
 use CodeIgniter\HTTP\RequestInterface;
 use CodeIgniter\HTTP\ResponseInterface;
@@ -9,13 +10,14 @@ use CodeIgniter\HTTP\ResponseInterface;
 /**
  * Content-Security-Policy and HSTS on every response.
  *
- * The CSP is a pragmatic one: the UI is server-rendered with inline scripts
- * and inline style attributes, so 'unsafe-inline' stays for scripts and
- * styles. It still restricts where script and style code may be loaded FROM
- * (this site, Google Fonts and cdnjs), forbids plugins, pins <base>, limits form posts to this site and
- * stops the app being framed elsewhere — all things a stored-HTML bug would
- * otherwise get for free. Output escaping and the HTML sanitizer remain the
- * primary XSS defence; this is the second line.
+ * Scripts: only files from this site and inline blocks carrying this
+ * request's nonce (App\Libraries\Csp) run — no 'unsafe-inline', no CDN. An
+ * injected <script> or onerror= handler therefore does nothing even if
+ * escaping ever misses one. Styles keep 'unsafe-inline' (inline style
+ * attributes are used throughout and style injection cannot run code).
+ * Also: no plugins, <base> pinned, forms post only here, no framing elsewhere.
+ * Output escaping and the HTML sanitizer remain the first line of defence.
+ * Pages with other needs (the API docs) send their own policy, which wins.
  *
  * HSTS: CodeIgniter's force_https() only sends Strict-Transport-Security on
  * the http→https redirect, which browsers ignore (HSTS over plain HTTP is
@@ -24,16 +26,25 @@ use CodeIgniter\HTTP\ResponseInterface;
  */
 class SecurityHeaders implements FilterInterface
 {
-    private const CSP = "default-src 'self'; "
-        . "script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; "
-        . "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; "
-        . "font-src 'self' https://fonts.gstatic.com data:; "
-        . "img-src 'self' data: blob: https:; "
-        . "connect-src 'self'; "
-        . "object-src 'none'; "
-        . "base-uri 'self'; "
-        . "form-action 'self'; "
-        . "frame-ancestors 'self'";
+    public static function policy(): string
+    {
+        // Development only: CodeIgniter's debug toolbar injects its own inline
+        // scripts without a nonce. Production (no toolbar) gets the strict policy.
+        $scripts = ENVIRONMENT === 'development'
+            ? "script-src 'self' 'unsafe-inline'; "
+            : "script-src 'self' 'nonce-" . Csp::nonce() . "'; script-src-attr 'none'; ";
+
+        return "default-src 'self'; "
+            . $scripts
+            . "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+            . "font-src 'self' https://fonts.gstatic.com data:; "
+            . "img-src 'self' data: blob: https:; "
+            . "connect-src 'self'; "
+            . "object-src 'none'; "
+            . "base-uri 'self'; "
+            . "form-action 'self'; "
+            . "frame-ancestors 'self'";
+    }
 
     public function before(RequestInterface $request, $arguments = null)
     {
@@ -42,7 +53,7 @@ class SecurityHeaders implements FilterInterface
     public function after(RequestInterface $request, ResponseInterface $response, $arguments = null)
     {
         if (! $response->hasHeader('Content-Security-Policy')) {
-            $response->setHeader('Content-Security-Policy', self::CSP);
+            $response->setHeader('Content-Security-Policy', self::policy());
         }
         if (ENVIRONMENT === 'production' && $request instanceof \CodeIgniter\HTTP\IncomingRequest && $request->isSecure()) {
             $response->setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');

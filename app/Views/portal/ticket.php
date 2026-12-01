@@ -5,9 +5,9 @@
 $s = th_sla($t);
 $open = th_is_open($t);
 $agent = $t['agent_id'] ? ($users[(int) $t['agent_id']] ?? null) : null;
-// Resolved tickets stay repliable for five days — that reopens them, as promised below.
-$reopenWindow = ! $open && $t['status'] === 'Resolved' && $t['resolved_at']
-    && (time() - strtotime($t['resolved_at'])) < 5 * 86400;
+// Resolved tickets stay repliable within the admin's reopen window — that
+// reopens them, as promised below. PortalController::reply enforces the same rule.
+$reopenWindow = ! $open && \App\Libraries\TicketIntake::requesterCanReopen($t);
 $canReply = $open || $reopenWindow;
 ?>
 <div class="max-w-[820px] mx-auto px-5 py-8 fade-in">
@@ -120,7 +120,7 @@ $canReply = $open || $reopenWindow;
       </div>
       <div class="flex items-center gap-2 mt-2">
         <label class="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-line text-[12.5px] text-muted hover:bg-canvas cursor-pointer">
-          <?= th_icon('clip', 'w-3.5 h-3.5') ?>Attach<input type="file" name="files[]" multiple class="hidden" onchange="this.parentNode.querySelector('span').textContent = this.files.length + ' file(s)'"><span></span></label>
+          <?= th_icon('clip', 'w-3.5 h-3.5') ?>Attach<input type="file" name="files[]" multiple class="hidden" data-file-count><span></span></label>
         <div class="flex-1"></div>
         <button type="submit" class="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg bg-brand hover:bg-brand-600 text-white text-[13px] font-semibold"><?= th_icon('send', 'w-3.5 h-3.5') ?>Send</button>
       </div>

@@ -82,7 +82,7 @@ $anySsoOn = ($settings['azure_enabled'] ?? '0') === '1' || $oidcOn || $ldapOn ||
       <div class="w-[120px] text-muted"><?= esc($u['role']) ?></div>
       <div class="w-[150px] text-muted"><?= esc(th_date($u['totp_enabled_at'])) ?></div>
       <div class="w-[110px] text-right">
-        <form method="post" action="<?= site_url('app/admin/identity/users/' . (int) $u['id'] . '/reset-2fa') ?>" class="inline" onsubmit="return confirm('Reset two-factor for <?= esc($u['name'], 'js') ?>? They will sign in with their password alone until they enrol again.')">
+        <form method="post" action="<?= site_url('app/admin/identity/users/' . (int) $u['id'] . '/reset-2fa') ?>" class="inline" data-confirm="<?= esc($u['name'], 'attr') ?> will sign in with their password alone until they enrol again." data-confirm-title="Reset two-factor?" data-confirm-label="Reset 2FA">
           <?= csrf_field() ?><?= th_btn('Reset 2FA', 'type="submit"', 'danger', 'refresh') ?>
         </form>
       </div>
@@ -151,9 +151,14 @@ $anySsoOn = ($settings['azure_enabled'] ?? '0') === '1' || $oidcOn || $ldapOn ||
           <?php if ($publicIssuer && trim($settings['oidc_allowed_domains'] ?? '') === ''): ?>
           <p class="text-[11.5px] text-alert mt-1">With Google as the issuer and no domain here, any Google account in the world can create a portal account. Enter your Workspace domain.</p>
           <?php else: ?>
-          <p class="<?= $hint ?>">Only these domains may sign in through OIDC. Existing accounts are linked only when the provider confirms the email (<code class="font-mono">email_verified</code>), and each is bound to its <code class="font-mono">sub</code> on first sign-in.</p>
+          <p class="<?= $hint ?>">Only these domains may sign in through OIDC. Accounts are linked or created only when the provider confirms the email (<code class="font-mono">email_verified</code>), and each is bound to its <code class="font-mono">sub</code> on first sign-in.</p>
           <?php endif ?>
         </div>
+        <label class="sm:col-span-2 flex items-center gap-2.5 rounded-lg border border-line bg-canvas p-3 cursor-pointer">
+          <input type="checkbox" name="oidc_autoprovision" value="1" <?= ($settings['oidc_autoprovision'] ?? '1') === '1' ? 'checked' : '' ?> class="<?= $check ?>">
+          <span class="text-[13px] font-medium text-ink">Create an account on first sign-in</span>
+          <span class="text-[12px] text-muted">— off: only people who already have a TicketHub account can sign in with OIDC</span>
+        </label>
 
         <div class="sm:col-span-2 rounded-lg border border-line bg-canvas p-3">
           <div class="text-[11px] font-semibold uppercase tracking-[.09em] text-faint mb-1.5">Provider setup</div>
@@ -251,6 +256,11 @@ $anySsoOn = ($settings['azure_enabled'] ?? '0') === '1' || $oidcOn || $ldapOn ||
           <input name="saml_allowed_domains" value="<?= $s('saml_allowed_domains') ?>" placeholder="example.com, example.co.uk" class="<?= $inputCls ?> font-mono text-[12px]">
           <p class="<?= $hint ?>">When set, only these domains may sign in through SAML. Each account is bound to its identity-provider subject on first sign-in; a different subject claiming the same email is refused.</p>
         </div>
+        <label class="sm:col-span-2 flex items-center gap-2.5 rounded-lg border border-line bg-canvas p-3 cursor-pointer">
+          <input type="checkbox" name="saml_autoprovision" value="1" <?= ($settings['saml_autoprovision'] ?? '1') === '1' ? 'checked' : '' ?> class="<?= $check ?>">
+          <span class="text-[13px] font-medium text-ink">Create an account on first sign-in</span>
+          <span class="text-[12px] text-muted">— off: only people who already have a TicketHub account can sign in with SAML</span>
+        </label>
         <label class="sm:col-span-2 flex items-center gap-2.5 rounded-lg border border-line bg-canvas p-3 cursor-pointer">
           <input type="checkbox" name="saml_allow_idp_initiated" value="1" <?= ($settings['saml_allow_idp_initiated'] ?? '0') === '1' ? 'checked' : '' ?> class="<?= $check ?>">
           <span class="text-[13px] font-medium text-ink">Allow sign-in started from the identity provider's app dashboard</span>
@@ -361,7 +371,7 @@ $anySsoOn = ($settings['azure_enabled'] ?? '0') === '1' || $oidcOn || $ldapOn ||
   <form method="post" action="<?= site_url('app/admin/identity/ldap/test') ?>" id="ldapTest" class="hidden"><?= csrf_field() ?></form>
 </div>
 
-<script>
+<script<?= \App\Libraries\Csp::attr() ?>>
 (function () {
   var presets = {
     google:   { issuer: 'https://accounts.google.com', scopes: 'openid profile email', label: 'Sign in with Google' },

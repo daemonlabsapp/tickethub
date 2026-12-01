@@ -51,6 +51,14 @@ class AuthController extends BaseController
      * unknown email costs the same as one against a real account. Without it
      * the response time reveals which emails exist.
      */
+    /**
+     * Failed password attempts per account (whatever IP they come from) before
+     * password sign-in to it pauses, and for how long. The per-IP buckets alone
+     * let anyone rotating addresses guess at one account forever.
+     */
+    private const ACCOUNT_FAIL_LIMIT  = 10;
+    private const ACCOUNT_LOCK_SECONDS = 15 * MINUTE;
+
     private const DUMMY_HASH = '$2y$10$u8XEVazbiqADTLzbsqloiu7ioInWHMpb45SzZbky2LoF/95rYTr5i';
 
     /**
@@ -307,15 +315,23 @@ class AuthController extends BaseController
         $email    = Users::normalize((string) $this->request->getPost('email'));
         $password = (string) $this->request->getPost('password');
 
-        // Throttle: 5 attempts per minute per IP+email.
-        // Per-account bucket stops targeted guessing; per-IP bucket stops spraying
-        // one common password across many accounts.
+        // Throttles: 5 attempts per minute per IP+email, 20 per 15 minutes per IP
+        // (password spraying across accounts), and — independent of IP — a cap on
+        // failed passwords per account (see ACCOUNT_FAIL_LIMIT).
         $throttler = service('throttler');
         $ip        = $this->request->getIPAddress();
         $perAccount = $throttler->check('login_' . md5($ip . '|' . $email), 5, MINUTE);
         $perIp      = $throttler->check('loginip_' . md5($ip), 20, 15 * MINUTE);
         if ($perAccount === false || $perIp === false) {
             Audit::log('login.throttled', $email);
+            $this->session->setFlashdata('error', 'Too many attempts. Wait a few minutes, then try again.');
+
+            return redirect()->to('/login');
+        }
+
+        $failKey = 'loginfail_' . md5($email);
+        if ((int) cache($failKey) >= self::ACCOUNT_FAIL_LIMIT) {
+            Audit::log('login.account_paused', $email);
             $this->session->setFlashdata('error', 'Too many attempts. Wait a few minutes, then try again.');
 
             return redirect()->to('/login');
@@ -361,18 +377,25 @@ class AuthController extends BaseController
 
         // SSO-required accounts get the same answer whether or not the password
         // was right, so this message never confirms a guessed password.
+        // With an SSO policy on, every failure shows the same combined message, so
+        // the answer never reveals which addresses belong to SSO-only (staff) roles.
+        $failMessage = Settings::get('sso_required_roles', 'none') === 'none'
+            ? 'That email and password combination does not match.'
+            : 'That email and password combination does not match. If your role signs in with single sign-on, use one of the buttons below instead.';
         if ($user && $provider === 'local' && (int) $user['active'] && $this->localLoginBlocked($user)) {
             Audit::log('login.sso_required', $email);
-            $this->session->setFlashdata('error', 'Your role requires single sign-on — use one of the buttons below instead of a password.');
+            $this->session->setFlashdata('error', $failMessage);
 
             return redirect()->to('/login');
         }
         if (! $ok) {
             Audit::log('login.failed', $email);
-            $this->session->setFlashdata('error', 'That email and password combination does not match.');
+            cache()->save($failKey, (int) cache($failKey) + 1, self::ACCOUNT_LOCK_SECONDS);
+            $this->session->setFlashdata('error', $failMessage);
 
             return redirect()->to('/login');
         }
+        cache()->delete($failKey);
         if (! (int) $user['active']) {
             $this->session->setFlashdata('error', 'This account has been deactivated. Contact an administrator.');
 
@@ -793,6 +816,22 @@ class AuthController extends BaseController
                 $user = array_merge($user, $update);
             }
         } else {
+            // No account yet. An unconfirmed email never creates one either: on a
+            // provider with self-registration, someone could otherwise claim
+            // victim@yourco before the real person exists here, then receive
+            // their email-to-ticket replies. Admins can also turn creation off.
+            if (! $canLinkExisting) {
+                Audit::log($provider . '.provision_unverified', $email);
+                $this->session->setFlashdata('error', $label . ' failed: the provider did not confirm your email address, so no account can be created for it.');
+
+                return redirect()->to('/login');
+            }
+            if (in_array($provider, ['oidc', 'saml'], true) && Settings::get($provider . '_autoprovision', '1') !== '1') {
+                Audit::log($provider . '.provision_disabled', $email);
+                $this->session->setFlashdata('error', $label . ' failed: there is no TicketHub account for ' . $email . '. Ask an administrator to create one.');
+
+                return redirect()->to('/login');
+            }
             $now  = date('Y-m-d H:i:s');
             $role = $mappedRole ?? 'Requester';
             $row  = [
@@ -962,6 +1001,13 @@ class AuthController extends BaseController
         // provider (a user disabled in AD, or the IdP's own MFA).
         if ($user && in_array($user['auth_provider'] ?? 'local', ['ldap', 'azure', 'oidc', 'saml'], true)) {
             Audit::log('password.reset_refused_sso', $user['email'], (int) $user['id']);
+            $user = null;
+        }
+        // At most 3 reset emails per address per hour, whatever IP asks — the
+        // per-IP limit alone let anyone rotating addresses mail-bomb an inbox.
+        // Same response either way, so this reveals nothing.
+        if ($user && $throttler->check('resetto_' . md5((string) $user['email']), 3, HOUR) === false) {
+            Audit::log('password.reset_throttled', $email, (int) $user['id']);
             $user = null;
         }
         if ($user) {

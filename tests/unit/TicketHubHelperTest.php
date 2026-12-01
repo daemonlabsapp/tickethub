@@ -134,4 +134,29 @@ final class TicketHubHelperTest extends CIUnitTestCase
         $this->assertNotNull(BaseController::passwordProblem('maya.ortiz-rocks!', 'maya.ortiz@tickethub.co'));
         $this->assertNull(BaseController::passwordProblem('Correct-Horse-Battery-9', 'maya.ortiz@tickethub.co'));
     }
+
+    /**
+     * A stored reply is re-rendered on every view: 15,000 nested quote markers
+     * used to exhaust memory and take the ticket page down. Now capped.
+     */
+    public function testDeeplyNestedQuotesAreCappedAndCheap(): void
+    {
+        $start = microtime(true);
+        $html  = th_markdown(str_repeat('>', 15000) . ' x');
+
+        $this->assertLessThan(1.0, microtime(true) - $start);
+        $this->assertSame(TH_MD_MAX_QUOTE_DEPTH, substr_count($html, '<blockquote>'));
+        $this->assertStringContainsString('&gt;', $html, 'deeper markers stay as text');
+    }
+
+    public function testPathologicalBoldAndHugeBodiesStayCheap(): void
+    {
+        $start = microtime(true);
+        th_markdown(str_repeat('**a ', 24000));
+        $huge = th_markdown(str_repeat('**x** ', 40000));
+
+        $this->assertLessThan(1.0, microtime(true) - $start);
+        $this->assertStringNotContainsString('<strong>', $huge, 'over the size cap: plain escaped text');
+        $this->assertSame('<p><strong>bold</strong> and <em>em</em></p>', th_markdown('**bold** and *em*'));
+    }
 }

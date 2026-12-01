@@ -93,7 +93,7 @@ outside dependency. Browsers warn until the authority's **root certificate**
 is installed on each computer. That's a one-time step:
 
 1. Admin → Address & HTTPS → **Download root certificate**
-   (or `docker compose cp caddy:/data/tickethub-root-ca.crt .`).
+   (or `docker compose cp caddy:/public/tickethub-root-ca.crt .`).
 2. Distribute it as a trusted root CA:
    - **Group Policy:** Computer Configuration → Policies → Windows Settings →
      Security Settings → Public Key Policies → Trusted Root Certification
@@ -105,6 +105,15 @@ is installed on each computer. That's a one-time step:
 
 The authority lives in the `caddy_data` volume. Keep that volume: deleting it
 creates a new root, which you'd have to distribute again.
+
+**Know what you're trusting.** A root certificate installed on a computer is
+trusted for *every* website, not just TicketHub. So anyone who gets hold of
+the `caddy_data` volume could issue certificates that your computers would
+accept for any site. That includes a copy taken from a backup or a NAS
+snapshot. Treat that volume and its backups like a password. Only Caddy
+mounts it; the TicketHub app itself only ever sees the public certificate.
+For a company-wide rollout, `files` (a certificate from your company's own
+CA) or `dns` avoids putting a new root on every machine.
 
 ### `upstream`: HTTPS handled in front
 

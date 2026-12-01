@@ -303,6 +303,18 @@ abstract class BaseController extends Controller
             ->where('ticket_id', $ticketId)->where('status', 'Pending')->countAllResults() > 0;
     }
 
+    /**
+     * Moving a finished ticket back to an open status is refused when it is a
+     * rejected service request — otherwise reopen + resolve fulfils it with no
+     * approval. Raising a new request is the way forward.
+     */
+    protected function rejectedBlocksStatus(array $t, string $newStatus): bool
+    {
+        return ! th_is_open($t)
+            && ! in_array($newStatus, ['Resolved', 'Closed'], true)
+            && \App\Libraries\TicketIntake::requestRejected((int) $t['id']);
+    }
+
     protected function canUseGroup(int $groupId, ?array $ticket = null): bool
     {
         if ($groupId <= 0 || ! $this->db->table('groups')->where('id', $groupId)->countAllResults()) {

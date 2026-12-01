@@ -193,6 +193,14 @@ class PortalController extends CatalogController
         if (! $t) {
             return redirect()->to('/portal/tickets');
         }
+        // Finished tickets can only be reopened by the requester inside the
+        // admin's reopen window (and never a rejected request) — enforced here,
+        // not just by hiding the form.
+        if (! th_is_open($t) && ! \App\Libraries\TicketIntake::requesterCanReopen($t)) {
+            $this->toast('This ticket is closed — raise a new one and mention ' . $t['code'], 'warn');
+
+            return redirect()->to('/portal/tickets/' . $code);
+        }
         $atts = $this->storeUploads();
         if ($body === '' && ! $atts) {
             $this->toast('Write something first', 'warn');

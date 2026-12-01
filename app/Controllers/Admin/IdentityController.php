@@ -88,6 +88,7 @@ class IdentityController extends BaseController
             'oidc_admin_claim'  => trim((string) ($p['oidc_admin_claim'] ?? '')),
             'oidc_admin_value'  => trim((string) ($p['oidc_admin_value'] ?? '')),
             'oidc_allowed_domains' => strtolower(trim((string) ($p['oidc_allowed_domains'] ?? ''))),
+            'oidc_autoprovision'   => isset($p['oidc_autoprovision']) ? '1' : '0',
         ], ['oidc_client_secret']);
         if ($issuer !== '') {
             cache()->delete('oidc_disc_' . md5($issuer));
@@ -184,6 +185,7 @@ class IdentityController extends BaseController
             'saml_admin_value'   => trim((string) ($p['saml_admin_value'] ?? '')),
             'saml_allowed_domains'      => strtolower(trim((string) ($p['saml_allowed_domains'] ?? ''))),
             'saml_allow_idp_initiated'  => isset($p['saml_allow_idp_initiated']) ? '1' : '0',
+            'saml_autoprovision'        => isset($p['saml_autoprovision']) ? '1' : '0',
         ]);
         Audit::log('settings.saml', trim((string) ($p['saml_idp_entity_id'] ?? '')) ?: '(cleared)');
         if (Saml::available()) {

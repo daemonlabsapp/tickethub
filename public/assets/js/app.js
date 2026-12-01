@@ -209,8 +209,10 @@
       'max-w-md',
       body,
       '<button type="button" data-close-modal class="h-9 px-3.5 rounded-lg border border-line text-[13px] font-medium hover:bg-white">Cancel</button>' +
-        '<button type="button" data-confirm-yes class="h-9 px-3.5 rounded-lg bg-alert text-white text-[13px] font-semibold hover:bg-[#A32A25]">' + (form.dataset.confirmLabel || 'Confirm') + '</button>'
+        '<button type="button" data-confirm-yes class="h-9 px-3.5 rounded-lg bg-alert text-white text-[13px] font-semibold hover:bg-[#A32A25]"></button>'
     );
+    // The label is text, never markup.
+    $('[data-confirm-yes]', modalRoot).textContent = form.dataset.confirmLabel || 'Confirm';
     $('[data-confirm-yes]', modalRoot).addEventListener('click', () => {
       form.dataset.confirmed = '1';
       closeModal();
@@ -590,6 +592,11 @@
     if (e.target.matches('[data-autosubmit]')) {
       const f = e.target.closest('form');
       if (f) f.submit();
+    }
+    /* Attach buttons: <input type="file" data-file-count> shows "2 file(s)" in the <span> beside it */
+    if (e.target.matches('input[type=file][data-file-count]')) {
+      const out = e.target.parentNode.querySelector('span');
+      if (out) out.textContent = e.target.files.length ? e.target.files.length + ' file(s)' : '';
     }
   });
 

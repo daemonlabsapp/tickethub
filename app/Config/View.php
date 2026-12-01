@@ -48,8 +48,12 @@ class View extends BaseView
      * arithmetic, comparison and logical operators, and parentheses. Enable
      * this when less-trusted users can edit Parser templates. Can be overridden per
      * call with the `restrictConditionals` render option.
+     *
+     * TicketHub: left at the framework default. The app renders no Parser
+     * templates at all (let alone user-editable ones), and the debug toolbar's
+     * own templates use conditionals the restricted mode refuses.
      */
-    public bool $restrictParserConditionals = true;
+    public bool $restrictParserConditionals = false;
 
     /**
      * View Decorators are class methods that will be run in sequence to

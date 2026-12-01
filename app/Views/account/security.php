@@ -35,7 +35,7 @@ $wrap = $layout === 'layouts/agent' ? 'p-5 max-w-[860px] mx-auto fade-in' : 'max
         <?php endforeach ?>
       </div>
       <div class="flex items-center gap-2 mt-3">
-        <button type="button" onclick="navigator.clipboard.writeText([...document.querySelectorAll('#recoveryCodes div')].map(d=>d.textContent.trim()).join('\n')).then(()=>this.textContent='Copied')" class="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg border border-line bg-white text-[12.5px] font-medium text-ink-500 hover:bg-canvas">Copy all</button>
+        <button type="button" data-copy="<?= esc(implode("\n", $newCodes), 'attr') ?>" class="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg border border-line bg-white text-[12.5px] font-medium text-ink-500 hover:bg-canvas">Copy all</button>
         <a download="tickethub-recovery-codes.txt" href="data:text/plain;charset=utf-8,<?= rawurlencode("TicketHub recovery codes for " . $me['email'] . "\n\n" . implode("\n", $newCodes) . "\n") ?>" class="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg border border-line bg-white text-[12.5px] font-medium text-ink-500 hover:bg-canvas">Download</a>
       </div>
     </div>
@@ -70,7 +70,7 @@ $wrap = $layout === 'layouts/agent' ? 'p-5 max-w-[860px] mx-auto fade-in' : 'max
           . '</div>'
       ) ?>
     </form>
-    <form method="post" action="<?= site_url('account/security/disable') ?>" onsubmit="return confirm('Turn off two-factor authentication?')">
+    <form method="post" action="<?= site_url('account/security/disable') ?>" data-confirm="Your account will be protected by your password alone." data-confirm-title="Turn off two-factor authentication?" data-confirm-label="Turn off">
       <?= csrf_field() ?>
       <?= th_card(
           th_card_head('Turn off two-factor')
@@ -118,12 +118,12 @@ $wrap = $layout === 'layouts/agent' ? 'p-5 max-w-[860px] mx-auto fade-in' : 'max
       </div>
     </div>
   </section>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
-  <script>
+  <script src="<?= base_url('assets/vendor/qrcodejs/qrcode.min.js') ?>"></script>
+  <script<?= \App\Libraries\Csp::attr() ?>>
     (function () {
       var el = document.getElementById('qr');
       if (window.QRCode) {
-        new QRCode(el, { text: <?= json_encode($pendingUri) ?>, width: 184, height: 184, correctLevel: QRCode.CorrectLevel.M });
+        new QRCode(el, { text: <?= th_js($pendingUri) ?>, width: 184, height: 184, correctLevel: QRCode.CorrectLevel.M });
       } else {
         el.innerHTML = '<span class="text-[12px] text-muted p-3 text-center">QR library unavailable — enter the key by hand.</span>';
       }

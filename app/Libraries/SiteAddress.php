@@ -22,10 +22,10 @@ final class SiteAddress
 
     /**
      * Readable copy of Caddy's internal root CA certificate, published by
-     * docker/caddy/start.sh onto the caddy_data volume, which the app mounts
-     * read-only (docker-compose.yml).
+     * docker/caddy/start.sh onto the caddy_public volume, which the app mounts
+     * read-only (docker/compose.yaml). The app never sees caddy_data.
      */
-    public const ROOT_CA_PATH = '/caddy-data/tickethub-root-ca.crt';
+    public const ROOT_CA_PATH = '/caddy-public/tickethub-root-ca.crt';
 
     /** @return array{url: string, scheme: string, host: string, port: int, authority: string} */
     public static function parse(string $url): array

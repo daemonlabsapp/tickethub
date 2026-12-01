@@ -71,7 +71,7 @@
   </form>
 </template>
 <?php if (! empty($ticketTemplates)): ?>
-<script>
+<script<?= \App\Libraries\Csp::attr() ?>>
 /* "Start from template": the modal is cloned from the template above on open, so this is
    delegated. Picking one fills subject/body/type/priority/category/group/assignee; the task
    list is added server-side from template_id when the ticket is created. */

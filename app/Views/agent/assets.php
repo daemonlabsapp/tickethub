@@ -73,7 +73,7 @@
   </section>
 </div>
 <?php if (! empty($importOpen) && ! empty($canManage)): ?>
-<script>
+<script<?= \App\Libraries\Csp::attr() ?>>
   // /app/assets/import is the list with the import dialog already open.
   document.addEventListener('DOMContentLoaded', function () {
     var b = document.querySelector('[data-modal="importAssets"]');
