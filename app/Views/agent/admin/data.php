@@ -4,9 +4,9 @@ $s = $retentionSettings;
 $p = $retentionPlan;
 $num = static fn ($n) => '<span class="font-mono">' . number_format((int) $n) . '</span>';
 $field = static function (string $name, string $label, int $value, string $help) use ($inputCls) {
-    return '<div><label class="block text-[12px] font-medium text-ink-500 mb-1.5">' . $label . '</label>'
+    return '<div><label class="block"><span class="block text-[12px] font-medium text-ink-500 mb-1.5">' . $label . '</span>'
         . '<input type="number" min="0" max="3650" name="' . $name . '" value="' . $value . '" class="' . $inputCls . ' font-mono">'
-        . '<p class="text-[11.5px] text-faint mt-1">' . $help . '</p></div>';
+        . '</label><p class="text-[12px] text-faint mt-1">' . $help . '</p></div>';
 };
 ?>
 <form method="post" action="<?= site_url('app/admin/data') ?>">
@@ -23,9 +23,9 @@ $field = static function (string $name, string $label, int $value, string $help)
       . $field('retention_notification_days', 'Read notifications — purge after (days)', $s['notification_days'], 'Only notifications that have been read; unread ones stay.')
       . '</div>'
       . '<div class="flex items-center gap-2 px-4 py-3.5 border-t border-line bg-canvas rounded-b-xl">'
-      . '<span class="text-[12px] text-muted">Applied by <code class="font-mono text-[11.5px] bg-white border border-line rounded-sm px-1.5 py-0.5">php spark tickethub:retention</code> (add <code class="font-mono">--dry-run</code> to preview). Schedule it daily. Orphaned upload files older than 7 days are always swept.</span>'
+      . '<span class="text-[12px] text-muted">Applied by <code class="font-mono text-[12px] bg-white border border-line rounded-sm px-1.5 py-0.5">php spark tickethub:retention</code> (add <code class="font-mono">--dry-run</code> to preview). Schedule it daily. Orphaned upload files older than 7 days are always swept.</span>'
       . '<div class="flex-1"></div>'
-      . '<button type="submit" class="h-9 px-3.5 rounded-lg bg-brand hover:bg-brand-600 text-white text-[13px] font-semibold">Save</button>'
+      . th_btn('Save', 'type="submit"', 'brand', '', 'md')
       . '</div>'
   ) ?>
 </form>
@@ -53,7 +53,7 @@ echo th_card(
 <?php endif ?>
 </div>
 
-<?= th_card('<div class="p-4 text-[12.5px] text-ink-500 leading-relaxed">'
+<?= th_card('<div class="p-4 text-[13px] text-ink-500 leading-relaxed">'
     . '<div class="text-[11px] font-semibold uppercase tracking-[.09em] text-faint mb-1.5">Per-person data</div>'
     . 'Under <a href="' . site_url('app/admin/people') . '" class="font-semibold underline">People</a>, each person\'s edit dialog offers <b>Export data</b> (a JSON file with their profile, the tickets they requested with messages and attachment lists, KB votes and time entries) and <b>Anonymize</b> (name, email, contact details and sign-in are erased and the account deactivated; tickets are kept under &ldquo;Deleted user #id&rdquo;). Both are recorded in the audit log.'
     . '</div>', 'mt-3') ?>

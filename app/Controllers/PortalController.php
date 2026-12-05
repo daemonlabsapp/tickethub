@@ -44,7 +44,7 @@ class PortalController extends CatalogController
             ->orderBy('created_at', 'DESC')->limit(2)->get()->getResultArray();
 
         return view('portal/home', $this->portalShared() + [
-            'title' => 'Home', 'pnav' => '',
+            'title' => lang('Nav.portal.home'), 'pnav' => 'home',
             'mine' => $mine, 'popular' => $popular, 'announcements' => $announcements,
         ]);
     }
@@ -52,7 +52,7 @@ class PortalController extends CatalogController
     public function catalog()
     {
         return view('portal/catalog', $this->portalShared() + [
-            'title' => 'Service catalog', 'pnav' => 'catalog',
+            'title' => lang('Portal.catalog.title'), 'pnav' => 'catalog',
             'items' => $this->db->table('catalog_items')->orderBy('id')->get()->getResultArray(),
             'cat' => (string) ($this->request->getGet('cat') ?: 'All'),
         ]);
@@ -68,7 +68,7 @@ class PortalController extends CatalogController
         if (! $t) {
             return redirect()->to('/portal/catalog');
         }
-        $this->toast('Request sent — ' . $t['code']);
+        $this->toast(lang('Portal.toast.requestSent', [$t['code']]));
 
         return redirect()->to('/portal/tickets/' . $t['code']);
     }
@@ -76,7 +76,7 @@ class PortalController extends CatalogController
     public function kb()
     {
         return view('portal/kb', $this->portalShared() + [
-            'title' => 'Knowledge base', 'pnav' => 'kb',
+            'title' => lang('Portal.kb.title'), 'pnav' => 'kb',
             'articles' => $this->db->table('articles')->where('status', 'Published')->orderBy('views', 'DESC')->get()->getResultArray(),
             'cat' => (string) ($this->request->getGet('cat') ?: 'All'),
         ]);
@@ -86,7 +86,7 @@ class PortalController extends CatalogController
     {
         $a = $this->db->table('articles')->where('id', $id)->where('status', 'Published')->get()->getRowArray();
         if (! $a) {
-            $this->toast('Article not found', 'warn');
+            $this->toast(lang('Portal.toast.articleNotFound'), 'warn');
 
             return redirect()->to('/portal/kb');
         }
@@ -103,7 +103,7 @@ class PortalController extends CatalogController
         // differing toast confirms which draft ids exist.
         if (! $this->isAgentRole()
             && ! $this->db->table('articles')->where('id', $id)->where('status', 'Published')->countAllResults()) {
-            $this->toast('That article no longer exists', 'warn');
+            $this->toast(lang('Portal.toast.articleGone'), 'warn');
 
             return redirect()->back();
         }
@@ -115,8 +115,13 @@ class PortalController extends CatalogController
     public function newTicket()
     {
         return view('portal/new', $this->portalShared() + [
-            'title' => 'Report a problem', 'pnav' => '',
+            // 'new' is not a nav section, so no portal tab is highlighted on this page.
+            'title' => lang('Portal.new.title'), 'pnav' => 'new',
             'customFields' => $this->db->table('ticket_fields')->where('portal', 1)->orderBy('id')->get()->getResultArray(),
+            // The requester's own assigned devices, offered for an "Affected asset" lookup field.
+            'myAssets' => $this->db->table('assets')->select('id, tag, name, type, model')
+                ->where('user_id', (int) $this->me['id'])->where('status !=', 'Retired')
+                ->orderBy('name')->get()->getResultArray(),
         ]);
     }
 
@@ -124,14 +129,14 @@ class PortalController extends CatalogController
     {
         $p = $this->request->getPost();
         if (empty($p['subject']) || empty($p['body'])) {
-            $this->toast('A subject and some detail are needed', 'warn');
+            $this->toast(lang('Portal.toast.needSubject'), 'warn');
 
             return redirect()->back();
         }
         // Enforce required portal custom fields.
         foreach ($this->db->table('ticket_fields')->where('portal', 1)->where('required', 1)->get()->getResultArray() as $f) {
             if ($f['type'] !== 'Checkbox' && trim((string) $this->request->getPost('cf_' . $f['id'])) === '') {
-                $this->toast('"' . $f['label'] . '" is required', 'warn');
+                $this->toast(lang('Portal.toast.fieldRequired', [$f['label']]), 'warn');
 
                 return redirect()->back()->withInput();
             }
@@ -146,7 +151,7 @@ class PortalController extends CatalogController
             'attachments' => $this->storeUploads(),
         ]);
         $this->saveCustomFields((int) $t['id'], 'portal');
-        $this->toast($t['code'] . ' raised — we are on it');
+        $this->toast(lang('Portal.toast.raised', [$t['code']]));
 
         return redirect()->to('/portal/tickets/' . $t['code']);
     }
@@ -158,7 +163,7 @@ class PortalController extends CatalogController
         $done = array_values(array_filter($all, static fn ($t) => ! th_is_open($t)));
 
         return view('portal/mytickets', $this->portalShared() + [
-            'title' => 'My tickets', 'pnav' => 'mytickets',
+            'title' => lang('Portal.mytickets.title'), 'pnav' => 'mytickets',
             'open' => $open, 'done' => $done,
             'tab' => $this->request->getGet('tab') === 'closed' ? 'closed' : 'open',
         ]);
@@ -168,7 +173,7 @@ class PortalController extends CatalogController
     {
         $t = $this->myTicketByCode($code);
         if (! $t) {
-            $this->toast('Ticket not found — it may have been merged into another request', 'warn');
+            $this->toast(lang('Portal.toast.ticketNotFound'), 'warn');
 
             return redirect()->to('/portal/tickets');
         }
@@ -197,13 +202,13 @@ class PortalController extends CatalogController
         // admin's reopen window (and never a rejected request) — enforced here,
         // not just by hiding the form.
         if (! th_is_open($t) && ! \App\Libraries\TicketIntake::requesterCanReopen($t)) {
-            $this->toast('This ticket is closed — raise a new one and mention ' . $t['code'], 'warn');
+            $this->toast(lang('Portal.toast.closed', [$t['code']]), 'warn');
 
             return redirect()->to('/portal/tickets/' . $code);
         }
         $atts = $this->storeUploads();
         if ($body === '' && ! $atts) {
-            $this->toast('Write something first', 'warn');
+            $this->toast(lang('Portal.toast.writeFirst'), 'warn');
 
             return redirect()->back();
         }
@@ -229,7 +234,7 @@ class PortalController extends CatalogController
         }
         $this->db->table('tickets')->where('id', $t['id'])->update(th_status_change($t, $upd));
         $this->fireUpdated((int) $t['id']);
-        $this->toast('Sent — the service desk has been notified');
+        $this->toast(lang('Portal.toast.replySent'));
 
         return redirect()->to('/portal/tickets/' . $code);
     }
@@ -245,14 +250,14 @@ class PortalController extends CatalogController
         if ($t && $comment !== '' && $t['csat_score'] !== null) {
             $this->db->table('tickets')->where('id', $t['id'])
                 ->update(['csat_comment' => mb_substr($comment, 0, 2000)]);
-            $this->toast('Thank you — that helps us fix it');
+            $this->toast(lang('Portal.csat.commentThanks'));
 
             return redirect()->to('/portal/tickets/' . $code);
         }
 
         if ($t && $score >= 1 && $score <= 5 && ! th_is_open($t)) {
             $this->db->table('tickets')->where('id', $t['id'])->update(['csat_score' => $score, 'csat_comment' => null]);
-            $this->toast($score <= 3 ? 'Thanks — what went wrong?' : 'Thanks for the feedback');
+            $this->toast(lang($score <= 3 ? 'Portal.csat.thanksLow' : 'Portal.csat.thanks'));
         }
 
         return redirect()->to('/portal/tickets/' . $code);
@@ -294,7 +299,7 @@ class PortalController extends CatalogController
     {
         $t = $this->myTicketByCode($code);
         if (! $t) {
-            return $this->editorJson(['error' => 'Ticket not found'], 404);
+            return $this->editorJson(['error' => lang('Portal.toast.ticketMissing')], 404);
         }
         [$name, $err] = $this->storeInlineImage($t);
         if ($err) {
@@ -323,7 +328,7 @@ class PortalController extends CatalogController
             $this->response->setStatusCode(404);
         }
 
-        return view('portal/rate', $vars + ['title' => 'Rate this ticket']);
+        return view('portal/rate', $vars + ['title' => lang('Portal.rate.title')]);
     }
 
     /**

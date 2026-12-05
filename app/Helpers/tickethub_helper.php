@@ -7,17 +7,17 @@
 
 const TH_PRIORITY = [
     'Urgent' => ['dot' => 'bg-alert', 'text' => 'text-alert', 'bg' => 'bg-alert-50', 'rank' => 0],
-    'High'   => ['dot' => 'bg-signal', 'text' => 'text-signal', 'bg' => 'bg-signal-50', 'rank' => 1],
-    'Medium' => ['dot' => 'bg-[#4C6EF5]', 'text' => 'text-[#3B5BDB]', 'bg' => 'bg-[#EDF2FF]', 'rank' => 2],
-    'Low'    => ['dot' => 'bg-[#98A1B0]', 'text' => 'text-muted', 'bg' => 'bg-[#EFF1F5]', 'rank' => 3],
+    'High'   => ['dot' => 'bg-signal', 'text' => 'text-signal-text', 'bg' => 'bg-signal-50', 'rank' => 1],
+    'Medium' => ['dot' => 'bg-info', 'text' => 'text-info', 'bg' => 'bg-info-50', 'rank' => 2],
+    'Low'    => ['dot' => 'bg-dot-low', 'text' => 'text-muted', 'bg' => 'bg-chip', 'rank' => 3],
 ];
 
 const TH_STATUS = [
-    'New'      => 'bg-ink text-white border-ink',
-    'Open'     => 'bg-signal-50 text-signal border-signal-100',
+    'New'      => 'bg-info-50 text-info border-info-100',
+    'Open'     => 'bg-white text-ink-500 border-line',
     'Pending'  => 'bg-violet-50 text-violet border-[#DCD8F0]',
     'Resolved' => 'bg-brand-50 text-brand border-brand-100',
-    'Closed'   => 'bg-[#EFF1F5] text-muted border-line',
+    'Closed'   => 'bg-chip text-muted border-line',
 ];
 
 const TH_OPEN_STATES = ['New', 'Open', 'Pending'];
@@ -28,7 +28,7 @@ const TH_AVATAR_TONE = [
     'brand'  => 'bg-brand-50 text-brand border-brand-100',
     'ink'    => 'bg-[#E8EAEF] text-ink-500 border-[#D8DCE4]',
     'violet' => 'bg-violet-50 text-violet border-[#DCD8F0]',
-    'signal' => 'bg-signal-50 text-signal border-signal-100',
+    'signal' => 'bg-signal-50 text-signal-text border-signal-100',
     'alert'  => 'bg-alert-50 text-alert border-alert-100',
 ];
 
@@ -36,24 +36,24 @@ const TH_ASSET_ICON = ['Laptop' => 'laptop', 'Mobile' => 'phone', 'Printer' => '
 
 const TH_ASSET_STATUS = [
     'In use'       => 'bg-brand-50 text-brand border-brand-100',
-    'In stock'     => 'bg-[#EFF1F5] text-muted border-line',
+    'In stock'     => 'bg-chip text-muted border-line',
     'Needs repair' => 'bg-alert-50 text-alert border-alert-100',
-    'Retired'      => 'bg-[#EFF1F5] text-faint border-line',
+    'Retired'      => 'bg-chip text-faint border-line',
 ];
 
-const TH_RISK = ['High' => 'bg-alert-50 text-alert border-alert-100', 'Medium' => 'bg-signal-50 text-signal border-signal-100', 'Low' => 'bg-brand-50 text-brand border-brand-100'];
+const TH_RISK = ['High' => 'bg-alert-50 text-alert border-alert-100', 'Medium' => 'bg-signal-50 text-signal-text border-signal-100', 'Low' => 'bg-brand-50 text-brand border-brand-100'];
 
 const TH_CHANGE_STATE = [
-    'Awaiting approval' => 'bg-signal-50 text-signal border-signal-100',
+    'Awaiting approval' => 'bg-signal-50 text-signal-text border-signal-100',
     'Scheduled'         => 'bg-violet-50 text-violet border-[#DCD8F0]',
     'In progress'       => 'bg-ink text-white border-ink',
     'Completed'         => 'bg-brand-50 text-brand border-brand-100',
-    'Rejected'          => 'bg-[#EFF1F5] text-muted border-line',
-    'Cancelled'         => 'bg-[#EFF1F5] text-muted border-line',
+    'Rejected'          => 'bg-chip text-muted border-line',
+    'Cancelled'         => 'bg-chip text-muted border-line',
 ];
 
 const TH_PROBLEM_STATUS = [
-    'Root cause identified' => 'bg-signal-50 text-signal border-signal-100',
+    'Root cause identified' => 'bg-signal-50 text-signal-text border-signal-100',
     'Under investigation'   => 'bg-violet-50 text-violet border-[#DCD8F0]',
     'Resolved'              => 'bg-brand-50 text-brand border-brand-100',
     'Known error'           => 'bg-alert-50 text-alert border-alert-100',
@@ -188,17 +188,32 @@ function th_avatar(?array $user, int $size = 28, string $cls = ''): string
     $name  = $user['name'] ?? 'Unknown';
     $color = $user['color'] ?? 'ink';
     $tone  = TH_AVATAR_TONE[$color] ?? TH_AVATAR_TONE['ink'];
-    $fs    = $size <= 24 ? 'text-[10px]' : ($size <= 30 ? 'text-[11px]' : 'text-[13px]');
+    $fs    = $size <= 24 ? 'text-[11px]' : ($size <= 30 ? 'text-[11px]' : 'text-[13px]');
 
     return '<span class="inline-flex items-center justify-center rounded-full border font-semibold ' . $fs . ' ' . $tone . ' ' . $cls . '"'
         . ' style="width:' . $size . 'px;height:' . $size . 'px" title="' . esc($name) . '">' . esc(th_initials($name)) . '</span>';
+}
+
+/**
+ * A UI string in the current locale, or $fallback when the key is missing or
+ * the i18n helper isn't loaded (CLI, some tests).
+ */
+function th_ui(string $key, string $fallback, array $args = []): string
+{
+    $pairs = [];
+    foreach ($args as $k => $v) {
+        $pairs['{' . $k . '}'] = (string) $v;
+    }
+    $fallback = strtr($fallback, $pairs);
+
+    return function_exists('th_t') ? th_t($key, $fallback, $args) : $fallback;
 }
 
 function th_status_chip(string $s): string
 {
     $cls = TH_STATUS[$s] ?? TH_STATUS['Closed'];
 
-    return '<span class="inline-flex items-center h-[22px] px-2 rounded-md border text-[11px] font-semibold tracking-wide ' . $cls . '">' . esc($s) . '</span>';
+    return '<span class="inline-flex items-center h-[22px] px-2 rounded-md border text-[11px] font-semibold tracking-wide ' . $cls . '">' . esc(th_ui('Common.status.' . $s, $s)) . '</span>';
 }
 
 function th_priority_tag(string $p): string
@@ -210,7 +225,7 @@ function th_priority_tag(string $p): string
 
 function th_tag_pill(string $t): string
 {
-    return '<span class="inline-flex items-center h-[20px] px-1.5 rounded-sm bg-[#EFF1F5] text-[11px] text-muted font-mono">' . esc($t) . '</span>';
+    return '<span class="inline-flex items-center h-[20px] px-1.5 rounded-sm bg-chip text-[11px] text-muted font-mono">' . esc($t) . '</span>';
 }
 
 function th_is_open(array $t): bool
@@ -491,10 +506,17 @@ function th_sla_label(array $t): string
 {
     $s = th_sla($t);
     if ($s['done']) {
-        return $s['state'] === 'met' ? 'Met' : 'Missed';
+        return $s['state'] === 'met' ? th_ui('Common.sla.met', 'Met') : th_ui('Common.sla.missed', 'Missed');
+    }
+    if ($s['remaining'] <= 0) {
+        $over = abs($s['remaining']);
+        // Past a couple of days the hours are noise.
+        $span = $over >= 2 * 86400 ? intdiv($over, 86400) . th_ui('Common.time.day', 'd') : th_dur($over);
+
+        return th_ui('Common.sla.breached', 'Breached {0} ago', [$span]);
     }
 
-    return ($s['remaining'] <= 0 ? 'Over by ' : '') . th_dur(abs($s['remaining']));
+    return th_ui('Common.sla.dueIn', 'Due in {0}', [th_dur($s['remaining'])]);
 }
 
 function th_sla_color(array $t): string
@@ -545,7 +567,7 @@ function th_dur(int $seconds): string
     $h = intdiv($m, 60);
     $d = intdiv($h, 24);
     if ($d >= 1) {
-        return $d . 'd ' . ($h % 24) . 'h';
+        return $d . th_ui('Common.time.day', 'd') . ' ' . ($h % 24) . 'h';
     }
     if ($h >= 1) {
         return $h . 'h ' . ($m % 60) . 'm';
@@ -562,13 +584,19 @@ function th_rel(string|int|null $dt): string
     $ts = is_int($dt) ? $dt : strtotime($dt);
     $diff = time() - $ts;
     if ($diff < 0) {
-        return 'in ' . th_dur(-$diff);
+        return th_ui('Common.time.in', 'in {0}', [th_dur(-$diff)]);
     }
     if ($diff < 60) {
-        return 'just now';
+        return th_ui('Common.time.justNow', 'just now');
+    }
+    // "100d 4h ago" says less than a date does.
+    if ($diff >= 7 * 86400) {
+        $d = th_local($ts);
+
+        return $d->format('Y') === th_local(time())->format('Y') ? th_fmt($d, 'j M', 'd MMM') : th_fmt($d, 'j M Y', 'd MMM y');
     }
 
-    return th_dur($diff) . ' ago';
+    return th_ui('Common.time.ago', '{0} ago', [th_dur($diff)]);
 }
 
 /** Display timezone from admin settings (storage stays UTC). */
@@ -594,14 +622,30 @@ function th_local(string|int $dt): \DateTime
     return $d->setTimezone(th_tz());
 }
 
+/**
+ * Format a local date: PHP pattern in English, the ICU pattern (localised
+ * month names) in any other locale when intl is available.
+ */
+function th_fmt(\DateTimeInterface $d, string $php, string $icu): string
+{
+    $locale = function_exists('th_locale') ? th_locale() : 'en';
+    if ($locale === 'en' || ! class_exists(\IntlDateFormatter::class)) {
+        return $d->format($php);
+    }
+    $f = new \IntlDateFormatter($locale, \IntlDateFormatter::NONE, \IntlDateFormatter::NONE, $d->getTimezone(), null, $icu);
+    $out = $f->format($d);
+
+    return $out === false ? $d->format($php) : $out;
+}
+
 function th_date(string|int|null $dt): string
 {
-    return $dt === null ? '—' : th_local($dt)->format('j M, H:i');
+    return $dt === null ? '—' : th_fmt(th_local($dt), 'j M, H:i', 'd MMM, HH:mm');
 }
 
 function th_day(string|int|null $dt): string
 {
-    return $dt === null ? '—' : th_local($dt)->format('j M Y');
+    return $dt === null ? '—' : th_fmt(th_local($dt), 'j M Y', 'd MMM y');
 }
 
 /** Attachment chips with authenticated download links. */
@@ -617,7 +661,7 @@ function th_att_chips(string|array|null $atts): string
         $kb = isset($a['s']) ? ' · ' . max(1, (int) round($a['s'] / 1024)) . ' KB' : '';
         $html .= '<a href="' . site_url('files/' . $a['f']) . '?n=' . urlencode($a['n']) . '"'
             . ' class="inline-flex items-center gap-1.5 h-7 px-2 rounded-lg border border-line bg-white text-[12px] text-ink-500 hover:bg-canvas hover:border-[#CBD1DC]">'
-            . th_icon('clip', 'w-3.5 h-3.5 text-faint') . esc($a['n']) . '<span class="text-faint font-mono text-[10.5px]">' . $kb . '</span></a>';
+            . th_icon('clip', 'w-3.5 h-3.5 text-faint') . esc($a['n']) . '<span class="text-faint font-mono text-[11px]">' . $kb . '</span></a>';
     }
 
     return $html . '</div>';
@@ -1055,8 +1099,10 @@ function th_custom_field(array $f, ?string $value = null): string
     $star  = $req ? '<span class="text-alert"> *</span>' : '';
     $reqAttr = $req ? ' required' : '';
     $base  = 'w-full h-9 px-2.5 rounded-lg border border-line bg-white text-[13px] placeholder:text-faint focus:border-brand';
-    $label = '<label class="block text-[12px] font-medium text-ink-500 mb-1.5">' . esc($f['label']) . $star . '</label>';
+    $id    = 'f-' . $name;
+    $label = '<label for="' . $id . '" class="block text-[12px] font-medium text-ink-500 mb-1.5">' . esc($f['label']) . $star . '</label>';
     $val   = esc((string) $value, 'attr');
+    $reqAttr .= ' id="' . $id . '"';
 
     switch ($f['type']) {
         case 'Paragraph':
@@ -1107,15 +1153,15 @@ function th_pager(int $total, int $page, int $perPage, string $baseUrl, array $q
     };
     $from = ($page - 1) * $perPage + 1;
     $to   = min($total, $page * $perPage);
-    $btn  = 'inline-flex items-center gap-1 h-8 px-2.5 rounded-lg border border-line bg-white text-[12.5px] font-medium text-ink-500 hover:bg-canvas';
-    $off  = 'inline-flex items-center gap-1 h-8 px-2.5 rounded-lg border border-line bg-canvas text-[12.5px] text-faint pointer-events-none';
+    $btn  = 'inline-flex items-center gap-1 h-8 px-2.5 rounded-lg border border-line bg-white text-[13px] font-medium text-ink-500 hover:bg-canvas';
+    $off  = 'inline-flex items-center gap-1 h-8 px-2.5 rounded-lg border border-line bg-canvas text-[13px] text-faint pointer-events-none';
 
     return '<div class="flex items-center gap-2 px-4 h-12 border-t border-line">'
-        . '<span class="text-[12px] text-muted">Showing <span class="font-mono">' . $from . '–' . $to . '</span> of <span class="font-mono">' . $total . '</span></span>'
+        . '<span class="text-[12px] text-muted">' . th_ui('Common.pager.showing', 'Showing {range} of {total}', ['range' => '<span class="font-mono">' . $from . '–' . $to . '</span>', 'total' => '<span class="font-mono">' . $total . '</span>']) . '</span>'
         . '<div class="flex-1"></div>'
-        . '<a ' . ($page > 1 ? 'href="' . $link($page - 1) . '" class="' . $btn . '"' : 'class="' . $off . '"') . '>' . th_icon('back', 'w-3.5 h-3.5') . 'Prev</a>'
+        . '<a ' . ($page > 1 ? 'href="' . $link($page - 1) . '" class="' . $btn . '"' : 'class="' . $off . '"') . '>' . th_icon('back', 'w-3.5 h-3.5') . esc(th_ui('Common.pager.prev', 'Prev')) . '</a>'
         . '<span class="font-mono text-[12px] text-muted">' . $page . ' / ' . $pages . '</span>'
-        . '<a ' . ($page < $pages ? 'href="' . $link($page + 1) . '" class="' . $btn . '"' : 'class="' . $off . '"') . '>Next' . th_icon('right', 'w-3.5 h-3.5') . '</a>'
+        . '<a ' . ($page < $pages ? 'href="' . $link($page + 1) . '" class="' . $btn . '"' : 'class="' . $off . '"') . '>' . esc(th_ui('Common.pager.next', 'Next')) . th_icon('right', 'w-3.5 h-3.5') . '</a>'
         . '</div>';
 }
 
@@ -1133,37 +1179,44 @@ function th_card_head(string $title, string $right = ''): string
         . '<div class="flex items-center gap-2 text-[12px]">' . $right . '</div></div>';
 }
 
-/** Generic button. $attrs is a raw attribute string (e.g. 'type="submit"' or 'data-modal="newTicket"'). */
-function th_btn(string $label, string $attrs = '', string $kind = 'ghost', string $ic = ''): string
+/**
+ * Generic button. $attrs is a raw attribute string (e.g. 'type="submit"' or
+ * 'data-modal="newTicket"'). Brand is the one primary action colour; 'solid'
+ * (emphasis) is for selected or inverse controls, not for primary actions.
+ * $size: 'sm' (h-8, toolbars and cards) or 'md' (h-9, forms and dialogs).
+ */
+function th_btn(string $label, string $attrs = '', string $kind = 'ghost', string $ic = '', string $size = 'sm'): string
 {
     $styles = [
-        'solid'  => 'bg-ink text-white hover:bg-ink-700 border-ink',
         'brand'  => 'bg-brand text-white hover:bg-brand-600 border-brand',
+        'solid'  => 'bg-emphasis text-on-emphasis hover:bg-emphasis-hover border-emphasis',
         'ghost'  => 'bg-white text-ink-500 hover:bg-canvas border-line',
         'danger' => 'bg-white text-alert hover:bg-alert-50 border-alert-100',
+        'signal' => 'bg-signal-400 text-on-signal hover:bg-signal border-signal-400',
     ];
+    $sizes = ['sm' => 'h-8 px-2.5', 'md' => 'h-9 px-3.5'];
 
-    return '<button ' . $attrs . ' class="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg border text-[12.5px] font-medium transition ' . $styles[$kind] . '">'
+    return '<button ' . $attrs . ' class="inline-flex items-center gap-1.5 ' . ($sizes[$size] ?? $sizes['sm']) . ' rounded-lg border text-[13px] font-medium transition ' . ($styles[$kind] ?? $styles['ghost']) . '">'
         . ($ic ? th_icon($ic, 'w-3.5 h-3.5') : '') . $label . '</button>';
 }
 
 function th_kpi(string $label, string|int $value, string $sub, string $tone = 'ink', string $href = ''): string
 {
-    $tones = ['ink' => 'text-ink', 'alert' => 'text-alert', 'signal' => 'text-signal', 'brand' => 'text-brand'];
+    $tones = ['ink' => 'text-ink', 'alert' => 'text-alert', 'signal' => 'text-signal-text', 'brand' => 'text-brand'];
     $tag   = $href ? 'a' : 'div';
     $hrefAttr = $href ? ' href="' . $href . '"' : '';
 
     return '<' . $tag . $hrefAttr . ' class="block text-left bg-white border border-line rounded-xl shadow-card p-3.5 hover:border-[#CBD1DC] transition">'
         . '<div class="text-[11px] font-semibold uppercase tracking-[.09em] text-faint">' . $label . '</div>'
-        . '<div class="font-mono text-[26px] leading-none mt-2.5 ' . $tones[$tone] . ' tick">' . $value . '</div>'
-        . '<div class="text-[11.5px] text-muted mt-2">' . $sub . '</div></' . $tag . '>';
+        . '<div class="font-mono text-[24px] leading-none mt-2.5 ' . $tones[$tone] . ' tick">' . $value . '</div>'
+        . '<div class="text-[12px] text-muted mt-2">' . $sub . '</div></' . $tag . '>';
 }
 
 function th_empty(string $ic, string $title, string $body, string $action = ''): string
 {
     return '<div class="py-16 px-6 text-center">'
         . '<div class="w-11 h-11 mx-auto rounded-xl bg-canvas border border-line grid place-items-center text-faint">' . th_icon($ic, 'w-5 h-5') . '</div>'
-        . '<h3 class="font-display text-[15px] font-semibold mt-3">' . esc($title) . '</h3>'
+        . '<h3 class="font-display text-[16px] font-semibold mt-3">' . esc($title) . '</h3>'
         . '<p class="text-[13px] text-muted mt-1 max-w-sm mx-auto">' . esc($body) . '</p>'
         . ($action ? '<div class="mt-4 flex justify-center">' . $action . '</div>' : '') . '</div>';
 }
@@ -1178,14 +1231,26 @@ function th_table_head(array $cols): string
     return '<div class="hidden md:flex items-center gap-3 px-4 h-9 bg-canvas border-b border-line text-[11px] font-semibold uppercase tracking-[.09em] text-faint">' . $cells . '</div>';
 }
 
-/** Toggle switch that submits a POST form. */
-function th_toggle(bool $on, string $action): string
+/**
+ * Toggle switch that submits a POST form.
+ * $label names it for screen readers ("Active: Maya Ortiz"). $confirmOff, when
+ * set, asks before switching it off. $disabled renders it inert (e.g. your own
+ * account), with $disabledWhy as its tooltip.
+ */
+function th_toggle(bool $on, string $action, string $label = '', string $confirmOff = '', bool $disabled = false, string $disabledWhy = ''): string
 {
-    return '<form method="post" action="' . $action . '" class="inline">' . csrf_field()
-        . '<button type="submit" role="switch" aria-checked="' . ($on ? 'true' : 'false') . '"'
-        . ' class="w-9 h-[20px] rounded-full transition relative shrink-0 ' . ($on ? 'bg-brand' : 'bg-[#D3D8E0]') . '">'
+    $confirm = ($on && $confirmOff !== '' && ! $disabled)
+        ? ' data-confirm="' . esc($confirmOff, 'attr') . '" data-confirm-label="Deactivate"' : '';
+    $aria = $label !== '' ? ' aria-label="' . esc($label, 'attr') . '"' : '';
+    $dis  = $disabled ? ' disabled title="' . esc($disabledWhy, 'attr') . '"' : '';
+
+    // The 24px-tall button is the hit area; the 20px track sits inside it.
+    return '<form method="post" action="' . $action . '" class="inline"' . $confirm . '>' . csrf_field()
+        . '<button type="submit" role="switch" aria-checked="' . ($on ? 'true' : 'false') . '"' . $aria . $dis
+        . ' class="group inline-flex items-center h-6 px-0.5 -mx-0.5 shrink-0 disabled:opacity-50 disabled:cursor-not-allowed">'
+        . '<span class="w-9 h-[20px] rounded-full transition relative ' . ($on ? 'bg-brand' : 'bg-[#D3D8E0]') . '">'
         . '<i class="absolute top-[2px] w-4 h-4 rounded-full bg-white shadow-sm transition-all ' . ($on ? 'left-[18px]' : 'left-[2px]') . '"></i>'
-        . '</button></form>';
+        . '</span></button></form>';
 }
 
 /** Property-panel row (ticket sidebar). */
@@ -1196,16 +1261,29 @@ function th_prop_row(string $label, string $control): string
         . '<div class="flex-1 min-w-0">' . $control . '</div></div>';
 }
 
-/** Select that auto-submits its parent form on change. $opts = [[value,label],...] */
-function th_select(string $name, string $value, array $opts, string $extra = ''): string
+/**
+ * Select. $opts = [[value,label],...]. $label is its accessible name when no
+ * <label for> points at it. When $value is set but not among the options (an
+ * inactive agent, a deleted group) it is still shown, as $currentLabel or
+ * "<value> (unavailable)", so the control never claims a different value than
+ * the record holds and an unrelated save cannot silently clear it.
+ */
+function th_select(string $name, string $value, array $opts, string $extra = '', string $label = '', ?string $currentLabel = null): string
 {
-    $html = '<select name="' . $name . '" ' . $extra . ' class="h-8 rounded-lg border border-line bg-white text-[12.5px] text-ink-500 pl-2.5">';
+    $aria  = ($label !== '' && ! str_contains($extra, 'aria-label')) ? ' aria-label="' . esc($label, 'attr') . '"' : '';
+    $items = '';
+    $found = false;
     foreach ($opts as $o) {
         [$v, $l] = is_array($o) ? $o : [$o, $o];
-        $html .= '<option value="' . esc($v, 'attr') . '"' . ((string) $v === (string) $value ? ' selected' : '') . '>' . esc($l) . '</option>';
+        $sel = (string) $v === (string) $value;
+        $found = $found || $sel;
+        $items .= '<option value="' . esc($v, 'attr') . '"' . ($sel ? ' selected' : '') . '>' . esc($l) . '</option>';
+    }
+    if (! $found && $value !== '') {
+        $items = '<option value="' . esc($value, 'attr') . '" selected>' . esc($currentLabel ?? ($value . ' (unavailable)')) . '</option>' . $items;
     }
 
-    return $html . '</select>';
+    return '<select name="' . $name . '" ' . $extra . $aria . ' class="h-8 rounded-lg border border-line bg-white text-[13px] text-ink-500 pl-2.5">' . $items . '</select>';
 }
 
 /**
@@ -1284,7 +1362,7 @@ function th_asset_warranty(array $a): array
     $wts     = $a['warranty_until'] ? strtotime($a['warranty_until']) : null;
     $expired = $wts !== null && $wts < time();
     $soon    = $wts !== null && ! $expired && $wts < time() + 90 * 86400;
-    $tone    = $expired ? 'text-alert font-medium' : ($soon ? 'text-signal font-medium' : 'text-ink-500');
+    $tone    = $expired ? 'text-alert font-medium' : ($soon ? 'text-signal-text font-medium' : 'text-ink-500');
 
     return [
         ['Expires', $wts === null ? '—' : th_day($a['warranty_until']), $tone],

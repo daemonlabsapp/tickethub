@@ -14,6 +14,12 @@ class AdminController extends BaseController
 
     public function index(string $tab = 'agents')
     {
+        // The small-screen "Section" picker is a plain GET form (?tab=…); send it to the tab's own URL.
+        $picked = (string) $this->request->getGet('tab');
+        if ($picked !== '' && preg_match('/^[a-z][a-z0-9_-]*$/', $picked)) {
+            return redirect()->to(site_url('app/admin/' . $picked));
+        }
+
         // Plug-in tabs live in app/Views/agent/admin/<tab>.php with a sibling
         // <tab>.tab.php describing label/icon/order and a data provider.
         $plugin = preg_match('/^[a-z][a-z0-9_-]*$/', $tab) && is_file(APPPATH . 'Views/agent/admin/' . $tab . '.tab.php')

@@ -14,59 +14,95 @@
         ], $ticketTemplates);
       ?>
       <div class="sm:col-span-2 flex items-center gap-2.5 rounded-lg border border-brand-100 bg-brand-50 px-3 py-2">
-        <span class="text-brand"><?= th_icon('layers', 'w-4 h-4') ?></span>
-        <label class="text-[12.5px] font-medium text-ink-500 shrink-0">Start from template</label>
-        <select name="template_id" data-ticket-template data-templates="<?= esc(json_encode($tplData), 'attr') ?>" class="flex-1 min-w-0 h-8 rounded-lg border border-line bg-white text-[12.5px] text-ink pl-2.5">
+        <span class="text-brand" aria-hidden="true"><?= th_icon('layers', 'w-4 h-4') ?></span>
+        <label for="nt-template" class="text-[13px] font-medium text-ink-500 shrink-0">Start from template</label>
+        <select id="nt-template" name="template_id" data-ticket-template data-templates="<?= esc(json_encode($tplData), 'attr') ?>" class="flex-1 min-w-0 h-8 rounded-lg border border-line bg-white text-[13px] text-ink pl-2.5">
           <option value="">Blank ticket</option>
           <?php foreach ($ticketTemplates as $tp): ?><option value="<?= $tp['id'] ?>"><?= esc($tp['name']) ?></option><?php endforeach ?>
         </select>
-        <span data-template-tasks class="text-[11.5px] text-muted shrink-0 hidden"></span>
+        <span data-template-tasks class="text-[12px] text-muted shrink-0 hidden"></span>
       </div>
       <?php endif ?>
-      <div class="sm:col-span-2"><label class="block text-[12px] font-medium text-ink-500 mb-1.5">Subject<span class="text-alert"> *</span></label>
-        <input name="subject" required placeholder="One line the requester would recognise" autocomplete="off"
+      <div class="sm:col-span-2"><label for="nt-subject" class="block text-[12px] font-medium text-ink-500 mb-1.5">Subject<span class="text-alert"> *</span></label>
+        <input id="nt-subject" name="subject" required placeholder="One line the requester would recognise" autocomplete="off"
           data-kb-suggest="<?= site_url('app/kb/suggest') ?>"
           class="w-full h-9 px-2.5 rounded-lg border border-line bg-white text-[13px] placeholder:text-faint focus:border-brand">
         <div data-kb-results class="mt-2 empty:mt-0"></div></div>
-      <div><label class="block text-[12px] font-medium text-ink-500 mb-1.5">Requester</label>
-        <select name="requester_id" class="w-full h-9 px-2.5 rounded-lg border border-line bg-white text-[13px]">
-          <?php foreach ($requesters as $u): ?><option value="<?= $u['id'] ?>"><?= esc($u['name']) ?> — <?= esc($u['dept']) ?></option><?php endforeach ?>
-        </select></div>
-      <div><label class="block text-[12px] font-medium text-ink-500 mb-1.5">Source</label>
-        <select name="source" class="w-full h-9 px-2.5 rounded-lg border border-line bg-white text-[13px]">
+
+      <?php
+        // Requester: no preselection, required, type-ahead over the people list
+        // (filtered client-side by app.js, [data-person-picker]). The visible
+        // input only searches; the chosen id goes in the hidden requester_id.
+        $people = array_map(static fn ($u) => [
+            'id' => (int) $u['id'], 'name' => (string) $u['name'], 'dept' => (string) ($u['dept'] ?? ''), 'email' => (string) ($u['email'] ?? ''),
+        ], $requesters ?? []);
+      ?>
+      <div class="sm:col-span-2" data-person-picker data-people="<?= esc(json_encode($people), 'attr') ?>" data-people-url="<?= site_url('app/search?people=1') ?>">
+        <div class="flex items-center justify-between gap-3 mb-1.5">
+          <label for="nt-requester" class="block text-[12px] font-medium text-ink-500">Requester<span class="text-alert"> *</span></label>
+          <?php if (! empty($isAdmin)): ?>
+          <a href="<?= site_url('app/admin/people#open=addPerson') ?>" target="_blank" rel="noopener" class="text-[12px] font-medium text-brand hover:underline">+ Add person<span class="sr-only"> (opens Admin → People in a new tab)</span></a>
+          <?php endif ?>
+        </div>
+        <div class="relative">
+          <input id="nt-requester" type="text" required autocomplete="off" spellcheck="false" data-person-input
+            role="combobox" aria-expanded="false" aria-controls="nt-requester-list" aria-autocomplete="list" aria-describedby="nt-requester-hint"
+            placeholder="Search by name, department or email"
+            class="w-full h-9 px-2.5 rounded-lg border border-line bg-white text-[13px] placeholder:text-faint focus:border-brand">
+          <input type="hidden" name="requester_id" value="" data-person-value>
+          <div id="nt-requester-list" role="listbox" aria-label="People" hidden
+            class="absolute z-10 left-0 right-0 top-full mt-1 max-h-[240px] overflow-y-auto bg-white border border-line rounded-lg shadow-pop p-1"></div>
+        </div>
+        <p id="nt-requester-hint" class="text-[12px] text-faint mt-1"><?= ! empty($isAdmin) ? 'Not in the list? Add them with “+ Add person”; the list refreshes when you come back to this tab.' : 'Not in the list? Ask an administrator to add them under Admin → People.' ?></p>
+      </div>
+
+      <div class="sm:col-span-2"><label for="nt-body" class="block text-[12px] font-medium text-ink-500 mb-1.5">Description<span class="text-alert"> *</span></label>
+        <textarea id="nt-body" name="body" rows="4" required placeholder="What happened, what they have already tried, and what good looks like." class="w-full px-2.5 py-2 rounded-lg border border-line text-[13px] leading-relaxed placeholder:text-faint focus:border-brand"></textarea></div>
+      <div class="sm:col-span-2"><label for="nt-files" class="block text-[12px] font-medium text-ink-500 mb-1.5">Attachments</label>
+        <input id="nt-files" type="file" name="files[]" multiple aria-describedby="nt-files-hint" class="w-full text-[13px] text-muted file:mr-3 file:h-8 file:px-3 file:rounded-lg file:border file:border-line file:bg-white file:text-[13px] file:font-medium file:text-ink-500 file:cursor-pointer">
+        <p id="nt-files-hint" class="text-[12px] text-faint mt-1">Up to 10 MB each — images, PDF, Office, logs, zip.</p></div>
+
+      <div class="sm:col-span-2 pt-1 -mb-1 text-[11px] font-semibold uppercase tracking-[.09em] text-faint">Classification</div>
+      <div><label for="nt-source" class="block text-[12px] font-medium text-ink-500 mb-1.5">Source</label>
+        <select id="nt-source" name="source" class="w-full h-9 px-2.5 rounded-lg border border-line bg-white text-[13px]">
           <?php foreach (TH_SOURCES as $s): ?><option><?= $s ?></option><?php endforeach ?>
         </select></div>
-      <div><label class="block text-[12px] font-medium text-ink-500 mb-1.5">Type</label>
-        <select name="type" class="w-full h-9 px-2.5 rounded-lg border border-line bg-white text-[13px]">
+      <div><label for="nt-type" class="block text-[12px] font-medium text-ink-500 mb-1.5">Type</label>
+        <select id="nt-type" name="type" class="w-full h-9 px-2.5 rounded-lg border border-line bg-white text-[13px]">
           <option>Incident</option><option>Service request</option>
         </select></div>
-      <div><label class="block text-[12px] font-medium text-ink-500 mb-1.5">Category</label>
-        <select name="category" class="w-full h-9 px-2.5 rounded-lg border border-line bg-white text-[13px]">
+      <div><label for="nt-category" class="block text-[12px] font-medium text-ink-500 mb-1.5">Category</label>
+        <select id="nt-category" name="category" class="w-full h-9 px-2.5 rounded-lg border border-line bg-white text-[13px]">
           <?php foreach (TH_CATEGORIES as $c): ?><option><?= $c ?></option><?php endforeach ?>
         </select></div>
-      <div><label class="block text-[12px] font-medium text-ink-500 mb-1.5">Priority</label>
-        <select name="priority" class="w-full h-9 px-2.5 rounded-lg border border-line bg-white text-[13px]">
+      <div><label for="nt-priority" class="block text-[12px] font-medium text-ink-500 mb-1.5">Priority</label>
+        <select id="nt-priority" name="priority" class="w-full h-9 px-2.5 rounded-lg border border-line bg-white text-[13px]">
           <option>Urgent</option><option>High</option><option selected>Medium</option><option>Low</option>
         </select></div>
-      <div><label class="block text-[12px] font-medium text-ink-500 mb-1.5">Group</label>
-        <select name="group_id" class="w-full h-9 px-2.5 rounded-lg border border-line bg-white text-[13px]">
+      <div><label for="nt-group" class="block text-[12px] font-medium text-ink-500 mb-1.5">Group</label>
+        <select id="nt-group" name="group_id" class="w-full h-9 px-2.5 rounded-lg border border-line bg-white text-[13px]">
           <option value="">Automatic — route by rules</option>
           <?php foreach ($groups as $g): ?><option value="<?= $g['id'] ?>"><?= esc($g['name']) ?></option><?php endforeach ?>
         </select></div>
-      <div class="sm:col-span-2"><label class="block text-[12px] font-medium text-ink-500 mb-1.5">Assign to</label>
-        <select name="agent_id" class="w-full h-9 px-2.5 rounded-lg border border-line bg-white text-[13px]">
+      <div><label for="nt-agent" class="block text-[12px] font-medium text-ink-500 mb-1.5">Assign to</label>
+        <select id="nt-agent" name="agent_id" class="w-full h-9 px-2.5 rounded-lg border border-line bg-white text-[13px]">
           <option value="">Leave unassigned</option>
           <?php foreach ($assignableAgents as $a): ?><option value="<?= $a['id'] ?>"><?= esc($a['name']) ?></option><?php endforeach ?>
         </select></div>
-      <?php foreach (($ticketFields ?? []) as $tf): if ((int) $tf['agents'] === 1): ?>
+
+      <?php
+        // Custom fields last. Root cause is not known when a ticket is raised, so
+        // it is left for the ticket page (unless an admin made it required).
+        $createFields = array_values(array_filter($ticketFields ?? [], static fn ($tf) => (int) $tf['agents'] === 1
+            && ! ((int) $tf['required'] !== 1 && mb_strtolower(trim((string) $tf['label'])) === 'root cause')));
+      ?>
+      <?php if ($createFields): ?>
+      <div class="sm:col-span-2 pt-1 -mb-1 text-[11px] font-semibold uppercase tracking-[.09em] text-faint">More details</div>
+      <?php foreach ($createFields as $tf): ?>
         <?php if ($tf['type'] === 'Paragraph'): ?><div class="sm:col-span-2"><?= th_custom_field($tf) ?></div>
         <?php else: ?><?= th_custom_field($tf) ?><?php endif ?>
-      <?php endif; endforeach ?>
-      <div class="sm:col-span-2"><label class="block text-[12px] font-medium text-ink-500 mb-1.5">Description<span class="text-alert"> *</span></label>
-        <textarea name="body" rows="4" required placeholder="What happened, what they have already tried, and what good looks like." class="w-full px-2.5 py-2 rounded-lg border border-line text-[13px] leading-relaxed placeholder:text-faint focus:border-brand"></textarea></div>
-      <div class="sm:col-span-2"><label class="block text-[12px] font-medium text-ink-500 mb-1.5">Attachments</label>
-        <input type="file" name="files[]" multiple class="w-full text-[12.5px] text-muted file:mr-3 file:h-8 file:px-3 file:rounded-lg file:border file:border-line file:bg-white file:text-[12.5px] file:font-medium file:text-ink-500 file:cursor-pointer">
-        <p class="text-[11.5px] text-faint mt-1">Up to 10 MB each — images, PDF, Office, logs, zip.</p></div>
+      <?php endforeach ?>
+      <?php endif ?>
     </div>
   </form>
 </template>

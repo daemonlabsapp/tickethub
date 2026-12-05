@@ -88,7 +88,9 @@ class ReportsController extends BaseController
     private function metrics(): array
     {
         $range   = (int) ($this->request->getGet('range') ?: 30);
-        $range   = in_array($range, [7, 30, 90], true) ? $range : 30;
+        // 180 and 365 are the 6- and 12-month windows; every figure below is
+        // derived from $cutoff, so a longer window needs nothing else.
+        $range   = in_array($range, [7, 30, 90, 180, 365], true) ? $range : 30;
         $cutoff  = time() - $range * 86400;
         // Respect the same group visibility scope as the ticket list, then apply
         // the selected window to EVERY metric on the page (no silent fallback).

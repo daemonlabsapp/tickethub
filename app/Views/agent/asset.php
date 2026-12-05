@@ -11,16 +11,16 @@
 
   <div class="bg-white border border-line rounded-xl shadow-card p-5 mb-4">
     <div class="flex flex-wrap items-center gap-2">
-      <span class="font-mono text-[11.5px] text-faint"><?= esc($a['tag']) ?></span>
+      <span class="font-mono text-[12px] text-faint"><?= esc($a['tag']) ?></span>
       <span class="inline-flex items-center h-[20px] px-2 rounded-sm border text-[11px] font-semibold <?= $statusCls ?>"><?= esc($a['status']) ?></span>
       <span class="text-[12px] text-muted"><?= esc($a['type']) ?></span>
       <?php if (! empty($a['pdq_device_id'])): ?>
-        <span class="inline-flex items-center h-[18px] px-1.5 rounded-sm bg-violet-50 text-violet text-[9.5px] font-bold uppercase tracking-wide" title="Synced from PDQ Connect">PDQ</span>
+        <span class="inline-flex items-center h-[18px] px-1.5 rounded-sm bg-violet-50 text-violet text-[11px] font-bold uppercase tracking-wide" title="Synced from PDQ Connect">PDQ</span>
       <?php endif ?>
       <span class="ml-auto flex items-center gap-2">
-        <?= th_btn('Edit', 'data-fetch-modal="' . site_url('app/assets/' . $a['id'] . '/edit') . '"', 'ghost', 'edit') ?>
+        <?= th_btn('Edit', 'type="button" data-fetch-modal="' . site_url('app/assets/' . $a['id'] . '/edit') . '"', 'ghost', 'edit') ?>
         <form method="post" action="<?= site_url('app/assets/' . $a['id'] . '/ticket') ?>">
-          <?= csrf_field() ?><?= th_btn('Raise a ticket', 'type="submit"', 'solid', 'plus') ?>
+          <?= csrf_field() ?><?= th_btn('Raise a ticket', 'type="submit"', 'brand', 'plus') ?>
         </form>
         <?php if (! empty($canManage)): ?>
         <form method="post" action="<?= site_url('app/assets/' . $a['id'] . '/delete') ?>"
@@ -36,7 +36,7 @@
       <span class="w-11 h-11 rounded-xl bg-canvas border border-line grid place-items-center text-muted shrink-0">
         <?= th_icon(TH_ASSET_ICON[$a['type']] ?? 'server', 'w-5 h-5') ?></span>
       <div class="min-w-0">
-        <h1 class="font-display text-[22px] font-semibold leading-snug truncate"><?= esc($a['name']) ?></h1>
+        <h1 class="font-display text-[24px] font-semibold leading-snug truncate"><?= esc($a['name']) ?></h1>
         <p class="font-mono text-[12px] text-faint mt-0.5"><?= esc($a['model']) ?> · <?= esc($a['serial']) ?></p>
       </div>
     </div>
@@ -46,7 +46,7 @@
     <?= th_card(th_card_head('Identity') . '<div class="p-4">' . th_asset_dl(th_asset_identity($a)) . '</div>') ?>
 
     <?php
-      $reassign = th_btn($holder ? 'Reassign' : 'Assign', 'data-fetch-modal="' . $assignUrl . '"', 'brand', 'user');
+      $reassign = th_btn($holder ? 'Reassign' : 'Assign', 'type="button" data-fetch-modal="' . $assignUrl . '"', 'ghost', 'user');
       echo th_card(th_card_head('Assignment', $reassign) . '<div class="p-4">' . th_asset_dl(th_asset_assignment($a, $holder)) . '</div>');
 
       echo th_card(th_card_head('Warranty') . '<div class="p-4">' . th_asset_dl(th_asset_warranty($a), 'grid-cols-2 lg:grid-cols-1') . '</div>');
@@ -61,7 +61,7 @@
     $rows = '';
     foreach ($related as $t) {
         $rows .= '<a href="' . site_url('app/tickets/' . $t['code']) . '" class="flex items-center gap-3 px-4 py-2.5 border-b border-line last:border-0 row-hover">'
-            . '<i class="led ' . (TH_PRIORITY[$t['priority']]['dot'] ?? 'bg-[#98A1B0]') . '"></i>'
+            . '<i class="led ' . (TH_PRIORITY[$t['priority']]['dot'] ?? 'bg-dot-low') . '"></i>'
             . '<span class="font-mono text-[11px] text-faint w-[70px]">' . esc($t['code']) . '</span>'
             . '<span class="text-[13px] text-ink truncate flex-1">' . esc($t['subject']) . '</span>'
             . th_status_chip($t['status']) . '</a>';

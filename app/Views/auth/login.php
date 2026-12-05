@@ -9,31 +9,31 @@
     <div class="flex items-center gap-2.5">
       <span class="w-8 h-8 rounded-md bg-brand grid place-items-center font-display font-bold text-[14px] text-white">TH</span>
       <div class="leading-none">
-        <div class="font-display font-semibold text-[15px]"><?= lang('Common.app') ?></div>
-        <div class="text-[10px] tracking-[.14em] text-[#6C7688] uppercase mt-[3px]"><?= lang('Common.tagline') ?></div>
+        <div class="font-display font-semibold text-[16px]"><?= lang('Common.app') ?></div>
+        <div class="text-[11px] tracking-[.14em] text-inverse-faint uppercase mt-[3px]"><?= lang('Common.tagline') ?></div>
       </div>
     </div>
     <div class="flex-1 grid place-items-center">
       <div class="max-w-[400px]">
         <h1 class="font-display text-[34px] font-semibold leading-[1.15]"><?= lang('Auth.login.pitch') ?></h1>
-        <p class="text-[14px] text-[#9AA3B4] mt-4 leading-relaxed"><?= lang('Auth.login.pitchBody') ?></p>
+        <p class="text-[14px] text-inverse-muted mt-4 leading-relaxed"><?= lang('Auth.login.pitchBody') ?></p>
         <div class="mt-8 space-y-3">
           <?php foreach ([['inbox', lang('Auth.login.feature1')], ['clock', lang('Auth.login.feature2')], ['book', lang('Auth.login.feature3')]] as [$ic, $line]): ?>
-          <div class="flex items-center gap-3 text-[13px] text-[#C7CDD8]">
+          <div class="flex items-center gap-3 text-[13px] text-inverse-soft">
             <span class="w-8 h-8 rounded-lg bg-white/6 border border-white/10 grid place-items-center text-brand-100"><?= th_icon($ic, 'w-4 h-4') ?></span><?= esc($line) ?>
           </div>
           <?php endforeach ?>
         </div>
       </div>
     </div>
-    <p class="text-[12px] text-[#6C7688]"><?= esc(lang('Auth.login.copyright', ['year' => date('Y')])) ?> · <?= esc(lang('Common.version', [TICKETHUB_VERSION])) ?></p>
+    <p class="text-[12px] text-inverse-faint"><?= esc(lang('Auth.login.copyright', ['year' => date('Y')])) ?> · <?= esc(lang('Common.version', [TICKETHUB_VERSION])) ?></p>
   </section>
 
   <section class="flex items-center justify-center p-6">
     <div class="w-full max-w-[380px]">
       <div class="lg:hidden flex items-center gap-2.5 mb-8">
-        <span class="w-8 h-8 rounded-md bg-brand grid place-items-center font-display font-bold text-[14px] text-white">TH</span>
-        <span class="font-display font-semibold text-[15px]"><?= lang('Common.app') ?></span>
+        <span class="w-8 h-8 rounded-md bg-brand grid place-items-center font-display font-bold text-[14px] text-white" aria-hidden="true">TH</span>
+        <span class="font-display font-semibold text-[16px]"><?= lang('Common.app') ?></span>
       </div>
       <h2 class="font-display text-[24px] font-semibold"><?= lang('Auth.login.heading') ?></h2>
       <p class="text-[13px] text-muted mt-1"><?= lang('Auth.login.intro') ?></p>
@@ -47,26 +47,26 @@
       <form method="post" action="<?= site_url('login') ?>" class="mt-5 space-y-4">
         <?= csrf_field() ?>
         <div>
-          <label class="block text-[12px] font-medium text-ink-500 mb-1.5"><?= lang('Auth.login.email') ?></label>
-          <input name="email" type="email" required autofocus placeholder="<?= esc(lang('Auth.login.emailPlaceholder'), 'attr') ?>"
+          <label for="login-email" class="block text-[12px] font-medium text-ink-500 mb-1.5"><?= lang('Auth.login.email') ?></label>
+          <input id="login-email" name="email" type="email" required autofocus autocomplete="username" placeholder="<?= esc(lang('Auth.login.emailPlaceholder'), 'attr') ?>"
             class="w-full h-10 px-3 rounded-lg border border-line bg-white text-[14px] placeholder:text-faint focus:border-brand">
         </div>
         <div>
           <div class="flex items-center justify-between mb-1.5">
-            <label class="block text-[12px] font-medium text-ink-500"><?= lang('Auth.login.password') ?></label>
+            <label for="login-password" class="block text-[12px] font-medium text-ink-500"><?= lang('Auth.login.password') ?></label>
             <a href="<?= site_url('forgot') ?>" class="text-[12px] text-brand font-medium hover:underline"><?= lang('Auth.login.forgot') ?></a>
           </div>
-          <input name="password" type="password" required placeholder="••••••••"
-            class="w-full h-10 px-3 rounded-lg border border-line bg-white text-[14px] placeholder:text-faint focus:border-brand">
+          <input id="login-password" name="password" type="password" required autocomplete="current-password"
+            class="w-full h-10 px-3 rounded-lg border border-line bg-white text-[14px] focus:border-brand">
         </div>
         <label class="flex items-center gap-2 text-[13px] text-ink-500 cursor-pointer">
-          <input type="checkbox" name="remember" value="1" class="w-[15px] h-[15px] rounded-sm border-line"> <?= lang('Auth.login.remember') ?>
+          <input type="checkbox" name="remember" value="1" class="w-4 h-4 rounded-sm border-line"> <?= lang('Auth.login.remember') ?>
         </label>
         <button type="submit" class="w-full h-10 rounded-lg bg-brand hover:bg-brand-600 text-white text-[14px] font-semibold transition"><?= lang('Auth.login.submit') ?></button>
       </form>
 
       <?php if (! empty($ldapEnabled)): ?>
-      <p class="mt-3 flex items-center gap-2 text-[12.5px] text-muted"><?= th_icon('server', 'w-3.5 h-3.5 text-faint') ?> Sign in with your directory account — your usual network username or email and password.</p>
+      <p class="mt-3 flex items-center gap-2 text-[13px] text-muted"><?= th_icon('server', 'w-3.5 h-3.5 text-faint') ?> Sign in with your directory account — your usual network username or email and password.</p>
       <?php endif ?>
 
       <?php if (! empty($azureEnabled) || ! empty($oidcEnabled) || ! empty($samlEnabled)): ?>
@@ -109,9 +109,9 @@
 
       <?php if (ENVIRONMENT !== 'production'): ?>
       <div class="mt-6 rounded-xl border border-line bg-white p-4">
-        <div class="text-[11px] font-semibold uppercase tracking-[.09em] text-faint mb-2"><?= lang('Auth.login.demoTitle') ?></div>
-        <p class="text-[11.5px] text-faint mb-2 leading-relaxed"><?= lang('Auth.login.demoBody') ?></p>
-        <div class="space-y-1.5 text-[12.5px]">
+        <div class="text-[13px] font-semibold text-ink mb-1"><?= lang('Auth.login.demoTitle') ?> <code class="font-mono font-medium text-[13px] text-ink bg-canvas border border-line rounded-sm px-1.5 py-px">password</code></div>
+        <p class="text-[12px] text-faint mb-2 leading-relaxed"><?= lang('Auth.login.demoBody') ?></p>
+        <div class="space-y-1.5 text-[13px]">
           <div class="flex justify-between gap-3"><span class="text-ink-500"><?= lang('Auth.login.demoAdmin') ?></span><span class="font-mono text-muted">maya.ortiz@tickethub.co</span></div>
           <div class="flex justify-between gap-3"><span class="text-ink-500"><?= lang('Auth.login.demoAgent') ?></span><span class="font-mono text-muted">priya.raman@tickethub.co</span></div>
           <div class="flex justify-between gap-3"><span class="text-ink-500"><?= lang('Auth.login.demoEmployee') ?></span><span class="font-mono text-muted">jordan.whitfield@tickethub.co</span></div>
