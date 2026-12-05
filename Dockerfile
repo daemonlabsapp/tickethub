@@ -10,7 +10,7 @@
 # that directory in — nothing else about the image needs Composer. vendor/ is
 # plain PHP, so this stage runs natively on the build machine even when
 # building for another architecture.
-FROM --platform=$BUILDPLATFORM composer:2 AS vendor
+FROM --platform=$BUILDPLATFORM composer:2@sha256:5b2137f112f939a92788ceb5e55f54859d9dbf467a44037cf7760bdda949f365 AS vendor
 WORKDIR /app
 COPY . .
 # --ignore-platform-reqs: the composer:2 image's own PHP is only used to run
@@ -18,7 +18,7 @@ COPY . .
 # mbstring, ldap, …) are installed into the runtime image below.
 RUN composer install --no-dev --no-interaction --no-progress --optimize-autoloader --no-scripts --ignore-platform-reqs
 
-FROM php:8.4-apache
+FROM php:8.4-apache@sha256:95c1a1dfaaffef4bcfee563838c50620457a3c00196c4bf5ddb66934d707fea2
 
 # PHP extensions TicketHub uses. The -dev packages are only needed to compile
 # them; afterwards every runtime library the compiled extensions link against
@@ -64,6 +64,7 @@ RUN set -eux; \
         echo 'upload_max_filesize=25M'; \
         echo 'post_max_size=26M'; \
         echo 'memory_limit=256M'; \
+        echo 'expose_php=Off'; \
     } > "$PHP_INI_DIR/conf.d/tickethub.ini"
 
 # Apache: serve public/ only, allow .htaccess rewrites. X-Forwarded-* from the
@@ -104,6 +105,9 @@ RUN set -eux; \
     chmod 755 /var/www/html; \
     mkdir -p writable/cache writable/logs writable/session writable/uploads writable/debugbar; \
     chown -R www-data:www-data writable; \
+    # The generated .env's home (the app_config volume, which takes this
+    # ownership when first created): PHP may read it, never write in it.
+    install -d -o root -g www-data -m 750 /etc/tickethub; \
     chmod -R ug+rwX writable; \
     sed -i 's/\r$//' docker/entrypoint.sh docker/cron.sh; \
     chmod +x docker/entrypoint.sh docker/cron.sh

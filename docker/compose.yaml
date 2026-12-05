@@ -99,8 +99,11 @@ services:
       db:
         condition: service_healthy
     volumes:
-      # Attachments, sessions, logs and the generated .env survive restarts.
+      # Attachments, sessions and logs survive restarts.
       - app_writable:/var/www/html/writable
+      # The generated .env (database, address, encryption key). Kept apart from
+      # writable/ so the PHP user can read it but never replace it.
+      - app_config:/etc/tickethub
       # Only the internal CA's public root certificate, for the download on
       # Admin → Address & HTTPS (TICKETHUB_TLS=internal). Never caddy_data:
       # that holds the CA's private key and the site's certificate keys.
@@ -160,10 +163,12 @@ services:
         condition: service_healthy
     volumes:
       - app_writable:/var/www/html/writable
+      - app_config:/etc/tickethub
 
 volumes:
   db_data:
   app_writable:
+  app_config:
   caddy_data:
   caddy_config:
   caddy_public:

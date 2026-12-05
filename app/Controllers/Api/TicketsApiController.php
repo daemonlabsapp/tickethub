@@ -346,7 +346,7 @@ class TicketsApiController extends ApiController
         ];
     }
 
-    /** Messages for a ticket; private notes are agent-only, as in the UI. */
+    /** Messages for a ticket; agents see all of them, requesters only what the portal shows. */
     private function messageList(int $ticketId): array
     {
         $users = $this->users();
@@ -367,6 +367,6 @@ class TicketsApiController extends ApiController
                 array_filter(json_decode($m['attachments'] ?? '[]', true) ?: [], static fn ($a) => empty($a['inline']))
             )),
             'created_at' => $m['created_at'],
-        ], array_filter($rows, fn ($m) => $m['kind'] !== 'note' || $this->isAgent())));
+        ], $this->isAgent() ? $rows : array_filter($rows, 'th_requester_visible')));
     }
 }

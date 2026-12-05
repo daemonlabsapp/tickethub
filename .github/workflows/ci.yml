@@ -18,9 +18,9 @@ jobs:
     name: PHP syntax
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: shivammathur/setup-php@v2
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
           php-version: "8.3"
           tools: none
@@ -42,9 +42,9 @@ jobs:
     name: Built CSS is current
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "22"
           cache: npm
@@ -95,9 +95,9 @@ jobs:
       TH_TEST_DB_PASSWORD: tickethub
 
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: shivammathur/setup-php@v2
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
           php-version: ${{ matrix.php }}
           extensions: intl, mbstring, mysqli, gd, ldap, zip, curl, json
@@ -108,7 +108,7 @@ jobs:
         id: composer-cache
         run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
 
-      - uses: actions/cache@v6
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ steps.composer-cache.outputs.dir }}
           key: composer-${{ runner.os }}-${{ hashFiles('composer.lock') }}
@@ -138,7 +138,7 @@ jobs:
 
       - name: Upload test logs
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: phpunit-logs-php${{ matrix.php }}
           path: build/logs/
@@ -154,7 +154,7 @@ jobs:
       # overlay. The project directory is docker/, so settings come from docker/.env.
       COMPOSE_FILE: docker/compose.yaml:docker/compose.build.yaml
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Build the Caddy image
         run: docker build -t tickethub-caddy:latest docker/caddy
@@ -229,6 +229,13 @@ jobs:
           # (a world-writable docroot once made the kernel hide the .env symlink from it).
           docker compose exec -T -u www-data app php spark tickethub:url | tee /tmp/url-www.txt
           grep -q 'https://tickethub.test/' /tmp/url-www.txt || { echo "::error::the web user does not see the generated .env"; exit 1; }
+          # ...but must not be able to replace it (it decides the database and the encryption key).
+          test "$(docker compose exec -T app readlink .env | tr -d '\r')" = /etc/tickethub/.env || { echo "::error::.env does not point at the app_config volume"; exit 1; }
+          for op in 'mv /etc/tickethub/.env /etc/tickethub/.x' 'rm -f /etc/tickethub/.env' 'touch /etc/tickethub/.new' 'echo x >> /etc/tickethub/.env'; do
+            if docker compose exec -T -u www-data app sh -c "$op" 2>/dev/null; then echo "::error::the web user could: $op"; exit 1; fi
+          done
+          docker compose exec -T app grep -q '^encryption.key' /etc/tickethub/.env
+          for c in app cron; do docker compose exec -T $c sh -c 'php -i | grep -q "^expose_php => Off"' || { echo "::error::expose_php is on in $c"; exit 1; }; done
           code=$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' $R http://tickethub.test/login)
           echo "http  -> $code"; case "$code" in 30[178]\ https://tickethub.test/login) ;; *) echo "::error::http did not redirect to https"; exit 1;; esac
           curl -skfsS -D /tmp/h $R https://tickethub.test/login -o /tmp/login.html
@@ -267,6 +274,20 @@ jobs:
           case "$loc" in *index.php*) echo "::error::links carry /index.php/ (app.indexPage)"; exit 1;; esac
           grep -q '#HttpOnly_tickethub.test.*TRUE' $J || { echo "::error::session cookie is not Secure"; cat $J; exit 1; }
 
+      # 1.1 kept the generated .env in writable/. Upgrading must carry it, and
+      # above all its encryption.key, over to the new app_config volume.
+      - name: Upgrade from 1.1 keeps the encryption key
+        run: |
+          set -eu
+          key=$(docker compose exec -T app grep '^encryption.key' /etc/tickethub/.env | tr -d '\r')
+          docker compose exec -T app sh -c 'cp /etc/tickethub/.env writable/.env'
+          docker compose down
+          docker volume rm tickethub_app_config
+          docker compose up -d --wait --wait-timeout 300
+          docker compose logs app | grep -q 'moved the generated .env from writable/'
+          after=$(docker compose exec -T app grep '^encryption.key' /etc/tickethub/.env | tr -d '\r')
+          test "$key" = "$after" || { echo "::error::the encryption key changed during the upgrade"; exit 1; }
+
       - name: Switch to the local demo on port 8081; the change must apply on restart
         run: |
           set -eu
@@ -299,12 +320,12 @@ jobs:
     runs-on: ubuntu-latest
     needs: lint
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: docker/setup-buildx-action@v4
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
       - name: docker build
-        uses: docker/build-push-action@v7
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           push: false
@@ -331,19 +352,19 @@ jobs:
           - { name: tickethub, context: ".", file: Dockerfile, title: "TicketHub", description: "Self-hosted IT service desk (Apache + PHP). Run with docker/compose.yaml." }
           - { name: tickethub-caddy, context: docker/caddy, file: docker/caddy/Dockerfile, title: "TicketHub Caddy", description: "HTTPS front end for TicketHub: Let's Encrypt, DNS challenge, own or internal certificates." }
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: docker/setup-qemu-action@v4
-      - uses: docker/setup-buildx-action@v4
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
-      - uses: docker/login-action@v4
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - id: meta
-        uses: docker/metadata-action@v6
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
           images: ghcr.io/${{ github.repository_owner }}/${{ matrix.image.name }}
           tags: |
@@ -359,7 +380,7 @@ jobs:
           annotations: |
             org.opencontainers.image.description=${{ matrix.image.description }}
 
-      - uses: docker/build-push-action@v7
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: ${{ matrix.image.context }}
           file: ${{ matrix.image.file }}
@@ -368,5 +389,11 @@ jobs:
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           annotations: ${{ steps.meta.outputs.annotations }}
+          # A software bill of materials and SLSA build provenance are attached
+          # to each published image, so people running it can see what is
+          # inside and check where it was built:
+          #   docker buildx imagetools inspect ghcr.io/iamtherealtim/tickethub:latest --format '{{ json .SBOM }}'
+          sbom: true
+          provenance: mode=max
           cache-from: type=gha,scope=publish-${{ matrix.image.name }}
           cache-to: type=gha,mode=max,scope=publish-${{ matrix.image.name }}

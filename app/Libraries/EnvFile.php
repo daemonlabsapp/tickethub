@@ -41,6 +41,9 @@ final class EnvFile
     /** Sets a key in place, or appends it (under $section, if given and new). */
     public function set(string $key, string $value, ?string $section = null): self
     {
+        if (! preg_match('/\A[A-Za-z_][A-Za-z0-9_.]*\z/', $key)) {
+            throw new \InvalidArgumentException('Not a valid .env key: ' . $key);
+        }
         $line = $key . ' = ' . self::encode($value);
         $i    = $this->find($key);
         if ($i !== null) {
@@ -119,6 +122,12 @@ final class EnvFile
     /** Value as it must appear on the right of `=`. */
     public static function encode(string $value): string
     {
+        // One key, one line. A line break inside even a quoted value would end
+        // the line early, and whatever followed would be read as more settings
+        // (a database host, an encryption key…), so such values are refused.
+        if (preg_match('/[\r\n\x00]/', $value)) {
+            throw new \InvalidArgumentException('A .env value cannot contain a line break or NUL byte.');
+        }
         // Plain tokens (URLs, numbers, booleans, CIDR lists) need no quoting.
         if ($value !== '' && preg_match('#^[A-Za-z0-9_.:/@+,=%-]+$#', $value)) {
             return $value;
