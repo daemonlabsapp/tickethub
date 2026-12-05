@@ -119,5 +119,22 @@ return [
         'opened'  => 'opened {0}',
         'updated' => 'Updated {0}',
         'expires' => 'expires {0}',
+        'justNow' => 'just now',
+        'ago'     => '{0} ago',
+        'in'      => 'in {0}',
+        'day'     => 'd',
+    ],
+
+    'sla' => [
+        'dueIn'    => 'Due in {0}',
+        'breached' => 'Breached {0} ago',
+        'met'      => 'Met',
+        'missed'   => 'Missed',
+    ],
+
+    'pager' => [
+        'showing' => 'Showing {range} of {total}',
+        'prev'    => 'Prev',
+        'next'    => 'Next',
     ],
 ];

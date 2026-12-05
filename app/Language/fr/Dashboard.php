@@ -59,6 +59,7 @@ return [
         'resolved' => 'Résolus',
         'createdN'  => '{0} créés',
         'resolvedN' => '{0} résolus',
+        'empty'     => 'Aucun ticket créé au cours des 7 derniers jours',
     ],
 
     'workload' => [

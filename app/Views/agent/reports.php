@@ -4,7 +4,7 @@
 <div class="p-5 max-w-[1400px] mx-auto fade-in">
   <div class="flex flex-wrap items-end justify-between gap-3 mb-5">
     <div>
-      <h1 class="font-display text-[22px] font-semibold text-ink">Reports</h1>
+      <h1 class="font-display text-[24px] font-semibold text-ink">Reports</h1>
       <?php
         $scope = 'all groups';
         if (empty($isAdmin)) {
@@ -14,24 +14,29 @@
                 }
             }
         }
+        $rangeLabels = [7 => 'Last 7 days', 30 => 'Last 30 days', 90 => 'Last 90 days', 180 => 'Last 6 months', 365 => 'Last 12 months'];
+        $rangeLabel  = $rangeLabels[$range] ?? 'Last ' . $range . ' days';
+        $maxRange    = max(array_keys($rangeLabels));
       ?>
-      <p class="text-[13px] text-muted mt-1">Last <?= $range ?> days · <?= esc($scope) ?> · <span class="font-mono"><?= $ticketsInRange ?></span> raised · <span class="font-mono"><?= $resolvedN ?></span> resolved in window</p>
+      <p class="text-[13px] text-muted mt-1"><?= $rangeLabel ?> · <?= esc($scope) ?> · <span class="font-mono"><?= $ticketsInRange ?></span> raised · <span class="font-mono"><?= $resolvedN ?></span> resolved in window</p>
     </div>
     <div class="flex items-center gap-2">
       <form method="get" action="<?= site_url('app/reports') ?>" class="flex items-center gap-2">
-        <?= th_select('range', (string) $range, [['7', 'Last 7 days'], ['30', 'Last 30 days'], ['90', 'Last quarter']], 'data-autosubmit') ?>
+        <?= th_select('range', (string) $range, [['7', 'Last 7 days'], ['30', 'Last 30 days'], ['90', 'Last quarter'], ['180', 'Last 6 months'], ['365', 'Last 12 months']], 'data-autosubmit', 'Report period') ?>
       </form>
       <?php // Carries the current window through, so the file matches the screen. ?>
       <a href="<?= site_url('app/reports/export?range=' . $range) ?>"
-         class="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg border border-line bg-white text-[12.5px] font-medium text-ink-500 hover:bg-canvas transition"><?= th_icon('ext', 'w-3.5 h-3.5') ?>Export</a>
+         class="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg border border-line bg-white text-[13px] font-medium text-ink-500 hover:bg-canvas transition"><?= th_icon('ext', 'w-3.5 h-3.5') ?>Export</a>
     </div>
   </div>
 
   <?php if ($ticketsInRange === 0 && $resolvedN === 0): ?>
-    <?= th_card(th_empty('chart', 'No tickets in this window', 'Nothing was raised or resolved in the last ' . $range . ' days for this scope. Try a longer range.')) ?>
+    <?= th_card(th_empty('chart', 'No tickets in this window', 'Nothing was raised or resolved in the ' . mb_strtolower($rangeLabel) . ' for this scope.'
+        . ($range < $maxRange ? ' Try a longer range.' : ''))) ?>
   <?php else: ?>
-  <?php // Two populations: "raised in window" (created_at) and "resolved in window" (resolved_at). Each tile says which. ?>
-  <div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-3 mb-4">
+  <?php // Two populations: "raised in window" (created_at) and "resolved in window" (resolved_at). Each tile says which.
+        // Seven tiles: 4 + 3 on wide screens, so no label has to wrap. ?>
+  <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
     <?= th_kpi('Median first response', $medianFr ? th_dur($medianFr) : '—', 'Raised in window · answered', 'brand') ?>
     <?= th_kpi('Median resolution', $medianRes ? th_dur($medianRes) : '—', 'Resolved in window', 'brand') ?>
     <?= th_kpi('SLA attainment', $slaPct === null ? '—' : $slaPct . '%', $slaPct === null ? 'Nothing resolved in window' : 'Resolved in window, all priorities', ($slaPct ?? 0) >= 90 ? 'brand' : 'signal') ?>
@@ -56,7 +61,7 @@
           $max  = max(1, ...array_values($data ?: [1]));
           $html = '';
           foreach ($data as $k => $v) {
-              $html .= '<div class="flex items-center gap-3"><span class="text-[12.5px] text-ink-500 w-[110px] truncate">' . esc($k) . '</span>'
+              $html .= '<div class="flex items-center gap-3"><span class="text-[13px] text-ink-500 w-[110px] truncate">' . esc($k) . '</span>'
                   . '<div class="flex-1 h-5 rounded-sm bg-canvas overflow-hidden"><div class="h-full bg-brand rounded-sm" style="width:' . ($v / $max) * 100 . '%"></div></div>'
                   . '<span class="font-mono text-[12px] text-muted w-[52px] text-right">' . th_minutes((int) $v) . '</span></div>';
           }
@@ -74,11 +79,14 @@
       $maxSrc = max(1, ...array_values($srcs ?: [1]));
       $srcHtml = '';
       foreach ($srcs as $k => $v) {
-          $srcHtml .= '<div class="flex items-center gap-3"><span class="text-[12.5px] text-ink-500 w-[74px]">' . esc($k) . '</span>'
-              . '<div class="flex-1 h-5 rounded-sm bg-canvas overflow-hidden"><div class="h-full bg-ink-600 rounded-sm" style="width:' . ($v / $maxSrc) * 100 . '%"></div></div>'
+          $srcHtml .= '<div class="flex items-center gap-3"><span class="text-[13px] text-ink-500 w-[74px]">' . esc($k) . '</span>'
+              . '<div class="flex-1 h-5 rounded-sm bg-canvas overflow-hidden"><div class="h-full bg-emphasis rounded-sm" style="width:' . ($v / $maxSrc) * 100 . '%"></div></div>'
               . '<span class="font-mono text-[12px] text-muted w-6 text-right">' . $v . '</span></div>';
       }
-      echo th_card(th_card_head('Where tickets come from') . '<div class="p-4 space-y-2.5">' . $srcHtml . '</div>');
+      // Each card says why it is empty rather than rendering a blank box.
+      $cardEmpty = static fn (string $msg): string => '<p class="py-6 text-center text-[13px] text-muted">' . esc($msg) . '</p>';
+      echo th_card(th_card_head('Where tickets come from') . '<div class="p-4 space-y-2.5">'
+          . ($srcHtml ?: $cardEmpty('No tickets were raised in this window.')) . '</div>');
 
       // Donut
       $palette = ['#0E7C6B', '#B8760B', '#5A4FB0', '#BC332D', '#4C6EF5', '#8B93A3', '#0B6558', '#E9A23B'];
@@ -93,18 +101,22 @@
           $dash = $frac * 339.3;
           $arcs .= '<circle cx="60" cy="60" r="54" fill="none" stroke="' . $color . '" stroke-width="12"'
               . ' stroke-dasharray="' . $dash . ' ' . (339.3 - $dash) . '" stroke-dashoffset="' . (-$offset) . '" transform="rotate(-90 60 60)"><title>' . esc($k) . ': ' . $v . '</title></circle>';
-          $legend .= '<div class="flex items-center gap-2 text-[12.5px]"><i class="w-2.5 h-2.5 rounded-xs" style="background:' . $color . '"></i>'
+          $legend .= '<div class="flex items-center gap-2 text-[13px]"><i class="w-2.5 h-2.5 rounded-xs" style="background:' . $color . '"></i>'
               . '<span class="text-ink-500 flex-1">' . esc($k) . '</span><span class="font-mono text-muted">' . $v . '</span>'
               . '<span class="font-mono text-faint w-9 text-right">' . round($v / $total * 100) . '%</span></div>';
           $offset += $dash;
           $i++;
       }
+      $raised = array_sum($cats);
+      // Track and figures follow the theme (fixed light colours vanished in dark mode).
       $donut = '<div class="flex items-center gap-5 flex-wrap">'
-          . '<svg viewBox="0 0 120 120" class="w-[120px] h-[120px] shrink-0"><circle cx="60" cy="60" r="54" fill="none" stroke="#EEF0F4" stroke-width="12"/>' . $arcs
-          . '<text x="60" y="58" text-anchor="middle" class="font-mono" font-size="19" fill="#10141C">' . $total . '</text>'
-          . '<text x="60" y="72" text-anchor="middle" font-size="8.5" fill="#8B93A3">tickets</text></svg>'
+          . '<svg viewBox="0 0 120 120" class="w-[120px] h-[120px] shrink-0" role="img" aria-label="' . esc('Category mix: ' . $raised . ' ' . ($raised === 1 ? 'ticket' : 'tickets'), 'attr') . '">'
+          . '<circle cx="60" cy="60" r="54" fill="none" stroke="currentColor" class="text-line" stroke-width="12"/>' . $arcs
+          . '<text x="60" y="58" text-anchor="middle" class="font-mono text-ink" font-size="19" fill="currentColor">' . $raised . '</text>'
+          . '<text x="60" y="72" text-anchor="middle" class="text-muted" font-size="8.5" fill="currentColor">' . ($raised === 1 ? 'ticket' : 'tickets') . '</text></svg>'
           . '<div class="space-y-1.5 flex-1 min-w-[140px]">' . $legend . '</div></div>';
-      echo th_card(th_card_head('Category mix') . '<div class="p-4">' . $donut . '</div>');
+      echo th_card(th_card_head('Category mix') . '<div class="p-4">'
+          . ($cats ? $donut : $cardEmpty('No tickets were raised in this window.')) . '</div>');
     ?>
   </div>
 
@@ -115,17 +127,23 @@
     }
     $rows = '';
     foreach ($groupPerf as $p) {
-        $tone = $p['pct'] === null ? 'text-faint' : ($p['pct'] >= 90 ? 'text-brand' : ($p['pct'] >= 75 ? 'text-signal' : 'text-alert'));
-        $rows .= '<div><div class="flex items-center justify-between text-[12.5px] mb-1.5">'
+        $tone = $p['pct'] === null ? 'text-faint' : ($p['pct'] >= 90 ? 'text-brand' : ($p['pct'] >= 75 ? 'text-signal-text' : 'text-alert'));
+        $rows .= '<div><div class="flex items-center justify-between text-[13px] mb-1.5">'
             . '<span class="font-medium text-ink">' . esc($p['g']['name']) . '</span>'
-            . '<span class="flex items-center gap-3 font-mono text-[11.5px]">'
+            . '<span class="flex items-center gap-3 font-mono text-[12px]">'
             . '<span class="text-muted">' . $p['n'] . ' raised · ' . $p['resolved'] . ' resolved</span>'
             . '<span class="text-ink-500">' . ($p['avg'] ? th_dur($p['avg']) : '—') . '</span>'
             . '<span class="' . $tone . '" title="' . ($p['pct'] === null ? 'No resolutions in window' : 'Resolved within SLA, of those resolved in window') . '">' . ($p['pct'] === null ? '—' : $p['pct'] . '%') . ' SLA</span></span></div>'
-            . '<div class="h-2 rounded-full bg-canvas overflow-hidden"><div class="h-full rounded-full bg-brand" style="width:' . ($p['avg'] / $maxAvg) * 100 . '%"></div></div></div>';
+            // The bar is average resolution time against the slowest group: longer
+            // is worse, so it is neutral, not the brand "good" green.
+            . '<div class="h-2 rounded-full bg-canvas overflow-hidden" title="Average resolution ' . ($p['avg'] ? th_dur($p['avg']) : 'not available') . '">'
+            . '<div class="h-full rounded-full bg-faint" style="width:' . ($p['avg'] / $maxAvg) * 100 . '%"></div></div></div>';
     }
-    echo th_card(th_card_head('Group performance', '<span class="text-muted">Raised in window · resolved in window · avg resolution · SLA attainment</span>')
-        . '<div class="p-4 space-y-3.5">' . $rows . '</div>');
+    echo th_card(th_card_head('Group performance', '<span class="text-muted">Raised · resolved · avg resolution · SLA attainment</span>')
+        . ($rows
+            ? '<div class="px-4 pt-3 flex items-center gap-2 text-[12px] text-muted"><span class="inline-block w-6 h-2 rounded-full bg-faint"></span>Bar: average resolution time, relative to the slowest group (longer bar = slower)</div>'
+                . '<div class="p-4 space-y-3.5">' . $rows . '</div>'
+            : $cardEmpty('No groups in this scope.')));
   ?>
   <?php endif ?>
 </div>

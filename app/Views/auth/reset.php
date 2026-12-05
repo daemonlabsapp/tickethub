@@ -7,8 +7,8 @@
 <div class="min-h-full grid place-items-center p-6 bg-canvas">
   <div class="w-full max-w-[380px]">
     <div class="flex items-center gap-2.5 mb-8">
-      <span class="w-8 h-8 rounded-md bg-brand grid place-items-center font-display font-bold text-[14px] text-white">TH</span>
-      <span class="font-display font-semibold text-[15px]"><?= lang('Common.app') ?></span>
+      <span class="w-8 h-8 rounded-md bg-brand grid place-items-center font-display font-bold text-[14px] text-white" aria-hidden="true">TH</span>
+      <span class="font-display font-semibold text-[16px]"><?= lang('Common.app') ?></span>
     </div>
     <h1 class="font-display text-[24px] font-semibold"><?= lang('Auth.reset.heading') ?></h1>
     <p class="text-[13px] text-muted mt-1"><?= lang('Auth.reset.intro') ?></p>
@@ -22,13 +22,13 @@
     <form method="post" action="<?= site_url('reset/' . $token) ?>" class="mt-5 space-y-4">
       <?= csrf_field() ?>
       <div>
-        <label class="block text-[12px] font-medium text-ink-500 mb-1.5"><?= lang('Auth.reset.password') ?></label>
-        <input name="password" type="password" required minlength="12" autofocus
+        <label for="reset-password" class="block text-[12px] font-medium text-ink-500 mb-1.5"><?= lang('Auth.reset.password') ?></label>
+        <input id="reset-password" name="password" autocomplete="new-password" type="password" required minlength="12" autofocus
           class="w-full h-10 px-3 rounded-lg border border-line bg-white text-[14px] focus:border-brand">
       </div>
       <div>
-        <label class="block text-[12px] font-medium text-ink-500 mb-1.5"><?= lang('Auth.reset.repeat') ?></label>
-        <input name="confirm" type="password" required minlength="12"
+        <label for="reset-confirm" class="block text-[12px] font-medium text-ink-500 mb-1.5"><?= lang('Auth.reset.repeat') ?></label>
+        <input id="reset-confirm" name="confirm" autocomplete="new-password" type="password" required minlength="12"
           class="w-full h-10 px-3 rounded-lg border border-line bg-white text-[14px] focus:border-brand">
       </div>
       <button type="submit" class="w-full h-10 rounded-lg bg-brand hover:bg-brand-600 text-white text-[14px] font-semibold transition"><?= lang('Auth.reset.submit') ?></button>

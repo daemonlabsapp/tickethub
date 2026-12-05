@@ -3,6 +3,10 @@
  * Rebuild with `npm run build:css` after adding or changing classes in
  * views, helpers or JS; CI fails if the committed build is stale.
  *
+ * Type scale: text-[11px] 12 13 14 16 20 24 34, nothing in between (CI
+ * checks). 11 captions and badges, 12 meta, 13 body and controls, 14 card
+ * titles, 16 section titles, 20-34 page titles and figures.
+ *
  * Cascade, lowest to highest:
  *   theme → base (preflight) → th (our element and helper rules)
  *   → components → utilities → unlayered (rules that must beat utilities)
@@ -58,6 +62,33 @@
   --color-violet: rgb(var(--th-violet));
   --color-violet-50: rgb(var(--th-violet-50));
 
+  /* Amber is too light for text on light surfaces: text uses signal-text,
+     and filled amber uses signal-400 with on-signal (dark) text. */
+  --color-signal-text: rgb(var(--th-signal-text));
+  --color-on-signal: rgb(var(--th-on-signal));
+  --color-alert-600: rgb(var(--th-alert-600));
+
+  /* Emphasis: selected segments, the bulk bar. Dark in light mode and a
+     raised slate in dark mode, never the near-white that bg-ink becomes. */
+  --color-emphasis: rgb(var(--th-emphasis));
+  --color-emphasis-hover: rgb(var(--th-emphasis-hover));
+  --color-on-emphasis: rgb(var(--th-on-emphasis));
+
+  /* Informational blue: the New status and Medium priority. */
+  --color-info: rgb(var(--th-info));
+  --color-info-100: rgb(var(--th-info-100));
+  --color-info-50: rgb(var(--th-info-50));
+
+  --color-chip: rgb(var(--th-chip));
+  --color-dot-low: rgb(var(--th-dot-low));
+  --color-placeholder: rgb(var(--th-placeholder));
+
+  /* Text on surfaces that are dark in both themes (sidebar, login panel,
+     portal hero). */
+  --color-inverse-soft: #C7CDD8;
+  --color-inverse-muted: #9AA3B4;
+  --color-inverse-faint: #8A93A6;
+
   --font-display: Archivo, system-ui, sans-serif;
   --font-sans: 'IBM Plex Sans', system-ui, sans-serif;
   --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
@@ -77,7 +108,11 @@
   --th-surface: 255 255 255;
   --th-canvas: 241 243 247;
   --th-ink: 16 20 28; --th-ink-700: 26 33 48; --th-ink-600: 35 43 60; --th-ink-500: 51 60 80;
-  --th-muted: 91 101 119; --th-faint: 139 147 163; --th-line: 227 230 236;
+  --th-muted: 91 101 119; --th-faint: 104 112 130; --th-line: 227 230 236;
+  --th-signal-text: 150 92 0; --th-on-signal: 16 20 28; --th-alert-600: 163 42 37;
+  --th-emphasis: 16 20 28; --th-emphasis-hover: 35 43 60; --th-on-emphasis: 255 255 255;
+  --th-info: 59 91 219; --th-info-100: 214 224 255; --th-info-50: 237 242 255;
+  --th-chip: 239 241 245; --th-dot-low: 152 161 176; --th-placeholder: 120 128 145;
   --th-brand: 14 124 107; --th-brand-600: 11 101 88; --th-brand-100: 207 231 225; --th-brand-50: 231 243 240;
   --th-signal: 184 118 11; --th-signal-400: 233 162 59; --th-signal-100: 247 228 196; --th-signal-50: 252 244 230;
   --th-alert: 188 51 45; --th-alert-400: 220 91 84; --th-alert-100: 245 212 210; --th-alert-50: 251 235 234;
@@ -86,8 +121,8 @@
   --th-shadow-pop: 0 16px 40px -12px rgba(16,20,28,.28), 0 2px 8px rgba(16,20,28,.08);
   --th-scroll: #C9CED8; --th-scroll-hover: #A9B0BE;
   --th-row-hover: #F7F8FB; --th-burn: #E9ECF1; --th-code: #EEF0F4; --th-prose: #333C50;
-  --th-hex-hover-border: #CBD1DC; --th-hex-chip: #EFF1F5; --th-hex-violet-border: #DCD8F0;
-  --th-hex-medium-text: #3B5BDB; --th-hex-medium-bg: #EDF2FF; --th-hex-ink-avatar: #E8EAEF;
+  --th-hex-hover-border: #CBD1DC; --th-hex-violet-border: #DCD8F0;
+  --th-hex-ink-avatar: #E8EAEF;
   --th-hex-ink-avatar-border: #D8DCE4; --th-hex-toggle-off: #D3D8E0; --th-scrim: rgba(16,20,28,.4);
   --th-select-arrow: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%235B6577' stroke-width='2'><path d='m6 9 6 6 6-6'/></svg>");
 }
@@ -101,12 +136,16 @@
   --th-signal: 217 146 42; --th-signal-400: 233 162 59; --th-signal-100: 79 58 20; --th-signal-50: 44 35 20;
   --th-alert: 224 96 90; --th-alert-400: 220 91 84; --th-alert-100: 90 37 35; --th-alert-50: 51 25 26;
   --th-violet: 155 147 222; --th-violet-50: 38 35 70;
+  --th-signal-text: 233 162 59; --th-on-signal: 16 20 28; --th-alert-600: 200 72 66;
+  --th-emphasis: 62 72 92; --th-emphasis-hover: 76 87 110; --th-on-emphasis: 240 243 248;
+  --th-info: 126 155 255; --th-info-100: 44 60 105; --th-info-50: 30 42 74;
+  --th-chip: 35 43 60; --th-dot-low: 110 119 136; --th-placeholder: 124 134 152;
   --th-shadow-card: 0 1px 2px rgba(0,0,0,.35), 0 1px 3px rgba(0,0,0,.3);
   --th-shadow-pop: 0 16px 40px -12px rgba(0,0,0,.7), 0 2px 8px rgba(0,0,0,.4);
   --th-scroll: #3A4356; --th-scroll-hover: #4B5569;
   --th-row-hover: #1D2330; --th-burn: #2A3241; --th-code: #232B3C; --th-prose: #C3C9D6;
-  --th-hex-hover-border: #3A4356; --th-hex-chip: #232B3C; --th-hex-violet-border: #3B3766;
-  --th-hex-medium-text: #7E9BFF; --th-hex-medium-bg: #1E2A4A; --th-hex-ink-avatar: #2A3241;
+  --th-hex-hover-border: #3A4356; --th-hex-violet-border: #3B3766;
+  --th-hex-ink-avatar: #2A3241;
   --th-hex-ink-avatar-border: #3A4356; --th-hex-toggle-off: #3A4356; --th-scrim: rgba(0,0,0,.6);
   --th-select-arrow: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23A0A8B6' stroke-width='2'><path d='m6 9 6 6 6-6'/></svg>");
 }
@@ -121,12 +160,16 @@
     --th-signal: 217 146 42; --th-signal-400: 233 162 59; --th-signal-100: 79 58 20; --th-signal-50: 44 35 20;
     --th-alert: 224 96 90; --th-alert-400: 220 91 84; --th-alert-100: 90 37 35; --th-alert-50: 51 25 26;
     --th-violet: 155 147 222; --th-violet-50: 38 35 70;
+    --th-signal-text: 233 162 59; --th-on-signal: 16 20 28; --th-alert-600: 200 72 66;
+    --th-emphasis: 62 72 92; --th-emphasis-hover: 76 87 110; --th-on-emphasis: 240 243 248;
+    --th-info: 126 155 255; --th-info-100: 44 60 105; --th-info-50: 30 42 74;
+    --th-chip: 35 43 60; --th-dot-low: 110 119 136; --th-placeholder: 124 134 152;
     --th-shadow-card: 0 1px 2px rgba(0,0,0,.35), 0 1px 3px rgba(0,0,0,.3);
     --th-shadow-pop: 0 16px 40px -12px rgba(0,0,0,.7), 0 2px 8px rgba(0,0,0,.4);
     --th-scroll: #3A4356; --th-scroll-hover: #4B5569;
     --th-row-hover: #1D2330; --th-burn: #2A3241; --th-code: #232B3C; --th-prose: #C3C9D6;
-    --th-hex-hover-border: #3A4356; --th-hex-chip: #232B3C; --th-hex-violet-border: #3B3766;
-    --th-hex-medium-text: #7E9BFF; --th-hex-medium-bg: #1E2A4A; --th-hex-ink-avatar: #2A3241;
+    --th-hex-hover-border: #3A4356; --th-hex-violet-border: #3B3766;
+  --th-hex-ink-avatar: #2A3241;
     --th-hex-ink-avatar-border: #3A4356; --th-hex-toggle-off: #3A4356; --th-scrim: rgba(0,0,0,.6);
     --th-select-arrow: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23A0A8B6' stroke-width='2'><path d='m6 9 6 6 6-6'/></svg>");
   }
@@ -173,7 +216,7 @@
   /* v4 preflight makes fields transparent; v3 left the browser's opaque field
      colour, which is also what keeps sub-pixel text rendering inside them. */
   input:not([type=checkbox], [type=radio], [type=file], [type=range], [type=color]), select, textarea { background-color: rgb(var(--th-surface)); }
-  input::placeholder, textarea::placeholder { color: #9ca3af; }
+  input::placeholder, textarea::placeholder { color: rgb(var(--th-placeholder)); }
   select option { background: rgb(var(--th-surface)); color: rgb(var(--th-ink)); }
   select { background-image: var(--th-select-arrow); background-repeat: no-repeat; background-position: right 8px center; appearance: none; padding-right: 28px !important; }
   .prose-kb h2 { font-size: 1.05rem; font-weight: 600; margin: 1.4rem 0 .5rem; }
@@ -218,10 +261,7 @@ input[type=checkbox]:focus-visible, input[type=radio]:focus-visible { box-shadow
 /* Arbitrary hex utilities used across views and helpers, tokenised so dark
    mode can restyle them without touching every call site. */
 .hover\:border-\[\#CBD1DC\]:hover { border-color: var(--th-hex-hover-border); }
-.bg-\[\#EFF1F5\] { background-color: var(--th-hex-chip); }
 .border-\[\#DCD8F0\] { border-color: var(--th-hex-violet-border); }
-.text-\[\#3B5BDB\] { color: var(--th-hex-medium-text); }
-.bg-\[\#EDF2FF\] { background-color: var(--th-hex-medium-bg); }
 .bg-\[\#E8EAEF\] { background-color: var(--th-hex-ink-avatar); }
 .border-\[\#D8DCE4\] { border-color: var(--th-hex-ink-avatar-border); }
 .bg-\[\#D3D8E0\] { background-color: var(--th-hex-toggle-off); }

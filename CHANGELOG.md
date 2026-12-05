@@ -16,6 +16,47 @@ Upgrade notes for operators live in [docs/UPGRADING.md](docs/UPGRADING.md).
 
 ### Changed
 
+- **Interface design pass.** A review of the whole interface, in both
+  themes and at phone width, led to these changes:
+  - **Colour and type.** Light-mode secondary text and amber text now meet
+    contrast. Dark mode no longer turns the bulk-action bar, the "New"
+    status or selected tabs near-white. Status colours are distinct (New
+    blue, Open neutral, Pending violet, Resolved green, Closed grey), and
+    amber is kept for High priority and SLA warnings. Brand green is the
+    one primary button colour. Text sizes are down to an eight-step scale,
+    which CI enforces.
+  - **Ticket page.** The assignee no longer shows "Unassigned" when it is
+    a deactivated agent. Merge, Save as template and Delete moved into a
+    More menu. The sidebar starts with SLA and Requester. Empty cards fold
+    into one "Add to this ticket" row. Details choices save as they change. Private-note
+    mode is clearly tinted. Automation events read as plain sentences.
+  - **Queue.** One-row filters with a More filters panel and removable
+    chips, and a Filters button on phones. Rows say "Breached 3d ago" or
+    "Due in 2h 10m", and older timestamps show as dates. There is a
+    compact density option. Delete sits apart in the bulk bar.
+  - **Overlays.** The row menu, notifications and account menu are now
+    anchored dropdowns. Ctrl+K works from the keyboard: arrows move, Enter
+    opens, and results are grouped. Notifications group repeats, show
+    times and unread state, and have "Mark all read".
+  - **New ticket.** The requester starts empty, with type-ahead search.
+    Description comes right after it.
+  - **Admin.** Sections are grouped, with a section picker on phones, and
+    the page no longer scrolls sideways. Active switches are named, ask
+    before deactivating a person, and are disabled on your own account.
+  - **Dashboard and reports.** The dashboard is reordered, with
+    announcements at the top. Reports adds 6- and 12-month ranges and
+    empty states on every card.
+  - **Portal.** On phones the navigation is a bottom tab bar. New request
+    has no preselected area, a "My devices" picker and an attachment drop
+    zone. The knowledge base page has a search box. Overdue tickets get a
+    calmer message.
+  - **Sign-in and notification settings.** The demo box matches the real
+    password case and role names. Notification settings are one row per
+    event.
+  - **Accessibility.** Form labels are linked to their fields throughout,
+    and icon-only buttons have names.
+  - **French.** The portal, the queue, the ticket page, and shared dates
+    and statuses are now translated.
 - **Requesters reopen tickets only within the reopen window.** A resolved
   ticket can be reopened by replying in the portal only within the admin's
   reopen window (Admin → Email settings, the same setting email replies

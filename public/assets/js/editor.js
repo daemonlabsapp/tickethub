@@ -82,7 +82,7 @@
     light: [['bold', 'Bold'], ['italic', 'Italic'], ['code', 'Code'], ['link', 'Link'], ['ul', 'List'], ['image', 'Attach image']]
   };
   const btnCls = 'inline-flex items-center justify-center w-7 h-7 rounded-md text-muted hover:text-ink hover:bg-canvas transition';
-  const tabCls = (on) => 'h-7 px-2.5 rounded-md text-[12px] font-medium transition ' + (on ? 'bg-ink text-white' : 'text-muted hover:text-ink hover:bg-canvas');
+  const tabCls = (on) => 'h-7 px-2.5 rounded-md text-[12px] font-medium transition ' + (on ? 'bg-emphasis text-on-emphasis' : 'text-muted hover:text-ink hover:bg-canvas');
 
   function buildChrome(ta) {
     const kind = ta.dataset.toolbar === 'light' ? 'light' : 'full';
@@ -90,21 +90,22 @@
     bar.className = 'flex flex-wrap items-center gap-0.5 pb-2 mb-2 border-b border-line';
     bar.setAttribute('data-editor-bar', '');
     let html = '<div class="flex items-center gap-0.5 mr-1">' +
-      '<button type="button" data-editor-tab="write" class="' + tabCls(true) + '">Write</button>' +
-      '<button type="button" data-editor-tab="preview" class="' + tabCls(false) + '">Preview</button></div>' +
+      '<button type="button" data-editor-tab="write" aria-pressed="true" class="' + tabCls(true) + '">Write</button>' +
+      '<button type="button" data-editor-tab="preview" aria-pressed="false" class="' + tabCls(false) + '">Preview</button></div>' +
       '<span class="w-px h-5 bg-line mx-1"></span>';
     TOOLS[kind].forEach(([id, title]) => {
       if (id === 'image' && !ta.dataset.uploadUrl) return;
       html += '<button type="button" data-md="' + id + '" title="' + title + '" aria-label="' + title + '" class="' + btnCls + '">' +
         '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' + ICONS[id] + '</svg></button>';
     });
-    html += '<span class="ml-auto text-[11px] text-faint hidden sm:inline" data-editor-hint>Markdown · paste or drop images</span>';
+    // Agents know Markdown; requesters (light toolbar) get a plain editor.
+    if (kind === 'full') html += '<span class="ml-auto text-[11px] text-faint hidden sm:inline" data-editor-hint>Markdown · paste or drop images</span>';
     if (ta.dataset.uploadUrl) html += '<input type="file" accept="image/*" class="hidden" data-editor-file>';
     bar.innerHTML = html;
     ta.parentNode.insertBefore(bar, ta);
 
     const prev = document.createElement('div');
-    prev.className = 'hidden text-[13.5px] leading-relaxed text-ink-500 min-h-[96px] prose-md';
+    prev.className = 'hidden text-[14px] leading-relaxed text-ink-500 min-h-[96px] prose-md';
     prev.setAttribute('data-editor-preview', '');
     ta.parentNode.insertBefore(prev, ta.nextSibling);
     return { bar, prev };
@@ -135,16 +136,16 @@
       const rows = items.filter((c) => !q || (c.title + ' ' + (c.shortcut || '') + ' ' + c.body).toLowerCase().includes(q));
       active = rows.length ? 0 : -1;
       if (!rows.length) {
-        list.innerHTML = '<div class="px-3 py-4 text-[12.5px] text-faint text-center">' + (items.length ? 'No response matches' : 'No canned responses yet') + '</div>';
+        list.innerHTML = '<div class="px-3 py-4 text-[13px] text-faint text-center">' + (items.length ? 'No response matches' : 'No canned responses yet') + '</div>';
         return;
       }
       list.innerHTML = rows.map((c, i) =>
         '<div data-canned-row="' + c.id + '" class="group flex items-start gap-2 px-3 py-2 cursor-pointer ' + (i === active ? 'bg-canvas' : 'hover:bg-canvas') + '">' +
         '<div class="min-w-0 flex-1"><div class="flex items-center gap-1.5">' +
-        '<span class="text-[12.5px] font-medium text-ink truncate">' + escapeHtml(c.title) + '</span>' +
-        (c.shortcut ? '<code class="font-mono text-[10.5px] text-brand bg-brand-50 rounded-sm px-1 truncate max-w-[140px]">/' + escapeHtml(c.shortcut) + '</code>' : '') +
-        '<span class="text-[10px] uppercase tracking-wide text-faint ml-auto shrink-0">' + (scopeTag[c.scope] || '') + '</span></div>' +
-        '<div class="text-[11.5px] text-muted truncate">' + escapeHtml(c.body.replace(/\s+/g, ' ').slice(0, 90)) + '</div></div>' +
+        '<span class="text-[13px] font-medium text-ink truncate">' + escapeHtml(c.title) + '</span>' +
+        (c.shortcut ? '<code class="font-mono text-[11px] text-brand bg-brand-50 rounded-sm px-1 truncate max-w-[140px]">/' + escapeHtml(c.shortcut) + '</code>' : '') +
+        '<span class="text-[11px] uppercase tracking-wide text-faint ml-auto shrink-0">' + (scopeTag[c.scope] || '') + '</span></div>' +
+        '<div class="text-[12px] text-muted truncate">' + escapeHtml(c.body.replace(/\s+/g, ' ').slice(0, 90)) + '</div></div>' +
         (c.mine ? '<button type="button" data-canned-del="' + c.id + '" title="Remove this response" class="shrink-0 w-6 h-6 grid place-items-center rounded-md text-faint opacity-0 group-hover:opacity-100 hover:text-alert hover:bg-alert-50"><svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>' : '') +
         '</div>').join('');
       list._rows = rows;
@@ -237,21 +238,21 @@
       showWrite() {
         prev.classList.add('hidden');
         ta.classList.remove('hidden');
-        $$('[data-editor-tab]', bar).forEach((t) => { t.className = tabCls(t.dataset.editorTab === 'write'); });
+        $$('[data-editor-tab]', bar).forEach((t) => { const on = t.dataset.editorTab === 'write'; t.className = tabCls(on); t.setAttribute('aria-pressed', String(on)); });
         $$('[data-md]', bar).forEach((b) => b.classList.remove('opacity-40', 'pointer-events-none'));
       },
       showPreview() {
         const fd = new FormData();
         fd.append('body', ta.value);
-        prev.innerHTML = '<p class="text-[12.5px] text-faint">Rendering…</p>';
+        prev.innerHTML = '<p class="text-[13px] text-faint">Rendering…</p>';
         prev.classList.remove('hidden');
         ta.classList.add('hidden');
-        $$('[data-editor-tab]', bar).forEach((t) => { t.className = tabCls(t.dataset.editorTab === 'preview'); });
+        $$('[data-editor-tab]', bar).forEach((t) => { const on = t.dataset.editorTab === 'preview'; t.className = tabCls(on); t.setAttribute('aria-pressed', String(on)); });
         $$('[data-md]', bar).forEach((b) => b.classList.add('opacity-40', 'pointer-events-none'));
         postForm(ta.dataset.previewUrl, fd)
           .then((r) => { if (!r.ok) throw new Error('Preview failed (' + r.status + ')'); return r.text(); })
           .then((html) => { prev.innerHTML = html; })
-          .catch((err) => { prev.innerHTML = '<p class="text-[12.5px] text-alert">' + err.message + '</p>'; });
+          .catch((err) => { prev.innerHTML = '<p class="text-[13px] text-alert">' + err.message + '</p>'; });
       }
     };
 

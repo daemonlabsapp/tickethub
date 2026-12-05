@@ -183,6 +183,39 @@ final class TicketHubHelperTest extends CIUnitTestCase
         $this->assertSame('https://idp.example.com:8443/m', th_resolve_relative_url('https://idp.example.com:8443/a', '/m'));
     }
 
+    /**
+     * A value that dropped out of the option list (an inactive assignee) must
+     * stay selected, or the sidebar claims the ticket is unassigned.
+     */
+    public function testSelectKeepsAValueMissingFromItsOptions(): void
+    {
+        $opts = [['', 'Unassigned'], ['3', 'Devin Park']];
+
+        $html = th_select('assignee_id', '7', $opts, 'data-autosubmit', 'Assignee', 'Luis Ferreira (inactive)');
+        $this->assertStringContainsString('<option value="7" selected>Luis Ferreira (inactive)</option>', $html);
+        $this->assertSame(1, substr_count($html, ' selected'));
+        $this->assertStringContainsString('aria-label="Assignee"', $html);
+
+        $this->assertStringContainsString('<option value="9" selected>9 (unavailable)</option>', th_select('group_id', '9', $opts));
+
+        $known = th_select('assignee_id', '3', $opts);
+        $this->assertStringContainsString('<option value="3" selected>Devin Park</option>', $known);
+        $this->assertSame(1, substr_count($known, ' selected'));
+        $this->assertStringNotContainsString('aria-label', $known);
+
+        $this->assertStringContainsString('<option value="" selected>Unassigned</option>', th_select('assignee_id', '', $opts));
+    }
+
+    public function testRelativeTimesTurnIntoDatesAfterAWeek(): void
+    {
+        $this->assertSame('just now', th_rel(time() - 10));
+        $this->assertSame('2h 0m ago', th_rel(time() - 7200));
+        $this->assertSame('6d 0h ago', th_rel(time() - 6 * 86400 - 60));
+        $this->assertMatchesRegularExpression('/^\d{1,2} [A-Z][a-z]{2}( \d{4})?$/', th_rel(time() - 30 * 86400));
+        $this->assertMatchesRegularExpression('/^\d{1,2} [A-Z][a-z]{2} \d{4}$/', th_rel(strtotime('-2 years')));
+        $this->assertSame('—', th_rel(null));
+    }
+
     /** Refused before any DNS lookup or connection. */
     public function testOutboundGetRefusesPlainHttpAndInternalHosts(): void
     {

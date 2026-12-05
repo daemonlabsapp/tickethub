@@ -20,11 +20,12 @@ return [
         'submit'     => 'Sign in',
         'or'         => 'or',
         'microsoft'  => 'Sign in with Microsoft',
-        'demoTitle'  => 'Demo accounts · password is “password”',
+        // The view appends the password itself, in monospace, after this text.
+        'demoTitle'  => 'Demo accounts · the password for each is',
         'demoBody'   => 'Seeded demo logins only. Accounts created from Admin get a random one-time password and must set their own.',
-        'demoAdmin'  => 'Agent admin',
+        'demoAdmin'  => 'Administrator',
         'demoAgent'  => 'Agent',
-        'demoEmployee' => 'Employee',
+        'demoEmployee' => 'Requester',
     ],
 
     'forgot' => [

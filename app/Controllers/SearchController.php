@@ -4,44 +4,108 @@ namespace App\Controllers;
 
 class SearchController extends BaseController
 {
-    /** JSON results for the command palette. */
+    /**
+     * JSON results for the command palette. Each hit carries a `group` (Tickets,
+     * People, Assets, Articles, Pages) and comes back in that order, so the
+     * palette can draw headings without re-sorting.
+     */
     public function palette()
     {
-        $q = mb_strtolower(trim((string) $this->request->getGet('q')));
-        $hits = [];
+        // ?people=1: the requester list for the new-ticket picker, so it can
+        // refresh after someone is added in another tab (same rows as agentShared).
+        if ($this->request->getGet('people')) {
+            $rows = $this->db->table('users')->select('id, name, dept, email')->where('role', 'Requester')->orderBy('name')->get()->getResultArray();
 
-        $pages = [
-            ['dashboard', 'Dashboard', 'grid'], ['tickets', 'Tickets', 'inbox'], ['problems', 'Problems', 'warn'],
-            ['changes', 'Changes', 'branch'], ['assets', 'Assets', 'server'], ['catalog', 'Service catalog', 'layers'],
-            ['kb', 'Knowledge', 'book'], ['reports', 'Reports', 'chart'], ['admin', 'Admin', 'cog'],
-        ];
-        foreach ($pages as [$path, $label, $ic]) {
-            if (! $q || str_contains(mb_strtolower($label), $q)) {
-                $hits[] = ['label' => $label, 'meta' => 'Page', 'url' => site_url('app/' . $path), 'icon' => th_icon($ic, 'w-4 h-4')];
-            }
+            return $this->response->setJSON(array_map(static fn ($u) => [
+                'id' => (int) $u['id'], 'name' => (string) $u['name'], 'dept' => (string) ($u['dept'] ?? ''), 'email' => (string) ($u['email'] ?? ''),
+            ], $rows));
         }
+
+        $q = mb_strtolower(trim((string) $this->request->getGet('q')));
+        $groups = ['Tickets' => [], 'People' => [], 'Assets' => [], 'Articles' => [], 'Pages' => []];
 
         if ($q) {
             $tickets = $this->scopeWhere($this->db->table('tickets'))
                 ->groupStart()->like('code', $q)->orLike('subject', $q)->groupEnd()
-                ->orderBy('updated_at', 'DESC')->limit(8)->get()->getResultArray();
+                ->orderBy('updated_at', 'DESC')->limit(6)->get()->getResultArray();
             foreach ($tickets as $t) {
-                $hits[] = ['label' => $t['subject'], 'meta' => $t['code'] . ' · ' . $t['status'], 'url' => site_url('app/tickets/' . $t['code']), 'icon' => th_icon('inbox', 'w-4 h-4')];
+                $groups['Tickets'][] = ['label' => $t['subject'], 'meta' => $t['code'] . ' · ' . $t['status'], 'url' => site_url('app/tickets/' . $t['code']), 'icon' => th_icon('inbox', 'w-4 h-4')];
             }
-            foreach ($this->db->table('articles')->like('title', $q)->limit(6)->get()->getResultArray() as $a) {
-                $hits[] = ['label' => $a['title'], 'meta' => 'Article · ' . $a['category'], 'url' => site_url('app/kb/' . $a['id']), 'icon' => th_icon('book', 'w-4 h-4')];
+            foreach ($this->db->table('users')->where('role', 'Requester')->like('name', $q)->limit(5)->get()->getResultArray() as $u) {
+                $groups['People'][] = ['label' => $u['name'], 'meta' => $u['dept'] . ' · ' . $u['site'], 'url' => site_url('app/tickets?q=' . urlencode($u['name'])), 'icon' => th_icon('user', 'w-4 h-4')];
             }
             foreach ($this->db->table('assets')->get()->getResultArray() as $a) {
+                if (count($groups['Assets']) >= 5) {
+                    break;
+                }
                 if (str_contains(mb_strtolower($a['tag'] . $a['name'] . $a['serial']), $q)) {
-                    $hits[] = ['label' => $a['name'], 'meta' => $a['tag'] . ' · ' . $a['model'], 'url' => site_url('app/assets/' . $a['id']), 'icon' => th_icon('server', 'w-4 h-4')];
+                    $groups['Assets'][] = ['label' => $a['name'], 'meta' => $a['tag'] . ' · ' . $a['model'], 'url' => site_url('app/assets/' . $a['id']), 'icon' => th_icon('server', 'w-4 h-4')];
                 }
             }
-            foreach ($this->db->table('users')->where('role', 'Requester')->like('name', $q)->limit(6)->get()->getResultArray() as $u) {
-                $hits[] = ['label' => $u['name'], 'meta' => $u['dept'] . ' · ' . $u['site'], 'url' => site_url('app/tickets?q=' . urlencode($u['name'])), 'icon' => th_icon('user', 'w-4 h-4')];
+            foreach ($this->db->table('articles')->like('title', $q)->limit(5)->get()->getResultArray() as $a) {
+                $groups['Articles'][] = ['label' => $a['title'], 'meta' => $a['category'], 'url' => site_url('app/kb/' . $a['id']), 'icon' => th_icon('book', 'w-4 h-4')];
             }
         }
 
-        return $this->response->setJSON(array_slice($hits, 0, 12));
+        $pages = [
+            ['dashboard', 'Dashboard', 'grid'], ['tickets', 'Tickets', 'inbox'], ['problems', 'Problems', 'warn'],
+            ['changes', 'Changes', 'branch'], ['assets', 'Assets', 'server'], ['catalog', 'Service catalog', 'layers'],
+            ['kb', 'Knowledge', 'book'], ['reports', 'Reports', 'chart'],
+        ];
+        if ($this->isAdmin()) {
+            $pages[] = ['admin', 'Admin', 'cog'];
+        }
+        foreach ($pages as [$path, $label, $ic]) {
+            if (! $q || str_contains(mb_strtolower($label), $q)) {
+                $groups['Pages'][] = ['label' => $label, 'meta' => '', 'url' => site_url('app/' . $path), 'icon' => th_icon($ic, 'w-4 h-4')];
+            }
+        }
+
+        $hits = [];
+        foreach ($groups as $name => $rows) {
+            foreach ($rows as $row) {
+                $hits[] = $row + ['group' => $name];
+            }
+        }
+
+        return $this->response->setJSON($hits);
+    }
+
+    /** Settings key holding when this user last cleared the bell ("Mark all read"). */
+    private const SEEN_KEY = 'notif_seen_u';
+
+    /**
+     * When the user last pressed "Mark all read", for the computed items (SLA
+     * breaches, follow-ups, approvals, announcements) that have no row of their
+     * own. Stored per user in the settings table as {"at": datetime, "change": id};
+     * an item newer than this is shown as unread. Never set = everything is new.
+     */
+    public static function seenMarker(int $userId): array
+    {
+        $d = null;
+        try {
+            $d = json_decode(\App\Libraries\Settings::get(self::SEEN_KEY . $userId, ''), true);
+        } catch (\Throwable $e) {
+            // settings table unavailable — treat as never seen
+        }
+
+        return [
+            'at'     => is_array($d) && ! empty($d['at']) ? (string) $d['at'] : '1970-01-01 00:00:00',
+            'change' => is_array($d) ? (int) ($d['change'] ?? 0) : 0,
+        ];
+    }
+
+    /** Latest announcement that has not expired (expiry column may not be migrated). */
+    public static function currentAnnouncement($db): ?array
+    {
+        $now = date('Y-m-d H:i:s');
+        try {
+            return $db->table('announcements')
+                ->groupStart()->where('expires_at', null)->orWhere('expires_at >', $now)->groupEnd()
+                ->orderBy('created_at', 'DESC')->limit(1)->get()->getRowArray();
+        } catch (\Throwable $e) {
+            return $db->table('announcements')->orderBy('created_at', 'DESC')->limit(1)->get()->getRowArray();
+        }
     }
 
     /** Server-rendered modal: a requester's ticket history. */
@@ -74,23 +138,41 @@ class SearchController extends BaseController
             // table not migrated yet
         }
 
-        $overdue = $this->scopeWhere($this->db->table('tickets')->whereIn('status', TH_OPEN_STATES)->where('res_due <', date('Y-m-d H:i:s')))
-            ->orderBy('res_due')->limit(10)->get()->getResultArray();
+        // Same set as the queue's "Past due" view: open and past the resolution
+        // target, paused (waiting on the requester) included. Newest breach first,
+        // so the panel can show a single row or a collapsed "N tickets" summary.
+        $now = date('Y-m-d H:i:s');
+        $pastDue = fn () => $this->scopeWhere($this->db->table('tickets')->whereIn('status', TH_OPEN_STATES)->where('res_due <', $now));
+        $overdueCount  = (int) $pastDue()->countAllResults();
+        $overduePaused = (int) $pastDue()->where('paused_at IS NOT NULL', null, false)->countAllResults();
+        $overdue = $pastDue()->orderBy('res_due', 'DESC')->limit(3)->get()->getResultArray();
+
         $mentions = $this->db->table('tickets')->where('agent_id', $me)->where('status', 'Pending')->orderBy('updated_at', 'DESC')->limit(10)->get()->getResultArray();
-        $approvals = $this->db->table('changes')->where('state', 'Awaiting approval')->get()->getResultArray();
-        $announcement = $this->db->table('announcements')->orderBy('created_at', 'DESC')->limit(1)->get()->getRowArray();
+        $approvals = $this->db->table('changes')->where('state', 'Awaiting approval')->orderBy('id', 'DESC')->get()->getResultArray();
+        $announcement = self::currentAnnouncement($this->db);
 
         return view('agent/_notifications_modal', [
             'unread' => $unread, 'recent' => $recent,
-            'overdue' => $overdue, 'mentions' => $mentions, 'approvals' => $approvals, 'announcement' => $announcement,
+            'overdue' => $overdue, 'overdueCount' => $overdueCount, 'overduePaused' => $overduePaused,
+            'mentions' => $mentions, 'approvals' => $approvals, 'announcement' => $announcement,
+            'seen' => self::seenMarker($me),
         ]);
     }
 
-    /** POST notifications/read — mark everything read. */
+    /**
+     * POST notifications/read — mark everything read: the stored rows, and the
+     * computed items via this user's "seen" marker.
+     */
     public function readAllNotifications()
     {
         $this->db->table('notifications')->where('user_id', (int) $this->me['id'])->where('read_at', null)
             ->update(['read_at' => date('Y-m-d H:i:s')]);
+        try {
+            $maxChange = (int) ($this->db->table('changes')->selectMax('id')->get()->getRowArray()['id'] ?? 0);
+            \App\Libraries\Settings::set(self::SEEN_KEY . (int) $this->me['id'], json_encode(['at' => date('Y-m-d H:i:s'), 'change' => $maxChange]));
+        } catch (\Throwable $e) {
+            log_message('error', 'Notifications: could not store the seen marker: {msg}', ['msg' => $e->getMessage()]);
+        }
         if ($this->request->isAJAX()) {
             return $this->response->setJSON(['ok' => true]);
         }

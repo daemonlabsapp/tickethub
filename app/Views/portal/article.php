@@ -3,12 +3,12 @@
 
 <?php helper('i18n'); $author = $users[(int) $a['author_id']] ?? null; ?>
 <div class="max-w-[760px] mx-auto px-5 py-8 fade-in">
-  <a href="<?= site_url('portal/kb') ?>" class="inline-flex items-center gap-1 text-[12.5px] text-muted hover:text-ink mb-4"><?= th_icon('back', 'w-3.5 h-3.5') ?> <?= lang('Portal.article.back') ?></a>
+  <a href="<?= site_url('portal/kb') ?>" class="inline-flex items-center gap-1 text-[13px] text-muted hover:text-ink mb-4"><?= th_icon('back', 'w-3.5 h-3.5') ?> <?= lang('Portal.article.back') ?></a>
   <article class="bg-white border border-line rounded-xl shadow-card p-6">
     <div class="text-[11px] font-semibold uppercase tracking-[.09em] text-faint"><?= esc($a['category']) ?></div>
-    <h1 class="font-display text-[26px] font-semibold leading-tight mt-1.5"><?= esc($a['title']) ?></h1>
-    <p class="text-[12.5px] text-faint mt-2"><?= esc(lang('Portal.article.updatedBy', ['when' => th_rel($a['updated_at']), 'who' => $author['name'] ?? lang('Common.label.none')])) ?></p>
-    <div class="prose-kb mt-5 text-[14.5px]"><?= $a['body'] ?></div>
+    <h1 class="font-display text-[24px] font-semibold leading-tight mt-1.5"><?= esc($a['title']) ?></h1>
+    <p class="text-[13px] text-faint mt-2"><?= esc(lang('Portal.article.updatedBy', ['when' => th_rel($a['updated_at']), 'who' => $author['name'] ?? lang('Common.label.none')])) ?></p>
+    <div class="prose-kb mt-5 text-[14px]"><?= $a['body'] ?></div>
     <div class="mt-7 pt-4 border-t border-line flex flex-wrap items-center gap-3">
       <span class="text-[13px] text-muted"><?= lang('Portal.article.solved') ?></span>
       <form method="post" action="<?= site_url('portal/kb/' . $a['id'] . '/vote') ?>"><?= csrf_field() ?><input type="hidden" name="vote" value="up">

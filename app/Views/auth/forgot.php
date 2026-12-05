@@ -7,8 +7,8 @@
 <div class="min-h-full grid place-items-center p-6 bg-canvas">
   <div class="w-full max-w-[380px]">
     <div class="flex items-center gap-2.5 mb-8">
-      <span class="w-8 h-8 rounded-md bg-brand grid place-items-center font-display font-bold text-[14px] text-white">TH</span>
-      <span class="font-display font-semibold text-[15px]"><?= lang('Common.app') ?></span>
+      <span class="w-8 h-8 rounded-md bg-brand grid place-items-center font-display font-bold text-[14px] text-white" aria-hidden="true">TH</span>
+      <span class="font-display font-semibold text-[16px]"><?= lang('Common.app') ?></span>
     </div>
     <h1 class="font-display text-[24px] font-semibold"><?= lang('Auth.forgot.heading') ?></h1>
     <p class="text-[13px] text-muted mt-1"><?= lang('Auth.forgot.intro') ?></p>
@@ -27,13 +27,13 @@
     <form method="post" action="<?= site_url('forgot') ?>" class="mt-5 space-y-4">
       <?= csrf_field() ?>
       <div>
-        <label class="block text-[12px] font-medium text-ink-500 mb-1.5"><?= lang('Auth.forgot.email') ?></label>
-        <input name="email" type="email" required autofocus placeholder="<?= esc(lang('Auth.login.emailPlaceholder'), 'attr') ?>"
+        <label for="forgot-email" class="block text-[12px] font-medium text-ink-500 mb-1.5"><?= lang('Auth.forgot.email') ?></label>
+        <input id="forgot-email" name="email" autocomplete="email" type="email" required autofocus placeholder="<?= esc(lang('Auth.login.emailPlaceholder'), 'attr') ?>"
           class="w-full h-10 px-3 rounded-lg border border-line bg-white text-[14px] placeholder:text-faint focus:border-brand">
       </div>
       <button type="submit" class="w-full h-10 rounded-lg bg-brand hover:bg-brand-600 text-white text-[14px] font-semibold transition"><?= lang('Auth.forgot.submit') ?></button>
     </form>
-    <a href="<?= site_url('login') ?>" class="inline-flex items-center gap-1 text-[12.5px] text-muted hover:text-ink mt-5"><?= th_icon('back', 'w-3.5 h-3.5') ?> <?= lang('Auth.forgot.back') ?></a>
+    <a href="<?= site_url('login') ?>" class="inline-flex items-center gap-1 text-[13px] text-muted hover:text-ink mt-5"><?= th_icon('back', 'w-3.5 h-3.5') ?> <?= lang('Auth.forgot.back') ?></a>
   </div>
 </div>
 </body>
