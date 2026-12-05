@@ -21,6 +21,33 @@ if ($pluginTabs) {
     $tabs = array_merge($tabs, $pluginTabs);
     usort($tabs, static fn ($a, $b) => $a[3] <=> $b[3]);
 }
+// Side-nav sections. A tab not listed here (a new plug-in) lands in the last section.
+$navSections = [
+    'People & access'     => ['agents', 'people', 'orgs', 'groups'],
+    'Service levels'      => ['routing', 'sla', 'hours', 'rules'],
+    'Ticket setup'        => ['templates', 'fields', 'canned'],
+    'Email'               => ['email', 'mail'],
+    'Platform & security' => ['address', 'sso', 'identity', 'integrations', 'webhooks', 'audit', 'data'],
+];
+$tabsById = [];
+foreach ($tabs as $t) {
+    $tabsById[$t[0]] = $t;
+}
+$navGroups = [];
+foreach ($navSections as $heading => $ids) {
+    foreach ($ids as $id) {
+        if (isset($tabsById[$id])) {
+            $navGroups[$heading][] = $tabsById[$id];
+            unset($tabsById[$id]);
+        }
+    }
+}
+foreach ($tabsById as $t) {
+    $navGroups['Platform & security'][] = $t;
+}
+// The landing tab (agents) and the tabs that store secrets show the full encryption
+// warning; every other tab gets a one-line version with the fix behind a disclosure.
+$fullAlertTabs = ['agents', 'mail', 'sso', 'identity', 'integrations', 'webhooks'];
 $groupsById = [];
 foreach ($groups as $g) {
     $groupsById[(int) $g['id']] = $g;
@@ -53,38 +80,71 @@ $orgSelect = static function (?int $current) use ($orgs) {
 ?>
 <div class="p-5 max-w-[1400px] mx-auto fade-in">
   <div class="mb-5">
-    <h1 class="font-display text-[22px] font-semibold text-ink">Admin</h1>
+    <h1 class="font-display text-[24px] font-semibold text-ink">Admin</h1>
     <p class="text-[13px] text-muted mt-1">Configuration for the whole service desk</p>
   </div>
   <?php if (! \App\Libraries\Settings::encryptionAvailable()): ?>
+  <?php $encFix = 'SMTP password, Entra client secret, PDQ API key and the inbound webhook secret are currently saved in plaintext. Run <code class="font-mono text-[12px]">php spark key:generate</code>, then re-save each secret.'; ?>
+  <?php if (in_array($tab, $fullAlertTabs, true)): ?>
   <div class="mb-4 rounded-xl border border-alert/40 bg-alert/5 px-4 py-3 text-[13px] text-ink flex items-start gap-2.5">
     <span class="text-alert mt-0.5"><?= th_icon('shield', 'w-4 h-4') ?></span>
     <div><b>Set encryption.key in .env to encrypt stored secrets.</b>
-      <span class="text-muted">SMTP password, Entra client secret, PDQ API key and the inbound webhook secret are currently saved in plaintext. Run <code class="font-mono text-[12px]">php spark key:generate</code>, then re-save each secret.</span></div>
+      <span class="text-muted"><?= $encFix ?></span></div>
   </div>
+  <?php else: ?>
+  <details class="group mb-4 rounded-lg border border-alert/40 bg-alert/5 px-3 text-[13px] text-ink">
+    <summary class="flex items-center gap-2 h-9 cursor-pointer list-none [&::-webkit-details-marker]:hidden">
+      <span class="text-alert shrink-0"><?= th_icon('shield', 'w-4 h-4') ?></span>
+      <span class="min-w-0 flex-1 truncate"><b class="font-semibold">Stored secrets are not encrypted.</b></span>
+      <span class="shrink-0 text-[12px] font-medium text-alert underline underline-offset-2">How to fix</span>
+    </summary>
+    <p class="pb-2.5 pl-6 text-muted">Set encryption.key in .env. <?= $encFix ?></p>
+  </details>
+  <?php endif ?>
   <?php elseif ($plaintextSecrets = \App\Libraries\Settings::plaintextSecrets()): ?>
   <div class="mb-4 rounded-xl border border-line bg-canvas px-4 py-3 text-[13px] text-muted">
     Encryption is on, but these were saved before the key existed and are still plaintext: <span class="font-mono text-[12px]"><?= esc(implode(', ', $plaintextSecrets)) ?></span>. Re-save them to encrypt.
   </div>
   <?php endif ?>
 
-  <div class="grid lg:grid-cols-[210px_1fr] gap-4 items-start">
-    <section class="bg-white border border-line rounded-xl shadow-card">
-      <div class="p-2">
-        <?php foreach ($tabs as $tabDef): [$id, $label, $ic] = $tabDef; $on = $tab === $id; ?>
-        <a href="<?= site_url('app/admin/' . $id) ?>" class="w-full flex items-center gap-2.5 h-9 px-2.5 rounded-lg text-[12.5px] font-medium transition
-          <?= $on ? 'bg-ink text-white' : 'text-muted hover:bg-canvas hover:text-ink' ?>">
-          <span class="<?= $on ? 'text-brand-100' : 'text-faint' ?>"><?= th_icon($ic, 'w-4 h-4') ?></span><?= $label ?></a>
+  <div class="grid lg:grid-cols-[210px_minmax(0,1fr)] gap-4 items-start">
+    <?php // Below lg: one labelled select. data-autosubmit (app.js) submits the GET form; the controller turns ?tab= into the tab URL. ?>
+    <form method="get" action="<?= site_url('app/admin') ?>" class="lg:hidden flex items-center gap-2">
+      <label for="adminSection" class="text-[13px] font-medium text-ink-500 shrink-0">Section</label>
+      <select id="adminSection" name="tab" data-autosubmit class="flex-1 min-w-0 h-9 px-2.5 rounded-lg border border-line bg-white text-[13px] text-ink">
+        <?php foreach ($navGroups as $heading => $items): ?>
+        <optgroup label="<?= esc($heading, 'attr') ?>">
+          <?php foreach ($items as [$id, $label]): ?>
+          <option value="<?= esc($id, 'attr') ?>" <?= $tab === $id ? 'selected' : '' ?>><?= $label ?></option>
+          <?php endforeach ?>
+        </optgroup>
+        <?php endforeach ?>
+      </select>
+      <noscript><?= th_btn('Go', 'type="submit"', 'ghost', '', 'md') ?></noscript>
+    </form>
+
+    <nav aria-label="Admin sections" class="hidden lg:block lg:sticky lg:top-5 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto bg-white border border-line rounded-xl shadow-card">
+      <div class="p-2 space-y-2">
+        <?php foreach ($navGroups as $heading => $items): ?>
+        <div>
+          <div class="px-2.5 pt-1.5 pb-1 text-[11px] font-semibold uppercase tracking-[.09em] text-faint"><?= esc($heading) ?></div>
+          <?php foreach ($items as $tabDef): [$id, $label, $ic] = $tabDef; $on = $tab === $id; ?>
+          <a href="<?= site_url('app/admin/' . $id) ?>"<?= $on ? ' aria-current="page"' : '' ?> class="w-full flex items-center gap-2.5 h-8 px-2.5 rounded-lg text-[13px] font-medium transition
+            <?= $on ? 'bg-emphasis text-on-emphasis' : 'text-muted hover:bg-canvas hover:text-ink' ?>">
+            <span class="shrink-0 <?= $on ? 'text-on-emphasis opacity-70' : 'text-faint' ?>"><?= th_icon($ic, 'w-4 h-4') ?></span><span class="truncate"><?= $label ?></span></a>
+          <?php endforeach ?>
+        </div>
         <?php endforeach ?>
       </div>
-    </section>
+    </nav>
 
-    <div>
+    <div class="min-w-0">
       <?php if ($tab === 'agents'): ?>
       <?= th_card(
           th_card_head('Agents & roles', th_btn('Invite agent', 'data-modal="addAgent"', 'brand', 'plus'))
           . th_table_head([['Agent', 'flex-1'], ['Role', 'w-[130px]'], ['Group', 'w-[160px]'], ['Tickets', 'w-[70px] text-right'], ['Active', 'w-[60px] text-right']])
-          . implode('', array_map(function ($a) use ($openByAgent, $groups) {
+          . implode('', array_map(function ($a) use ($openByAgent, $groups, $me) {
+              $self  = (int) $a['id'] === (int) $me['id'];
               $gname = '—';
               foreach ($groups as $g) {
                   if ((int) $g['id'] === (int) $a['group_id']) {
@@ -95,12 +155,16 @@ $orgSelect = static function (?int $current) use ($orgs) {
               return '<div class="flex flex-wrap md:flex-nowrap items-center gap-3 px-4 py-2.5 border-b border-line last:border-0">'
                   . '<span class="flex items-center gap-2.5 flex-1 min-w-0">' . th_avatar($a, 30)
                   . '<span class="min-w-0"><span class="block text-[13px] font-medium text-ink truncate">' . esc($a['name']) . '</span>'
-                  . '<span class="block text-[11.5px] text-faint truncate">' . esc($a['email']) . '</span></span></span>'
-                  . '<span class="w-[130px] text-[12.5px] ' . ($a['role'] === 'Administrator' ? 'text-brand font-medium' : 'text-muted') . '">' . esc($a['role']) . '</span>'
-                  . '<span class="w-[160px] text-[12.5px] text-muted truncate">' . esc($gname) . '</span>'
+                  . '<span class="block text-[12px] text-faint truncate">' . esc($a['email']) . '</span></span></span>'
+                  . '<span class="w-[130px] text-[13px] ' . ($a['role'] === 'Administrator' ? 'text-brand font-medium' : 'text-muted') . '">' . esc($a['role']) . '</span>'
+                  . '<span class="w-[160px] text-[13px] text-muted truncate">' . esc($gname) . '</span>'
                   . '<span class="w-[70px] text-right font-mono text-[12px] text-muted">' . ($openByAgent[(int) $a['id']] ?? 0) . '</span>'
-                  . th_btn('Edit', 'data-modal="editAgent-' . $a['id'] . '"', 'ghost', 'edit')
-                  . '<span class="w-[60px] flex justify-end">' . th_toggle((bool) $a['active'], site_url('app/admin/toggle/agent/' . $a['id'])) . '</span>'
+                  . th_btn('Edit', 'data-modal="editAgent-' . $a['id'] . '" aria-label="Edit ' . esc($a['name'], 'attr') . '"', 'ghost', 'edit')
+                  . '<span class="w-[60px] flex justify-end">' . th_toggle(
+                      (bool) $a['active'], site_url('app/admin/toggle/agent/' . $a['id']), 'Active: ' . $a['name'],
+                      'Deactivate ' . $a['name'] . '? They will be signed out everywhere.',
+                      $self, "You can't deactivate yourself"
+                  ) . '</span>'
                   . '</div>';
           }, $agents))
       ) ?>
@@ -113,14 +177,17 @@ $orgSelect = static function (?int $current) use ($orgs) {
               return '<div class="flex flex-wrap md:flex-nowrap items-center gap-3 px-4 py-2.5 border-b border-line last:border-0">'
                   . '<span class="flex items-center gap-2.5 flex-1 min-w-0">' . th_avatar($u, 30)
                   . '<span class="min-w-0"><span class="block text-[13px] font-medium text-ink truncate">' . esc($u['name']) . '</span>'
-                  . '<span class="block text-[11.5px] text-faint truncate">' . esc($u['email']) . '</span></span></span>'
-                  . '<span class="w-[140px] text-[12.5px] text-muted truncate">' . esc($orgsById[(int) ($u['org_id'] ?? 0)]['name'] ?? '—') . '</span>'
-                  . '<span class="w-[120px] text-[12.5px] text-muted truncate">' . esc($u['dept'] ?? '—') . '</span>'
-                  . '<span class="w-[110px] text-[12.5px] text-muted truncate">' . esc($u['site'] ?? '—') . '</span>'
-                  . '<span class="w-[140px] font-mono text-[11.5px] text-muted truncate">' . esc($u['phone'] ?? '—') . '</span>'
+                  . '<span class="block text-[12px] text-faint truncate">' . esc($u['email']) . '</span></span></span>'
+                  . '<span class="w-[140px] text-[13px] text-muted truncate">' . esc($orgsById[(int) ($u['org_id'] ?? 0)]['name'] ?? '—') . '</span>'
+                  . '<span class="w-[120px] text-[13px] text-muted truncate">' . esc($u['dept'] ?? '—') . '</span>'
+                  . '<span class="w-[110px] text-[13px] text-muted truncate">' . esc($u['site'] ?? '—') . '</span>'
+                  . '<span class="w-[140px] font-mono text-[12px] text-muted truncate">' . esc($u['phone'] ?? '—') . '</span>'
                   . '<span class="w-[130px] flex items-center justify-end gap-2">'
-                  . th_btn('Edit', 'data-modal="editPerson-' . $u['id'] . '"', 'ghost', 'edit')
-                  . th_toggle((bool) $u['active'], site_url('app/admin/toggle/agent/' . $u['id'])) . '</span>'
+                  . th_btn('Edit', 'data-modal="editPerson-' . $u['id'] . '" aria-label="Edit ' . esc($u['name'], 'attr') . '"', 'ghost', 'edit')
+                  . th_toggle(
+                      (bool) $u['active'], site_url('app/admin/toggle/agent/' . $u['id']), 'Active: ' . $u['name'],
+                      'Deactivate ' . $u['name'] . '? They will be signed out everywhere.'
+                  ) . '</span>'
                   . '</div>';
           }, $requesters))
       ) ?>
@@ -144,7 +211,7 @@ $orgSelect = static function (?int $current) use ($orgs) {
                   . '<div class="flex -space-x-1.5">' . ($avatars ?: '<span class="text-[12px] text-faint italic">no active agents</span>') . '</div>'
                   . '<span class="text-[12px] text-muted w-[170px]">' . esc($hoursById[(int) $g['hours_id']]['name'] ?? '—') . '</span>'
                   . '<span class="font-mono text-[12px] w-[60px] text-right ' . ($unstaffed && $open ? 'text-alert font-semibold' : 'text-muted') . '">' . $open . ' open</span>'
-                  . th_btn('Edit', 'data-modal="editGroup-' . $g['id'] . '"', 'ghost', 'edit')
+                  . th_btn('Edit', 'data-modal="editGroup-' . $g['id'] . '" aria-label="Edit ' . esc($g['name'], 'attr') . '"', 'ghost', 'edit')
                   . '</div>';
           }, $groups))
       ) ?>
@@ -165,18 +232,18 @@ $orgSelect = static function (?int $current) use ($orgs) {
                   }
 
                   return '<div class="flex flex-wrap md:flex-nowrap items-center gap-3 px-4 py-2.5 border-b border-line last:border-0">'
-                      . '<span class="w-[36px] font-mono text-[11.5px] text-faint">' . (int) $r['position'] . '</span>'
+                      . '<span class="w-[36px] font-mono text-[12px] text-faint">' . (int) $r['position'] . '</span>'
                       . '<span class="flex-1 min-w-0 text-[13px] text-ink"><span class="font-mono text-[11px] text-faint uppercase">' . esc($r['match_type']) . '</span> '
                       . '<span class="font-medium">&ldquo;' . esc($r['match_value']) . '&rdquo;</span></span>'
                       // Routing into a queue with nobody active silently strands tickets.
-                      . '<span class="w-[180px] text-[12.5px] truncate ' . (empty($groupMembers[(int) $r['group_id']]) ? 'text-alert font-medium' : 'text-ink-500') . '">'
+                      . '<span class="w-[180px] text-[13px] truncate ' . (empty($groupMembers[(int) $r['group_id']]) ? 'text-alert font-medium' : 'text-ink-500') . '">'
                       . esc($groupsById[(int) $r['group_id']]['name'] ?? '?')
                       . (empty($groupMembers[(int) $r['group_id']]) ? ' <span title="This team has no active agent">' . th_icon('warn', 'w-3 h-3 inline -mt-0.5') . '</span>' : '')
                       . '</span>'
                       . '<span class="w-[150px] text-[12px] text-muted truncate">' . ($sets ? esc(implode(' · ', $sets)) : '—') . '</span>'
                       . '<span class="w-[130px] flex items-center justify-end gap-2">'
-                      . th_btn('Edit', 'data-modal="editRoute-' . $r['id'] . '"', 'ghost', 'edit')
-                      . th_toggle((bool) $r['active'], site_url('app/admin/toggle/route/' . $r['id'])) . '</span>'
+                      . th_btn('Edit', 'data-modal="editRoute-' . $r['id'] . '" aria-label="Edit routing rule ' . esc($r['match_value'], 'attr') . '"', 'ghost', 'edit')
+                      . th_toggle((bool) $r['active'], site_url('app/admin/toggle/route/' . $r['id']), 'Active: ' . $r['match_type'] . ' “' . $r['match_value'] . '”') . '</span>'
                       . '</div>';
               }, $routes)))
       ) ?>
@@ -186,16 +253,16 @@ $orgSelect = static function (?int $current) use ($orgs) {
             . '<span class="w-8 h-8 rounded-lg bg-canvas border border-line grid place-items-center text-muted">' . th_icon('inbox', 'w-4 h-4') . '</span>'
             . '<div class="flex-1 min-w-[220px]"><div class="text-[13px] font-medium text-ink">Fallback team</div>'
             . '<div class="text-[12px] text-muted">Where a ticket lands when no rule matches.</div></div>'
-            . th_select('default_group_id', $settings['default_group_id'] ?? '1', array_map(static fn ($g) => [$g['id'], $g['name']], $groups))
-            . '<button type="submit" class="h-8 px-3 rounded-lg bg-brand hover:bg-brand-600 text-white text-[12.5px] font-semibold">Save</button>'
+            . th_select('default_group_id', $settings['default_group_id'] ?? '1', array_map(static fn ($g) => [$g['id'], $g['name']], $groups), '', 'Fallback team')
+            . th_btn('Save', 'type="submit"', 'brand')
             . '</div>'
             . '<div class="flex flex-wrap items-center gap-3 p-4 border-t border-line">'
             . '<span class="w-8 h-8 rounded-lg bg-canvas border border-line grid place-items-center text-muted">' . th_icon('users', 'w-4 h-4') . '</span>'
             . '<div class="flex-1 min-w-[220px]"><div class="text-[13px] font-medium text-ink">Balance new tickets across the team</div>'
             . '<div class="text-[12px] text-muted">When a rule names a team but not a person, give the ticket to whoever has fewest open. Off means it stays unassigned.</div></div>'
-            . '<label class="inline-flex items-center gap-2 text-[12.5px] text-ink-500">'
+            . '<label class="inline-flex items-center gap-2 text-[13px] text-ink-500">'
             . '<input type="checkbox" name="auto_assign" value="1" ' . (($settings['auto_assign'] ?? '0') === '1' ? 'checked' : '') . ' class="w-[15px] h-[15px] rounded-sm border-line">'
-            . 'Enabled</label>'
+            . 'Enabled<span class="sr-only">: balance new tickets across the team</span></label>'
             . '</div>') ?>
       </form>
 
@@ -206,12 +273,12 @@ $orgSelect = static function (?int $current) use ($orgs) {
           . implode('', array_map(static function ($s) {
               return '<div class="flex flex-wrap md:flex-nowrap items-center gap-3 px-4 py-2.5 border-b border-line last:border-0">'
                   . '<div class="flex-1 min-w-0"><div class="text-[13px] font-medium text-ink">' . esc($s['name']) . '</div>'
-                  . '<div class="text-[11.5px] text-faint">' . esc($s['escalation']) . '</div></div>'
-                  . '<span class="w-[120px] font-mono text-[12.5px] text-ink-500">' . esc($s['first_response']) . '</span>'
-                  . '<span class="w-[110px] font-mono text-[12.5px] text-ink-500">' . esc($s['resolution']) . '</span>'
-                  . '<span class="w-[130px] text-[12.5px] text-muted">' . esc($s['hours']) . '</span>'
-                  . th_btn('Edit', 'data-modal="editSla-' . $s['id'] . '"', 'ghost', 'edit')
-                  . '<span class="w-[60px] flex justify-end">' . th_toggle((bool) $s['active'], site_url('app/admin/toggle/sla/' . $s['id'])) . '</span>'
+                  . '<div class="text-[12px] text-faint">' . esc($s['escalation']) . '</div></div>'
+                  . '<span class="w-[120px] font-mono text-[13px] text-ink-500">' . esc($s['first_response']) . '</span>'
+                  . '<span class="w-[110px] font-mono text-[13px] text-ink-500">' . esc($s['resolution']) . '</span>'
+                  . '<span class="w-[130px] text-[13px] text-muted">' . esc($s['hours']) . '</span>'
+                  . th_btn('Edit', 'data-modal="editSla-' . $s['id'] . '" aria-label="Edit ' . esc($s['name'], 'attr') . '"', 'ghost', 'edit')
+                  . '<span class="w-[60px] flex justify-end">' . th_toggle((bool) $s['active'], site_url('app/admin/toggle/sla/' . $s['id']), 'Active: ' . $s['name']) . '</span>'
                   . '</div>';
           }, $slas))
       ) ?>
@@ -223,10 +290,10 @@ $orgSelect = static function (?int $current) use ($orgs) {
               return '<div class="flex flex-wrap items-center gap-3 px-4 py-3 border-b border-line last:border-0">'
                   . '<div class="flex-1 min-w-0"><div class="text-[13px] font-medium text-ink">' . esc($h['name']) . '</div>'
                   . '<div class="text-[12px] text-muted font-mono">' . esc($h['tz']) . '</div></div>'
-                  . '<span class="text-[12.5px] text-muted w-[110px]">' . esc($h['days']) . '</span>'
-                  . '<span class="font-mono text-[12.5px] text-ink-500 w-[130px]">' . esc($h['time_range']) . '</span>'
-                  . '<span class="text-[12.5px] text-muted w-[160px]">' . esc($h['holidays']) . '</span>'
-                  . th_btn('Edit', 'data-modal="editHours-' . $h['id'] . '"', 'ghost', 'edit')
+                  . '<span class="text-[13px] text-muted w-[110px]">' . esc($h['days']) . '</span>'
+                  . '<span class="font-mono text-[13px] text-ink-500 w-[130px]">' . esc($h['time_range']) . '</span>'
+                  . '<span class="text-[13px] text-muted w-[160px]">' . esc($h['holidays']) . '</span>'
+                  . th_btn('Edit', 'data-modal="editHours-' . $h['id'] . '" aria-label="Edit ' . esc($h['name'], 'attr') . '"', 'ghost', 'edit')
                   . '</div>';
           }, $hours))
       ) ?>
@@ -237,8 +304,8 @@ $orgSelect = static function (?int $current) use ($orgs) {
             . '<div class="flex-1 min-w-[220px]"><div class="text-[13px] font-medium text-ink">Display timezone</div>'
             . '<div class="text-[12px] text-muted">Dates and times across the workspace and portal. Storage stays UTC.</div></div>'
             . th_select('app_timezone', $settings['app_timezone'] ?? 'UTC', array_map(static fn ($z) => [$z, $z],
-                ['UTC', 'America/Toronto', 'America/Vancouver', 'America/Winnipeg', 'America/Halifax', 'America/New_York', 'America/Chicago', 'America/Denver', 'America/Los_Angeles', 'Europe/London', 'Europe/Amsterdam', 'Europe/Paris', 'Asia/Tokyo', 'Australia/Sydney']))
-            . '<button type="submit" class="h-8 px-3 rounded-lg bg-brand hover:bg-brand-600 text-white text-[12.5px] font-semibold">Save</button>'
+                ['UTC', 'America/Toronto', 'America/Vancouver', 'America/Winnipeg', 'America/Halifax', 'America/New_York', 'America/Chicago', 'America/Denver', 'America/Los_Angeles', 'Europe/London', 'Europe/Amsterdam', 'Europe/Paris', 'Asia/Tokyo', 'Australia/Sydney']), '', 'Display timezone')
+            . th_btn('Save', 'type="submit"', 'brand')
             . '</div>') ?>
       </form>
       <form method="post" action="<?= site_url('app/admin/locale') ?>" class="mt-3">
@@ -247,8 +314,8 @@ $orgSelect = static function (?int $current) use ($orgs) {
             . '<span class="w-8 h-8 rounded-lg bg-canvas border border-line grid place-items-center text-muted">' . th_icon('tz', 'w-4 h-4') . '</span>'
             . '<div class="flex-1 min-w-[220px]"><div class="text-[13px] font-medium text-ink">Default language</div>'
             . '<div class="text-[12px] text-muted">Used for visitors whose browser language is not supported. People can switch from their account menu.</div></div>'
-            . th_select('app_locale', $settings['app_locale'] ?? 'en', [['en', 'English'], ['fr', 'Français']])
-            . '<button type="submit" class="h-8 px-3 rounded-lg bg-brand hover:bg-brand-600 text-white text-[12.5px] font-semibold">Save</button>'
+            . th_select('app_locale', $settings['app_locale'] ?? 'en', [['en', 'English'], ['fr', 'Français']], '', 'Default language')
+            . th_btn('Save', 'type="submit"', 'brand')
             . '</div>') ?>
       </form>
 
@@ -256,9 +323,9 @@ $orgSelect = static function (?int $current) use ($orgs) {
       <form method="post" action="<?= site_url('app/admin/rules/run') ?>" class="mb-3">
         <?= csrf_field() ?>
         <?= th_card('<div class="flex flex-wrap items-center gap-3 p-4">'
-            . '<span class="w-8 h-8 rounded-lg bg-canvas border border-line grid place-items-center text-signal">' . th_icon('play', 'w-4 h-4') . '</span>'
+            . '<span class="w-8 h-8 rounded-lg bg-canvas border border-line grid place-items-center text-signal-text">' . th_icon('play', 'w-4 h-4') . '</span>'
             . '<div class="flex-1 min-w-[220px]"><div class="text-[13px] font-medium text-ink">Rule runner</div>'
-            . '<div class="text-[12px] text-muted">Schedule <code class="font-mono text-[11.5px] bg-canvas border border-line rounded-sm px-1.5 py-0.5">php spark tickets:cron</code> every 5–15 minutes (Task Scheduler or cron). The button runs the same pass immediately.</div></div>'
+            . '<div class="text-[12px] text-muted">Schedule <code class="font-mono text-[12px] bg-canvas border border-line rounded-sm px-1.5 py-0.5">php spark tickets:cron</code> every 5–15 minutes (Task Scheduler or cron). The button runs the same pass immediately.</div></div>'
             . th_btn('Run now', 'type="submit"', 'brand', 'zap')
             . '</div>') ?>
       </form>
@@ -305,17 +372,19 @@ $orgSelect = static function (?int $current) use ($orgs) {
         echo th_card(
             th_card_head('Automations', th_btn('New rule', 'data-modal="addRule"', 'brand', 'plus'))
             . implode('', array_map(static function ($r) use ($condSummary, $actSummary) {
-                return '<div class="flex flex-wrap items-start gap-3 px-4 py-3 border-b border-line last:border-0">'
-                    . '<span class="w-7 h-7 rounded-lg bg-canvas border border-line grid place-items-center text-signal shrink-0 mt-0.5">' . th_icon('zap', 'w-3.5 h-3.5') . '</span>'
-                    . '<div class="flex-1 min-w-0"><div class="text-[13px] font-medium text-ink">' . esc($r['name']) . '</div>'
-                    . '<div class="text-[12px] text-muted mt-0.5 leading-relaxed">'
+                // Name and summary take the slack (truncate / wrap); the count, Edit and switch never shrink.
+                return '<div class="flex flex-wrap sm:flex-nowrap items-start gap-3 px-4 py-3 border-b border-line last:border-0">'
+                    . '<span class="w-7 h-7 rounded-lg bg-canvas border border-line grid place-items-center text-signal-text shrink-0 mt-0.5">' . th_icon('zap', 'w-3.5 h-3.5') . '</span>'
+                    . '<div class="flex-1 min-w-0 basis-[calc(100%-2.5rem)] sm:basis-auto"><div class="text-[13px] font-medium text-ink truncate" title="' . esc($r['name'], 'attr') . '">' . esc($r['name']) . '</div>'
+                    . '<div class="text-[12px] text-muted mt-0.5 leading-relaxed break-words">'
                     . '<span class="font-mono text-[11px] text-faint uppercase">when</span> ' . esc($r['when_event'])
                     . ' <span class="font-mono text-[11px] text-faint uppercase ml-1.5">if</span> ' . $condSummary($r)
                     . ' <span class="font-mono text-[11px] text-faint uppercase ml-1.5">then</span> <span class="text-ink-500 font-medium">' . $actSummary($r) . '</span></div></div>'
-                    . '<span class="font-mono text-[11.5px] text-faint w-[90px] text-right">' . number_format((int) $r['runs']) . ' runs</span>'
-                    . th_btn('Edit', 'data-modal="editRule-' . $r['id'] . '"', 'ghost', 'edit')
-                    . th_toggle((bool) $r['active'], site_url('app/admin/toggle/rule/' . $r['id']))
-                    . '</div>';
+                    . '<div class="flex items-center gap-3 shrink-0 ml-auto">'
+                    . '<span class="font-mono text-[12px] text-faint text-right whitespace-nowrap">' . number_format((int) $r['runs']) . ' runs</span>'
+                    . th_btn('Edit', 'data-modal="editRule-' . $r['id'] . '" aria-label="Edit ' . esc($r['name'], 'attr') . '"', 'ghost', 'edit')
+                    . th_toggle((bool) $r['active'], site_url('app/admin/toggle/rule/' . $r['id']), 'Active: ' . $r['name'])
+                    . '</div></div>';
             }, $rules))
         );
 
@@ -323,14 +392,14 @@ $orgSelect = static function (?int $current) use ($orgs) {
         $logRows = '';
         foreach ($autoLog as $row) {
             $chip = $row['kind'] === 'routing'
-                ? '<span class="inline-flex items-center h-[18px] px-1.5 rounded-sm bg-violet-50 text-violet text-[10px] font-bold uppercase tracking-wide">Routing</span>'
-                : '<span class="inline-flex items-center h-[18px] px-1.5 rounded-sm bg-signal-50 text-signal text-[10px] font-bold uppercase tracking-wide">Rule</span>';
+                ? '<span class="inline-flex items-center h-[18px] px-1.5 rounded-sm bg-violet-50 text-violet text-[11px] font-bold uppercase tracking-wide">Routing</span>'
+                : '<span class="inline-flex items-center h-[18px] px-1.5 rounded-sm bg-signal-50 text-signal-text text-[11px] font-bold uppercase tracking-wide">Rule</span>';
             $logRows .= '<div class="flex flex-wrap md:flex-nowrap items-center gap-3 px-4 py-2 border-b border-line last:border-0">'
-                . '<span class="w-[130px] font-mono text-[11.5px] text-muted shrink-0">' . th_date($row['created_at']) . '</span>'
+                . '<span class="w-[130px] font-mono text-[12px] text-muted shrink-0">' . th_date($row['created_at']) . '</span>'
                 . '<span class="shrink-0 w-[64px]">' . $chip . '</span>'
-                . '<a href="' . site_url('app/tickets/' . $row['ticket_code']) . '" class="font-mono text-[11.5px] text-brand hover:underline shrink-0 w-[76px]">' . esc($row['ticket_code']) . '</a>'
-                . '<span class="text-[12.5px] text-ink font-medium truncate max-w-[260px]">' . esc($row['rule_name']) . '</span>'
-                . '<span class="flex-1 min-w-0 text-[12.5px] text-muted truncate">→ ' . esc($row['summary']) . '</span>'
+                . '<a href="' . site_url('app/tickets/' . $row['ticket_code']) . '" class="font-mono text-[12px] text-brand hover:underline shrink-0 w-[76px]">' . esc($row['ticket_code']) . '</a>'
+                . '<span class="text-[13px] text-ink font-medium truncate max-w-[260px]">' . esc($row['rule_name']) . '</span>'
+                . '<span class="flex-1 min-w-0 text-[13px] text-muted truncate">→ ' . esc($row['summary']) . '</span>'
                 . '<span class="text-[11px] text-faint shrink-0 hidden lg:block">' . esc($row['trigger_event']) . '</span>'
                 . '</div>';
         }
@@ -343,10 +412,10 @@ $orgSelect = static function (?int $current) use ($orgs) {
         $logFilterBar = '<form method="get" action="' . site_url('app/admin/rules') . '" class="flex flex-wrap items-center gap-2 p-3 border-b border-line">'
             . '<div class="relative flex-1 min-w-[200px]">'
             . '<span class="absolute left-2.5 top-1/2 -translate-y-1/2 text-faint">' . th_icon('search', 'w-4 h-4') . '</span>'
-            . '<input name="log_q" value="' . esc($logFilters['log_q'] ?? '', 'attr') . '" placeholder="Search ticket code, rule, or action"'
+            . '<input name="log_q" aria-label="Search the automation log" value="' . esc($logFilters['log_q'] ?? '', 'attr') . '" placeholder="Search ticket code, rule, or action"'
             . ' class="w-full h-8 pl-8 pr-3 rounded-lg border border-line bg-white text-[13px] placeholder:text-faint"></div>'
-            . th_select('log_kind', $logFilters['log_kind'] ?? '', [['', 'Everything'], ['routing', 'Routing only'], ['automation', 'Rules only']], 'data-autosubmit')
-            . th_select('log_sort', $logFilters['log_sort'] ?? 'desc', [['desc', 'Newest first'], ['asc', 'Oldest first']], 'data-autosubmit')
+            . th_select('log_kind', $logFilters['log_kind'] ?? '', [['', 'Everything'], ['routing', 'Routing only'], ['automation', 'Rules only']], 'data-autosubmit', 'Event type')
+            . th_select('log_sort', $logFilters['log_sort'] ?? 'desc', [['desc', 'Newest first'], ['asc', 'Oldest first']], 'data-autosubmit', 'Sort order')
             . '</form>';
 
         echo '<div class="mt-3">' . th_card(
@@ -364,18 +433,18 @@ $orgSelect = static function (?int $current) use ($orgs) {
           . implode('', array_map(static function ($f) {
               return '<div class="flex flex-wrap md:flex-nowrap items-center gap-3 px-4 py-2.5 border-b border-line last:border-0">'
                   . '<span class="flex-1 text-[13px] font-medium text-ink">' . esc($f['label']) . '</span>'
-                  . '<span class="w-[120px] text-[12.5px] text-muted">' . esc($f['type']) . '</span>'
-                  . '<span class="w-[90px] text-[12.5px] ' . ($f['required'] ? 'text-ink' : 'text-faint') . '">' . ($f['required'] ? 'Required' : 'Optional') . '</span>'
-                  . '<span class="w-[80px] text-brand">' . ($f['agents'] ? th_icon('check', 'w-4 h-4') : '') . '</span>'
-                  . '<span class="w-[80px] text-brand">' . ($f['portal'] ? th_icon('check', 'w-4 h-4') : '') . '</span>'
-                  . th_btn('Edit', 'data-modal="editField-' . $f['id'] . '"', 'ghost', 'edit')
+                  . '<span class="w-[120px] text-[13px] text-muted">' . esc($f['type']) . '</span>'
+                  . '<span class="w-[90px] text-[13px] ' . ($f['required'] ? 'text-ink' : 'text-faint') . '">' . ($f['required'] ? 'Required' : 'Optional') . '</span>'
+                  . '<span class="w-[80px] text-brand">' . ($f['agents'] ? th_icon('check', 'w-4 h-4') . '<span class="sr-only">Shown to agents</span>' : '') . '</span>'
+                  . '<span class="w-[80px] text-brand">' . ($f['portal'] ? th_icon('check', 'w-4 h-4') . '<span class="sr-only">Shown in the portal</span>' : '') . '</span>'
+                  . th_btn('Edit', 'data-modal="editField-' . $f['id'] . '" aria-label="Edit ' . esc($f['label'], 'attr') . '"', 'ghost', 'edit')
                   . '</div>';
           }, $fields))
       ) ?>
 
       <?php elseif ($tab === 'email'): ?>
       <?php if (! $mailConfigured): ?>
-      <div class="mb-3 flex items-start gap-2.5 rounded-xl border border-signal-100 bg-signal-50 p-3.5 text-[13px] text-signal">
+      <div class="mb-3 flex items-start gap-2.5 rounded-xl border border-signal-100 bg-signal-50 p-3.5 text-[13px] text-signal-text">
         <?= th_icon('warn', 'w-4 h-4 mt-0.5 shrink-0') ?>
         <span>Sending is off — these templates will not go anywhere until SMTP is configured under
         <a href="<?= site_url('app/admin/mail') ?>" class="font-semibold underline">Email settings</a>.</span>
@@ -387,11 +456,11 @@ $orgSelect = static function (?int $current) use ($orgs) {
               return '<div class="flex flex-wrap items-center gap-3 px-4 py-3 border-b border-line last:border-0">'
                   . '<span class="w-7 h-7 rounded-lg bg-canvas border border-line grid place-items-center text-muted shrink-0">' . th_icon('mail', 'w-3.5 h-3.5') . '</span>'
                   . '<div class="flex-1 min-w-0"><div class="text-[13px] font-medium text-ink">' . esc($t['name']) . '</div>'
-                  . '<div class="font-mono text-[11.5px] text-faint truncate">' . esc($t['subject']) . '</div></div>'
-                  . '<span class="text-[12.5px] text-muted w-[150px]">' . esc($t['trigger_event']) . '</span>'
-                  . '<span class="text-[12.5px] text-muted w-[90px]">To ' . esc($t['recipient']) . '</span>'
-                  . th_btn('Edit', 'data-modal="editTemplate-' . $t['id'] . '"', 'ghost', 'edit')
-                  . th_toggle((bool) $t['active'], site_url('app/admin/toggle/template/' . $t['id']))
+                  . '<div class="font-mono text-[12px] text-faint truncate">' . esc($t['subject']) . '</div></div>'
+                  . '<span class="text-[13px] text-muted w-[150px]">' . esc($t['trigger_event']) . '</span>'
+                  . '<span class="text-[13px] text-muted w-[90px]">To ' . esc($t['recipient']) . '</span>'
+                  . th_btn('Edit', 'data-modal="editTemplate-' . $t['id'] . '" aria-label="Edit ' . esc($t['name'], 'attr') . '"', 'ghost', 'edit')
+                  . th_toggle((bool) $t['active'], site_url('app/admin/toggle/template/' . $t['id']), 'Active: ' . $t['name'])
                   . '</div>';
           }, $templates))
       ) ?>
@@ -408,33 +477,33 @@ $orgSelect = static function (?int $current) use ($orgs) {
             . '<span class="text-[13px] font-medium text-ink">Send notification emails</span>'
             . '<span class="text-[12px] text-muted">— ticket created, replies, resolution, assignment</span></label>'
 
-            . '<div><label class="block text-[12px] font-medium text-ink-500 mb-1.5">SMTP host</label>'
-            . '<input name="mail_host" value="' . esc($settings['mail_host'] ?? '', 'attr') . '" placeholder="smtp.office365.com" class="' . $inputCls . '"></div>'
+            . '<label class="block"><span class="block text-[12px] font-medium text-ink-500 mb-1.5">SMTP host</span>'
+            . '<input name="mail_host" value="' . esc($settings['mail_host'] ?? '', 'attr') . '" placeholder="smtp.office365.com" class="' . $inputCls . '"></label>'
             . '<div class="grid grid-cols-2 gap-3.5">'
-            . '<div><label class="block text-[12px] font-medium text-ink-500 mb-1.5">Port</label>'
-            . '<input name="mail_port" value="' . esc($settings['mail_port'] ?? '587', 'attr') . '" class="' . $inputCls . '"></div>'
-            . '<div><label class="block text-[12px] font-medium text-ink-500 mb-1.5">Encryption</label>'
+            . '<label class="block"><span class="block text-[12px] font-medium text-ink-500 mb-1.5">Port</span>'
+            . '<input name="mail_port" value="' . esc($settings['mail_port'] ?? '587', 'attr') . '" class="' . $inputCls . '"></label>'
+            . '<label class="block"><span class="block text-[12px] font-medium text-ink-500 mb-1.5">Encryption</span>'
             . '<select name="mail_encryption" class="' . $inputCls . '">'
             . '<option value="tls"' . (($settings['mail_encryption'] ?? 'tls') === 'tls' ? ' selected' : '') . '>STARTTLS</option>'
             . '<option value="ssl"' . (($settings['mail_encryption'] ?? '') === 'ssl' ? ' selected' : '') . '>SSL</option>'
             . '<option value="none"' . (($settings['mail_encryption'] ?? '') === 'none' ? ' selected' : '') . '>None</option>'
-            . '</select></div></div>'
+            . '</select></label></div>'
 
-            . '<div><label class="block text-[12px] font-medium text-ink-500 mb-1.5">Username</label>'
-            . '<input name="mail_username" value="' . esc($settings['mail_username'] ?? '', 'attr') . '" autocomplete="off" class="' . $inputCls . '"></div>'
-            . '<div><label class="block text-[12px] font-medium text-ink-500 mb-1.5">Password</label>'
-            . '<input name="mail_password" type="password" value="" placeholder="' . (($settings['mail_password'] ?? '') !== '' ? '•••••••• (saved — leave blank to keep)' : '') . '" autocomplete="new-password" class="' . $inputCls . '"></div>'
+            . '<label class="block"><span class="block text-[12px] font-medium text-ink-500 mb-1.5">Username</span>'
+            . '<input name="mail_username" value="' . esc($settings['mail_username'] ?? '', 'attr') . '" autocomplete="off" class="' . $inputCls . '"></label>'
+            . '<label class="block"><span class="block text-[12px] font-medium text-ink-500 mb-1.5">Password</span>'
+            . '<input name="mail_password" type="password" value="" placeholder="' . (($settings['mail_password'] ?? '') !== '' ? '•••••••• (saved — leave blank to keep)' : '') . '" autocomplete="new-password" class="' . $inputCls . '"></label>'
 
-            . '<div><label class="block text-[12px] font-medium text-ink-500 mb-1.5">From address</label>'
-            . '<input name="mail_from_email" type="email" value="' . esc($settings['mail_from_email'] ?? '', 'attr') . '" class="' . $inputCls . '"></div>'
-            . '<div><label class="block text-[12px] font-medium text-ink-500 mb-1.5">From name</label>'
-            . '<input name="mail_from_name" value="' . esc($settings['mail_from_name'] ?? '', 'attr') . '" class="' . $inputCls . '"></div>'
+            . '<label class="block"><span class="block text-[12px] font-medium text-ink-500 mb-1.5">From address</span>'
+            . '<input name="mail_from_email" type="email" value="' . esc($settings['mail_from_email'] ?? '', 'attr') . '" class="' . $inputCls . '"></label>'
+            . '<label class="block"><span class="block text-[12px] font-medium text-ink-500 mb-1.5">From name</span>'
+            . '<input name="mail_from_name" value="' . esc($settings['mail_from_name'] ?? '', 'attr') . '" class="' . $inputCls . '"></label>'
 
             . '</div>'
             . '<div class="flex items-center gap-2 px-4 py-3.5 border-t border-line bg-canvas rounded-b-xl">'
             . '<span class="text-[12px] text-muted">Failures are logged to writable/logs and never block ticket work.</span>'
             . '<div class="flex-1"></div>'
-            . '<button type="submit" class="h-9 px-3.5 rounded-lg bg-brand hover:bg-brand-600 text-white text-[13px] font-semibold">Save settings</button>'
+            . th_btn('Save settings', 'type="submit"', 'brand', '', 'md')
             . '</div>'
         ) ?>
       </form>
@@ -459,18 +528,18 @@ $orgSelect = static function (?int $current) use ($orgs) {
             . '<label class="flex items-center gap-2.5 rounded-lg border border-line bg-canvas p-3 cursor-pointer">'
             . '<input type="checkbox" name="graph_inbound_enabled" value="1" ' . ($graphOn ? 'checked' : '') . ' class="w-[15px] h-[15px] rounded-sm border-line">'
             . '<span class="text-[13px] font-medium text-ink">Poll a shared mailbox and turn unread email into tickets</span></label>'
-            . '<div><label class="block text-[12px] font-medium text-ink-500 mb-1.5">Mailbox address</label>'
-            . '<input name="graph_mailbox" type="email" value="' . esc($settings['graph_mailbox'] ?? '', 'attr') . '" placeholder="servicedesk@yourcompany.com" class="' . $inputCls . '"></div>'
-            . '<div class="rounded-lg border border-line bg-canvas p-3 text-[12.5px] text-ink-500 leading-relaxed">'
+            . '<label class="block"><span class="block text-[12px] font-medium text-ink-500 mb-1.5">Mailbox address</span>'
+            . '<input name="graph_mailbox" type="email" value="' . esc($settings['graph_mailbox'] ?? '', 'attr') . '" placeholder="servicedesk@yourcompany.com" class="' . $inputCls . '"></label>'
+            . '<div class="rounded-lg border border-line bg-canvas p-3 text-[13px] text-ink-500 leading-relaxed">'
             . 'Uses the app registration from <a href="' . site_url('app/admin/sso') . '" class="font-semibold underline">Single sign-on</a>'
             . ($ssoCredsPresent ? ' <span class="text-brand font-medium">(credentials present)</span>' : ' <span class="text-alert font-medium">(tenant/client/secret not set yet)</span>') . '.'
             . '<ol class="list-decimal ml-4 mt-1.5 space-y-1">'
-            . '<li>API permissions → add <b>Application</b> permission <code class="font-mono text-[11.5px] bg-white border border-line rounded-sm px-1.5 py-0.5">Mail.ReadWrite</code> → Grant admin consent.</li>'
+            . '<li>API permissions → add <b>Application</b> permission <code class="font-mono text-[12px] bg-white border border-line rounded-sm px-1.5 py-0.5">Mail.ReadWrite</code> → Grant admin consent.</li>'
             . '<li>Recommended: restrict the app to this mailbox with an Exchange <i>application access policy</i>.</li>'
-            . '<li>Polling runs with <code class="font-mono text-[11.5px] bg-white border border-line rounded-sm px-1.5 py-0.5">php spark tickets:cron</code>; processed mail is marked read. Senders must match a TicketHub account; subjects with an INC-/SR- code append to that ticket.</li>'
+            . '<li>Polling runs with <code class="font-mono text-[12px] bg-white border border-line rounded-sm px-1.5 py-0.5">php spark tickets:cron</code>; processed mail is marked read. Senders must match a TicketHub account; subjects with an INC-/SR- code append to that ticket.</li>'
             . '</ol></div>'
             . '<div class="flex items-center gap-2">'
-            . '<button type="submit" class="h-9 px-3.5 rounded-lg bg-brand hover:bg-brand-600 text-white text-[13px] font-semibold">Save</button>'
+            . th_btn('Save', 'type="submit"', 'brand', '', 'md')
             . '</div></div>'
         ) ?>
       </form>
@@ -493,22 +562,22 @@ $orgSelect = static function (?int $current) use ($orgs) {
             . '<label class="flex items-center gap-2.5 rounded-lg border border-line bg-canvas p-3 cursor-pointer">'
             . '<input type="checkbox" name="inbound_email_enabled" value="1" ' . ($inboundOn ? 'checked' : '') . ' class="w-[15px] h-[15px] rounded-sm border-line">'
             . '<span class="text-[13px] font-medium text-ink">Accept email through the inbound webhook</span></label>'
-            . '<div class="rounded-lg border border-line bg-canvas p-3 text-[12.5px] text-ink-500 leading-relaxed">'
+            . '<div class="rounded-lg border border-line bg-canvas p-3 text-[13px] text-ink-500 leading-relaxed">'
             . 'Point your mail provider\'s inbound parse (Mailgun routes, SendGrid inbound, Postmark) at:'
-            . '<div class="mt-1.5"><code class="font-mono text-[11.5px] bg-white border border-line rounded-sm px-1.5 py-0.5 select-all">POST ' . site_url('api/inbound-email') . '</code></div>'
-            . '<div class="mt-1.5">Header <code class="font-mono text-[11.5px] bg-white border border-line rounded-sm px-1.5 py-0.5">X-Inbound-Secret: ' . esc($settings['inbound_email_secret'] ?? '') . '</code></div>'
-            . '<div class="mt-1.5">JSON body: <code class="font-mono text-[11.5px]">{"from","subject","text"}</code>. A subject containing an existing INC-/SR- code appends a reply (and reopens if needed); anything else opens a new incident for the matched sender.</div>'
+            . '<div class="mt-1.5"><code class="font-mono text-[12px] bg-white border border-line rounded-sm px-1.5 py-0.5 select-all">POST ' . site_url('api/inbound-email') . '</code></div>'
+            . '<div class="mt-1.5">Header <code class="font-mono text-[12px] bg-white border border-line rounded-sm px-1.5 py-0.5">X-Inbound-Secret: ' . esc($settings['inbound_email_secret'] ?? '') . '</code></div>'
+            . '<div class="mt-1.5">JSON body: <code class="font-mono text-[12px]">{"from","subject","text"}</code>. A subject containing an existing INC-/SR- code appends a reply (and reopens if needed); anything else opens a new incident for the matched sender.</div>'
             . '</div>'
             . '<div class="grid sm:grid-cols-2 gap-3">'
             . '<label class="block"><span class="block text-[12px] font-medium text-ink-500 mb-1">Unknown senders</span>'
             . th_select('inbound_unknown_policy', (string) ($settings['inbound_unknown_policy'] ?? 'create'), [['create', 'Create a requester account'], ['drop', 'Drop the message (logged)']]) . '</label>'
-            . '<label class="block"><span class="block text-[12px] font-medium text-ink-500 mb-1">Reopen window (days)</span>'
-            . '<input type="number" min="0" max="365" name="inbound_reopen_days" value="' . esc((string) ($settings['inbound_reopen_days'] ?? '5'), 'attr') . '" class="' . $inputCls . '">'
-            . '<span class="block text-[11.5px] text-faint mt-1">Replies to tickets resolved longer ago than this open a new linked ticket.</span></label>'
+            . '<div><label class="block"><span class="block text-[12px] font-medium text-ink-500 mb-1">Reopen window (days)</span>'
+            . '<input type="number" min="0" max="365" name="inbound_reopen_days" value="' . esc((string) ($settings['inbound_reopen_days'] ?? '5'), 'attr') . '" class="' . $inputCls . '"></label>'
+            . '<p class="text-[12px] text-faint mt-1">Replies to tickets resolved longer ago than this open a new linked ticket.</p></div>'
             . '</div>'
             . '<div class="flex items-center gap-2">'
-            . '<button type="submit" class="h-9 px-3.5 rounded-lg bg-brand hover:bg-brand-600 text-white text-[13px] font-semibold">Save</button>'
-            . '<button type="submit" name="regenerate" value="1" class="h-9 px-3.5 rounded-lg border border-line text-[13px] font-medium text-ink-500 hover:bg-canvas">Save &amp; regenerate secret</button>'
+            . th_btn('Save', 'type="submit"', 'brand', '', 'md')
+            . th_btn('Save &amp; regenerate secret', 'type="submit" name="regenerate" value="1"', 'ghost', '', 'md')
             . '</div></div>'
         ) ?>
       </form>
@@ -523,7 +592,7 @@ $orgSelect = static function (?int $current) use ($orgs) {
             $expired = ! $revoked && ! empty($tk['expires_at']) && strtotime($tk['expires_at']) < time();
             $tokenRows .= '<div class="flex flex-wrap items-center gap-3 px-4 py-2.5 border-b border-line last:border-0">'
                 . '<span class="flex-1 min-w-0"><span class="block text-[13px] font-medium ' . ($revoked || $expired ? 'text-faint line-through' : 'text-ink') . ' truncate">' . esc($tk['name']) . '</span>'
-                . '<span class="block text-[11.5px] text-faint">acts as ' . esc($tk['who']) . ' · created ' . th_day($tk['created_at'])
+                . '<span class="block text-[12px] text-faint">acts as ' . esc($tk['who']) . ' · created ' . th_day($tk['created_at'])
                 . (! empty($tk['expires_at']) ? ' · ' . ($expired ? 'expired ' : 'expires ') . th_day($tk['expires_at']) : ' · never expires') . '</span></span>'
                 . '<span class="w-[150px] text-[12px] text-muted">' . ($tk['last_used_at'] ? 'used ' . th_rel($tk['last_used_at']) : 'never used') . '</span>'
                 . ($revoked
@@ -546,15 +615,15 @@ $orgSelect = static function (?int $current) use ($orgs) {
                   . '<code class="block px-2.5 py-2 rounded-lg bg-white border border-brand-100 font-mono text-[12px] text-ink break-all">' . esc($freshToken) . '</code></div>'
                 : '')
             . '<form method="post" action="' . site_url('app/admin/tokens') . '" class="flex flex-wrap items-center gap-2 px-4 py-3 border-b border-line">' . csrf_field()
-            . '<input name="name" required placeholder="What will use this? e.g. Monitoring bridge" class="flex-1 min-w-[220px] h-8 px-2.5 rounded-lg border border-line text-[12.5px] placeholder:text-faint focus:border-brand">'
-            . '<select name="user_id" required title="The token acts as this person" class="h-8 px-2 rounded-lg border border-line bg-white text-[12.5px] min-w-[180px]">'
+            . '<input name="name" required aria-label="Token name" placeholder="What will use this? e.g. Monitoring bridge" class="flex-1 min-w-[220px] h-8 px-2.5 rounded-lg border border-line text-[13px] placeholder:text-faint focus:border-brand">'
+            . '<select name="user_id" required aria-label="Acts as" title="The token acts as this person" class="h-8 px-2 rounded-lg border border-line bg-white text-[13px] min-w-[180px]">'
             . '<option value="">Acts as…</option>'
             . implode('', array_map(static fn ($a) => (int) $a['active'] && ($a['role'] !== 'Administrator' || (int) $a['id'] === (int) $me['id'])
                 ? '<option value="' . (int) $a['id'] . '"' . ((int) $a['id'] === (int) $me['id'] ? ' selected' : '') . '>' . esc($a['name']) . ' · ' . esc($a['role']) . '</option>'
                 : '', $agents))
             . '</select>'
-            . '<input name="expires_days" type="number" min="1" max="3650" step="1" placeholder="Expires in days (blank = never)" title="Days until the token stops working; leave blank for no expiry" class="w-[230px] h-8 px-2.5 rounded-lg border border-line text-[12.5px] placeholder:text-faint focus:border-brand">'
-            . '<button type="submit" class="h-8 px-3 rounded-lg bg-brand hover:bg-brand-600 text-white text-[12.5px] font-semibold">Create token</button></form>'
+            . '<input name="expires_days" type="number" min="1" max="3650" step="1" aria-label="Expires in days (blank = never)" placeholder="Expires in days (blank = never)" title="Days until the token stops working; leave blank for no expiry" class="w-[230px] h-8 px-2.5 rounded-lg border border-line text-[13px] placeholder:text-faint focus:border-brand">'
+            . th_btn('Create token', 'type="submit"', 'brand') . '</form>'
             . '<div class="px-4 py-2.5 bg-canvas border-b border-line text-[12px] text-muted">'
             . 'Send as <code class="font-mono">Authorization: Bearer &lt;token&gt;</code>. '
             . 'Endpoints: <code class="font-mono">GET/POST /api/tickets</code>, <code class="font-mono">GET /api/tickets/{code}</code>, '
@@ -579,27 +648,27 @@ $orgSelect = static function (?int $current) use ($orgs) {
             . '<input type="checkbox" name="pdq_enabled" value="1" ' . ($pdqOn ? 'checked' : '') . ' class="w-[15px] h-[15px] rounded-sm border-line">'
             . '<span class="text-[13px] font-medium text-ink">Pull the PDQ Connect device inventory into Assets</span></label>'
 
-            . '<div class="sm:col-span-2"><label class="block text-[12px] font-medium text-ink-500 mb-1.5">API key</label>'
-            . '<input name="pdq_api_key" type="password" value="" placeholder="' . ($pdqKeySet ? '•••••••• (saved — leave blank to keep)' : 'Create one in PDQ Connect under Settings → API keys') . '" autocomplete="new-password" class="' . $inputCls . '"></div>'
+            . '<label class="block sm:col-span-2"><span class="block text-[12px] font-medium text-ink-500 mb-1.5">API key</span>'
+            . '<input name="pdq_api_key" type="password" value="" placeholder="' . ($pdqKeySet ? '•••••••• (saved — leave blank to keep)' : 'Create one in PDQ Connect under Settings → API keys') . '" autocomplete="new-password" class="' . $inputCls . '"></label>'
 
-            . '<div class="sm:col-span-2"><label class="block text-[12px] font-medium text-ink-500 mb-1.5">API base URL</label>'
+            . '<div class="sm:col-span-2"><label class="block"><span class="block text-[12px] font-medium text-ink-500 mb-1.5">API base URL</span>'
             . '<input name="pdq_base_url" value="' . esc($settings['pdq_base_url'] ?? 'https://app.pdq.com/v1/api', 'attr') . '" class="' . $inputCls . ' font-mono text-[12px]">'
-            . '<p class="text-[11.5px] text-faint mt-1">Leave the default unless PDQ changes their API host.</p></div>'
+            . '</label><p class="text-[12px] text-faint mt-1">Leave the default unless PDQ changes their API host.</p></div>'
 
             . '<label class="sm:col-span-2 flex items-center gap-2.5 rounded-lg border border-line bg-canvas p-3 cursor-pointer">'
             . '<input type="checkbox" name="pdq_auto_sync" value="1" ' . (($settings['pdq_auto_sync'] ?? '0') === '1' ? 'checked' : '') . ' class="w-[15px] h-[15px] rounded-sm border-line">'
             . '<span class="text-[13px] font-medium text-ink">Auto-sync hourly</span>'
-            . '<span class="text-[12px] text-muted">— runs inside <code class="font-mono text-[11.5px] bg-white border border-line rounded-sm px-1.5 py-0.5">php spark tickets:cron</code></span></label>'
+            . '<span class="text-[12px] text-muted">— runs inside <code class="font-mono text-[12px] bg-white border border-line rounded-sm px-1.5 py-0.5">php spark tickets:cron</code></span></label>'
 
-            . '<div class="sm:col-span-2 rounded-lg border border-line bg-canvas p-3 text-[12.5px] text-ink-500 leading-relaxed">'
+            . '<div class="sm:col-span-2 rounded-lg border border-line bg-canvas p-3 text-[13px] text-ink-500 leading-relaxed">'
             . 'Devices are matched to existing assets by previous sync id, then serial number, then hostname — nothing is deleted, and assignments/sites you set by hand are kept. New devices arrive as assets tagged with a PDQ badge.'
-            . ($pdqLast !== '' ? '<div class="mt-1.5 text-muted">Last sync: <span class="font-mono text-[11.5px]">' . th_date($pdqLast) . '</span></div>' : '')
+            . ($pdqLast !== '' ? '<div class="mt-1.5 text-muted">Last sync: <span class="font-mono text-[12px]">' . th_date($pdqLast) . '</span></div>' : '')
             . '</div>'
 
             . '</div>'
             . '<div class="flex items-center gap-2 px-4 py-3.5 border-t border-line bg-canvas rounded-b-xl">'
             . '<div class="flex-1"></div>'
-            . '<button type="submit" class="h-9 px-3.5 rounded-lg bg-brand hover:bg-brand-600 text-white text-[13px] font-semibold">Save settings</button>'
+            . th_btn('Save settings', 'type="submit"', 'brand', '', 'md')
             . '</div>'
         ) ?>
       </form>
@@ -633,10 +702,10 @@ $orgSelect = static function (?int $current) use ($orgs) {
                   $who = $row['user_id'] ? ($users[(int) $row['user_id']]['name'] ?? '#' . $row['user_id']) : 'System';
 
                   return '<div class="flex flex-wrap md:flex-nowrap items-center gap-3 px-4 py-2 border-b border-line last:border-0">'
-                      . '<span class="w-[150px] font-mono text-[11.5px] text-muted">' . th_date($row['created_at']) . '</span>'
-                      . '<span class="w-[170px] text-[12.5px] text-ink truncate">' . esc($who) . '</span>'
-                      . '<span class="w-[190px] font-mono text-[11.5px] text-ink-500">' . esc($row['action']) . '</span>'
-                      . '<span class="flex-1 text-[12.5px] text-muted truncate">' . esc($row['detail']) . '</span>'
+                      . '<span class="w-[150px] font-mono text-[12px] text-muted">' . th_date($row['created_at']) . '</span>'
+                      . '<span class="w-[170px] text-[13px] text-ink truncate">' . esc($who) . '</span>'
+                      . '<span class="w-[190px] font-mono text-[12px] text-ink-500">' . esc($row['action']) . '</span>'
+                      . '<span class="flex-1 text-[13px] text-muted truncate">' . esc($row['detail']) . '</span>'
                       . '</div>';
               }, $auditRows)))
       ) ?>
@@ -653,34 +722,34 @@ $orgSelect = static function (?int $current) use ($orgs) {
             . '<input type="checkbox" name="azure_enabled" value="1" ' . ($azureOn ? 'checked' : '') . ' class="w-[15px] h-[15px] rounded-sm border-line">'
             . '<span class="text-[13px] font-medium text-ink">Show &ldquo;Sign in with Microsoft&rdquo; on the login page</span></label>'
 
-            . '<div><label class="block text-[12px] font-medium text-ink-500 mb-1.5">Directory (tenant) ID</label>'
+            . '<div><label class="block"><span class="block text-[12px] font-medium text-ink-500 mb-1.5">Directory (tenant) ID</span>'
             . '<input name="azure_tenant_id" value="' . esc($settings['azure_tenant_id'] ?? '', 'attr') . '" placeholder="00000000-0000-0000-0000-000000000000" class="' . $inputCls . ' font-mono text-[12px]">'
-            . '<p class="text-[11.5px] text-faint mt-1">Required. Your directory (tenant) ID — a GUID from Entra → Overview. Every token is pinned to it; multi-tenant <code class="font-mono">common</code>/<code class="font-mono">organizations</code> are not accepted because they let any outside tenant claim your users\' email addresses.</p></div>'
-            . '<div><label class="block text-[12px] font-medium text-ink-500 mb-1.5">Application (client) ID</label>'
-            . '<input name="azure_client_id" value="' . esc($settings['azure_client_id'] ?? '', 'attr') . '" class="' . $inputCls . ' font-mono text-[12px]"></div>'
+            . '</label><p class="text-[12px] text-faint mt-1">Required. Your directory (tenant) ID — a GUID from Entra → Overview. Every token is pinned to it; multi-tenant <code class="font-mono">common</code>/<code class="font-mono">organizations</code> are not accepted because they let any outside tenant claim your users\' email addresses.</p></div>'
+            . '<label class="block"><span class="block text-[12px] font-medium text-ink-500 mb-1.5">Application (client) ID</span>'
+            . '<input name="azure_client_id" value="' . esc($settings['azure_client_id'] ?? '', 'attr') . '" class="' . $inputCls . ' font-mono text-[12px]"></label>'
 
-            . '<div class="sm:col-span-2"><label class="block text-[12px] font-medium text-ink-500 mb-1.5">Client secret</label>'
-            . '<input name="azure_client_secret" type="password" value="" placeholder="' . (($settings['azure_client_secret'] ?? '') !== '' ? '•••••••• (saved — leave blank to keep)' : 'Value from Certificates & secrets') . '" autocomplete="new-password" class="' . $inputCls . '"></div>'
+            . '<label class="block sm:col-span-2"><span class="block text-[12px] font-medium text-ink-500 mb-1.5">Client secret</span>'
+            . '<input name="azure_client_secret" type="password" value="" placeholder="' . (($settings['azure_client_secret'] ?? '') !== '' ? '•••••••• (saved — leave blank to keep)' : 'Value from Certificates & secrets') . '" autocomplete="new-password" class="' . $inputCls . '"></label>'
 
             . '<label class="sm:col-span-2 flex items-center gap-2.5 rounded-lg border border-line bg-canvas p-3 cursor-pointer">'
             . '<input type="checkbox" name="azure_autoprovision" value="1" ' . (($settings['azure_autoprovision'] ?? '1') === '1' ? 'checked' : '') . ' class="w-[15px] h-[15px] rounded-sm border-line">'
             . '<span class="text-[13px] font-medium text-ink">Create an account on first sign-in</span>'
             . '<span class="text-[12px] text-muted">— new people join as Requesters unless a group below matches; promote them under Agents &amp; roles</span></label>'
 
-            . '<div><label class="block text-[12px] font-medium text-ink-500 mb-1.5">Agent group (object id)</label>'
+            . '<div><label class="block"><span class="block text-[12px] font-medium text-ink-500 mb-1.5">Agent group (object id)</span>'
             . '<input name="sso_agent_group" value="' . esc($settings['sso_agent_group'] ?? '', 'attr') . '" placeholder="00000000-0000-0000-0000-000000000000" class="' . $inputCls . ' font-mono text-[12px]">'
-            . '<p class="text-[11.5px] text-faint mt-1">Members sign in as Agents.</p></div>'
-            . '<div><label class="block text-[12px] font-medium text-ink-500 mb-1.5">Administrator group (object id)</label>'
+            . '</label><p class="text-[12px] text-faint mt-1">Members sign in as Agents.</p></div>'
+            . '<div><label class="block"><span class="block text-[12px] font-medium text-ink-500 mb-1.5">Administrator group (object id)</span>'
             . '<input name="sso_admin_group" value="' . esc($settings['sso_admin_group'] ?? '', 'attr') . '" placeholder="00000000-0000-0000-0000-000000000000" class="' . $inputCls . ' font-mono text-[12px]">'
-            . '<p class="text-[11.5px] text-faint mt-1">Members sign in as Administrators. With either group set, everyone else becomes a Requester on their next Microsoft sign-in (Supervisors and the last Administrator are never demoted).</p></div>'
+            . '</label><p class="text-[12px] text-faint mt-1">Members sign in as Administrators. With either group set, everyone else becomes a Requester on their next Microsoft sign-in (Supervisors and the last Administrator are never demoted).</p></div>'
 
             . '<div class="sm:col-span-2 rounded-lg border border-line bg-canvas p-3">'
             . '<div class="text-[11px] font-semibold uppercase tracking-[.09em] text-faint mb-1.5">App registration checklist</div>'
-            . '<ol class="text-[12.5px] text-ink-500 leading-relaxed list-decimal ml-4 space-y-1">'
+            . '<ol class="text-[13px] text-ink-500 leading-relaxed list-decimal ml-4 space-y-1">'
             . '<li>Azure Portal → Entra ID → App registrations → New registration.</li>'
-            . '<li>Add a <b>Web</b> redirect URI: <code class="font-mono text-[11.5px] bg-white border border-line rounded-sm px-1.5 py-0.5 select-all">' . site_url('auth/azure/callback') . '</code></li>'
+            . '<li>Add a <b>Web</b> redirect URI: <code class="font-mono text-[12px] bg-white border border-line rounded-sm px-1.5 py-0.5 select-all">' . site_url('auth/azure/callback') . '</code></li>'
             . '<li>Certificates &amp; secrets → new client secret → paste its <b>Value</b> above.</li>'
-            . '<li>API permissions: <span class="font-mono text-[11.5px]">User.Read</span> (delegated) — granted by default.</li>'
+            . '<li>API permissions: <span class="font-mono text-[12px]">User.Read</span> (delegated) — granted by default.</li>'
             . '<li>For role mapping: Token configuration → Add groups claim → <b>Security groups</b>, emitted as <b>Group ID</b> in the ID token.</li>'
             . '</ol></div>'
 
@@ -688,7 +757,7 @@ $orgSelect = static function (?int $current) use ($orgs) {
             . '<div class="flex items-center gap-2 px-4 py-3.5 border-t border-line bg-canvas rounded-b-xl">'
             . '<span class="text-[12px] text-muted">Matching is by email; deactivated accounts stay blocked.</span>'
             . '<div class="flex-1"></div>'
-            . '<button type="submit" class="h-9 px-3.5 rounded-lg bg-brand hover:bg-brand-600 text-white text-[13px] font-semibold">Save settings</button>'
+            . th_btn('Save settings', 'type="submit"', 'brand', '', 'md')
             . '</div>'
         ) ?>
       </form>
@@ -707,18 +776,18 @@ $orgSelect = static function (?int $current) use ($orgs) {
   <form method="post" action="<?= site_url('app/admin/agents') ?>" data-modal-title="Invite an agent" data-submit="Send invite">
     <?= csrf_field() ?>
     <div class="grid sm:grid-cols-2 gap-3.5">
-      <div class="sm:col-span-2"><label class="block text-[12px] font-medium text-ink-500 mb-1.5">Full name<span class="text-alert"> *</span></label>
-        <input name="name" required class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px] focus:border-brand"></div>
-      <div><label class="block text-[12px] font-medium text-ink-500 mb-1.5">Work email<span class="text-alert"> *</span></label>
-        <input name="email" type="email" required class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px] focus:border-brand"></div>
-      <div><label class="block text-[12px] font-medium text-ink-500 mb-1.5">Job title</label>
-        <input name="title" class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px] focus:border-brand"></div>
-      <div><label class="block text-[12px] font-medium text-ink-500 mb-1.5">Role</label>
-        <select name="role" class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px]"><option>Agent</option><option>Supervisor</option><option>Administrator</option></select></div>
-      <div><label class="block text-[12px] font-medium text-ink-500 mb-1.5">Group</label>
+      <label class="block sm:col-span-2"><span class="block text-[12px] font-medium text-ink-500 mb-1.5">Full name<span class="text-alert"> *</span></span>
+        <input name="name" required class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px] focus:border-brand"></label>
+      <label class="block"><span class="block text-[12px] font-medium text-ink-500 mb-1.5">Work email<span class="text-alert"> *</span></span>
+        <input name="email" type="email" required class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px] focus:border-brand"></label>
+      <label class="block"><span class="block text-[12px] font-medium text-ink-500 mb-1.5">Job title</span>
+        <input name="title" class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px] focus:border-brand"></label>
+      <label class="block"><span class="block text-[12px] font-medium text-ink-500 mb-1.5">Role</span>
+        <select name="role" class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px]"><option>Agent</option><option>Supervisor</option><option>Administrator</option></select></label>
+      <label class="block"><span class="block text-[12px] font-medium text-ink-500 mb-1.5">Group</span>
         <select name="group_id" class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px]">
           <?php foreach ($groups as $g): ?><option value="<?= $g['id'] ?>"><?= esc($g['name']) ?></option><?php endforeach ?>
-        </select></div>
+        </select></label>
     </div>
   </form>
 </template>
@@ -727,14 +796,14 @@ $orgSelect = static function (?int $current) use ($orgs) {
   <form method="post" action="<?= site_url('app/admin/groups') ?>" data-modal-title="New group" data-submit="Create group">
     <?= csrf_field() ?>
     <div class="grid gap-3.5">
-      <div><label class="block text-[12px] font-medium text-ink-500 mb-1.5">Group name<span class="text-alert"> *</span></label>
-        <input name="name" required class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px] focus:border-brand"></div>
-      <div><label class="block text-[12px] font-medium text-ink-500 mb-1.5">What it covers</label>
-        <input name="description" class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px] focus:border-brand"></div>
-      <div><label class="block text-[12px] font-medium text-ink-500 mb-1.5">Business hours</label>
+      <label class="block"><span class="block text-[12px] font-medium text-ink-500 mb-1.5">Group name<span class="text-alert"> *</span></span>
+        <input name="name" required class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px] focus:border-brand"></label>
+      <label class="block"><span class="block text-[12px] font-medium text-ink-500 mb-1.5">What it covers</span>
+        <input name="description" class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px] focus:border-brand"></label>
+      <label class="block"><span class="block text-[12px] font-medium text-ink-500 mb-1.5">Business hours</span>
         <select name="hours_id" class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px]">
           <?php foreach ($hours as $h): ?><option value="<?= $h['id'] ?>"><?= esc($h['name']) ?></option><?php endforeach ?>
-        </select></div>
+        </select></label>
     </div>
   </form>
 </template>
@@ -743,16 +812,16 @@ $orgSelect = static function (?int $current) use ($orgs) {
   <form method="post" action="<?= site_url('app/admin/slas') ?>" data-modal-title="New SLA policy" data-submit="Create policy">
     <?= csrf_field() ?>
     <div class="grid sm:grid-cols-2 gap-3.5">
-      <div class="sm:col-span-2"><label class="block text-[12px] font-medium text-ink-500 mb-1.5">Policy name<span class="text-alert"> *</span></label>
-        <input name="name" required class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px] focus:border-brand"></div>
-      <div><label class="block text-[12px] font-medium text-ink-500 mb-1.5">First response</label>
-        <input name="first_response" placeholder="e.g. 30 minutes" class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px] focus:border-brand"></div>
-      <div><label class="block text-[12px] font-medium text-ink-500 mb-1.5">Resolution</label>
-        <input name="resolution" placeholder="e.g. 8 hours" class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px] focus:border-brand"></div>
-      <div><label class="block text-[12px] font-medium text-ink-500 mb-1.5">Clock</label>
-        <select name="hours" class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px]"><option>Business hours</option><option>24×7</option></select></div>
-      <div><label class="block text-[12px] font-medium text-ink-500 mb-1.5">Escalation</label>
-        <input name="escalation" placeholder="Who to notify" class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px] focus:border-brand"></div>
+      <label class="block sm:col-span-2"><span class="block text-[12px] font-medium text-ink-500 mb-1.5">Policy name<span class="text-alert"> *</span></span>
+        <input name="name" required class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px] focus:border-brand"></label>
+      <label class="block"><span class="block text-[12px] font-medium text-ink-500 mb-1.5">First response</span>
+        <input name="first_response" placeholder="e.g. 30 minutes" class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px] focus:border-brand"></label>
+      <label class="block"><span class="block text-[12px] font-medium text-ink-500 mb-1.5">Resolution</span>
+        <input name="resolution" placeholder="e.g. 8 hours" class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px] focus:border-brand"></label>
+      <label class="block"><span class="block text-[12px] font-medium text-ink-500 mb-1.5">Clock</span>
+        <select name="hours" class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px]"><option>Business hours</option><option>24×7</option></select></label>
+      <label class="block"><span class="block text-[12px] font-medium text-ink-500 mb-1.5">Escalation</span>
+        <input name="escalation" placeholder="Who to notify" class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px] focus:border-brand"></label>
     </div>
   </form>
 </template>
@@ -762,8 +831,7 @@ $orgSelect = static function (?int $current) use ($orgs) {
 $dangerDelete = static function (string $action, string $confirm, string $label = 'Delete') {
     return '<form method="post" action="' . $action . '" data-confirm="' . esc($confirm, 'attr') . '" data-confirm-label="' . $label . '" class="pt-1">'
         . csrf_field()
-        . '<button type="submit" class="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg border border-alert-100 bg-white text-[12.5px] font-medium text-alert hover:bg-alert-50">'
-        . th_icon('trash', 'w-3.5 h-3.5') . $label . '</button></form>';
+        . th_btn($label, 'type="submit"', 'danger', 'trash') . '</form>';
 };
 ?>
 
@@ -772,18 +840,18 @@ $dangerDelete = static function (string $action, string $confirm, string $label 
   <form method="post" action="<?= site_url('app/admin/agents/' . $a['id']) ?>" data-modal-title="Edit <?= esc($a['name'], 'attr') ?>" data-modal-sub="<?= esc($a['email'], 'attr') ?>" data-submit="Save">
     <?= csrf_field() ?>
     <div class="grid sm:grid-cols-2 gap-3.5">
-      <div class="sm:col-span-2"><label class="block text-[12px] font-medium text-ink-500 mb-1.5">Full name<span class="text-alert"> *</span></label>
-        <input name="name" required value="<?= esc($a['name'], 'attr') ?>" class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px] focus:border-brand"></div>
-      <div><label class="block text-[12px] font-medium text-ink-500 mb-1.5">Job title</label>
-        <input name="title" value="<?= esc($a['title'] ?? '', 'attr') ?>" class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px] focus:border-brand"></div>
-      <div><label class="block text-[12px] font-medium text-ink-500 mb-1.5">Role</label>
+      <label class="block sm:col-span-2"><span class="block text-[12px] font-medium text-ink-500 mb-1.5">Full name<span class="text-alert"> *</span></span>
+        <input name="name" required value="<?= esc($a['name'], 'attr') ?>" class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px] focus:border-brand"></label>
+      <label class="block"><span class="block text-[12px] font-medium text-ink-500 mb-1.5">Job title</span>
+        <input name="title" value="<?= esc($a['title'] ?? '', 'attr') ?>" class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px] focus:border-brand"></label>
+      <label class="block"><span class="block text-[12px] font-medium text-ink-500 mb-1.5">Role</span>
         <select name="role" class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px]">
           <?php foreach (['Agent', 'Supervisor', 'Administrator'] as $r): ?><option <?= $a['role'] === $r ? 'selected' : '' ?>><?= $r ?></option><?php endforeach ?>
-        </select></div>
-      <div class="sm:col-span-2"><label class="block text-[12px] font-medium text-ink-500 mb-1.5">Group</label>
+        </select></label>
+      <label class="block sm:col-span-2"><span class="block text-[12px] font-medium text-ink-500 mb-1.5">Group</span>
         <select name="group_id" class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px]">
           <?php foreach ($groups as $g): ?><option value="<?= $g['id'] ?>" <?= (int) $a['group_id'] === (int) $g['id'] ? 'selected' : '' ?>><?= esc($g['name']) ?></option><?php endforeach ?>
-        </select></div>
+        </select></label>
     </div>
   </form>
 </template>
@@ -793,22 +861,22 @@ $dangerDelete = static function (string $action, string $confirm, string $label 
   <form method="post" action="<?= site_url('app/admin/people') ?>" data-modal-title="Add a person" data-modal-sub="They get a random one-time password (emailed if SMTP is set up, otherwise shown to you once) and must choose their own at first sign-in" data-submit="Add person">
     <?= csrf_field() ?>
     <div class="grid sm:grid-cols-2 gap-3.5">
-      <div class="sm:col-span-2"><label class="block text-[12px] font-medium text-ink-500 mb-1.5">Full name<span class="text-alert"> *</span></label>
-        <input name="name" required class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px] focus:border-brand"></div>
-      <div class="sm:col-span-2"><label class="block text-[12px] font-medium text-ink-500 mb-1.5">Work email<span class="text-alert"> *</span></label>
-        <input name="email" type="email" required class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px] focus:border-brand"></div>
-      <div><label class="block text-[12px] font-medium text-ink-500 mb-1.5">Job title</label>
-        <input name="title" class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px] focus:border-brand"></div>
-      <div><label class="block text-[12px] font-medium text-ink-500 mb-1.5">Department</label>
-        <input name="dept" class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px] focus:border-brand"></div>
-      <div><label class="block text-[12px] font-medium text-ink-500 mb-1.5">Site</label>
+      <label class="block sm:col-span-2"><span class="block text-[12px] font-medium text-ink-500 mb-1.5">Full name<span class="text-alert"> *</span></span>
+        <input name="name" required class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px] focus:border-brand"></label>
+      <label class="block sm:col-span-2"><span class="block text-[12px] font-medium text-ink-500 mb-1.5">Work email<span class="text-alert"> *</span></span>
+        <input name="email" type="email" required class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px] focus:border-brand"></label>
+      <label class="block"><span class="block text-[12px] font-medium text-ink-500 mb-1.5">Job title</span>
+        <input name="title" class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px] focus:border-brand"></label>
+      <label class="block"><span class="block text-[12px] font-medium text-ink-500 mb-1.5">Department</span>
+        <input name="dept" class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px] focus:border-brand"></label>
+      <label class="block"><span class="block text-[12px] font-medium text-ink-500 mb-1.5">Site</span>
         <select name="site" class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px]">
           <?php foreach (TH_SITES as $s): ?><option><?= $s ?></option><?php endforeach ?>
-        </select></div>
-      <div><label class="block text-[12px] font-medium text-ink-500 mb-1.5">Phone</label>
-        <input name="phone" class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px] focus:border-brand"></div>
-      <div class="sm:col-span-2"><label class="block text-[12px] font-medium text-ink-500 mb-1.5">Organization</label>
-        <?= $orgSelect(null) ?></div>
+        </select></label>
+      <label class="block"><span class="block text-[12px] font-medium text-ink-500 mb-1.5">Phone</span>
+        <input name="phone" class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px] focus:border-brand"></label>
+      <label class="block sm:col-span-2"><span class="block text-[12px] font-medium text-ink-500 mb-1.5">Organization</span>
+        <?= $orgSelect(null) ?></label>
     </div>
   </form>
 </template>
@@ -819,30 +887,30 @@ $dangerDelete = static function (string $action, string $confirm, string $label 
   <form method="post" action="<?= site_url('app/admin/people/' . $u['id']) ?>" data-primary>
     <?= csrf_field() ?>
     <div class="grid sm:grid-cols-2 gap-3.5">
-      <div class="sm:col-span-2"><label class="block text-[12px] font-medium text-ink-500 mb-1.5">Full name<span class="text-alert"> *</span></label>
-        <input name="name" required value="<?= esc($u['name'], 'attr') ?>" class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px] focus:border-brand"></div>
-      <div><label class="block text-[12px] font-medium text-ink-500 mb-1.5">Job title</label>
-        <input name="title" value="<?= esc($u['title'] ?? '', 'attr') ?>" class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px] focus:border-brand"></div>
-      <div><label class="block text-[12px] font-medium text-ink-500 mb-1.5">Department</label>
-        <input name="dept" value="<?= esc($u['dept'] ?? '', 'attr') ?>" class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px] focus:border-brand"></div>
-      <div><label class="block text-[12px] font-medium text-ink-500 mb-1.5">Site</label>
+      <label class="block sm:col-span-2"><span class="block text-[12px] font-medium text-ink-500 mb-1.5">Full name<span class="text-alert"> *</span></span>
+        <input name="name" required value="<?= esc($u['name'], 'attr') ?>" class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px] focus:border-brand"></label>
+      <label class="block"><span class="block text-[12px] font-medium text-ink-500 mb-1.5">Job title</span>
+        <input name="title" value="<?= esc($u['title'] ?? '', 'attr') ?>" class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px] focus:border-brand"></label>
+      <label class="block"><span class="block text-[12px] font-medium text-ink-500 mb-1.5">Department</span>
+        <input name="dept" value="<?= esc($u['dept'] ?? '', 'attr') ?>" class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px] focus:border-brand"></label>
+      <label class="block"><span class="block text-[12px] font-medium text-ink-500 mb-1.5">Site</span>
         <select name="site" class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px]">
           <?php foreach (TH_SITES as $s): ?><option <?= ($u['site'] ?? '') === $s ? 'selected' : '' ?>><?= $s ?></option><?php endforeach ?>
-        </select></div>
-      <div><label class="block text-[12px] font-medium text-ink-500 mb-1.5">Phone</label>
-        <input name="phone" value="<?= esc($u['phone'] ?? '', 'attr') ?>" class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px] focus:border-brand"></div>
-      <div class="sm:col-span-2"><label class="block text-[12px] font-medium text-ink-500 mb-1.5">Organization</label>
-        <?= $orgSelect(isset($u['org_id']) ? (int) $u['org_id'] : null) ?></div>
+        </select></label>
+      <label class="block"><span class="block text-[12px] font-medium text-ink-500 mb-1.5">Phone</span>
+        <input name="phone" value="<?= esc($u['phone'] ?? '', 'attr') ?>" class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px] focus:border-brand"></label>
+      <label class="block sm:col-span-2"><span class="block text-[12px] font-medium text-ink-500 mb-1.5">Organization</span>
+        <?= $orgSelect(isset($u['org_id']) ? (int) $u['org_id'] : null) ?></label>
     </div>
   </form>
   <div class="mt-4 pt-3 border-t border-line flex flex-wrap items-center gap-2">
     <span class="text-[11px] font-semibold uppercase tracking-[.09em] text-faint mr-1">Their data</span>
-    <a href="<?= site_url('app/admin/people/' . $u['id'] . '/export') ?>" class="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg border border-line bg-white text-[12.5px] font-medium text-ink-500 hover:bg-canvas"><?= th_icon('note', 'w-3.5 h-3.5') ?>Export data (JSON)</a>
+    <a href="<?= site_url('app/admin/people/' . $u['id'] . '/export') ?>" class="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg border border-line bg-white text-[13px] font-medium text-ink-500 hover:bg-canvas"><?= th_icon('note', 'w-3.5 h-3.5') ?>Export data (JSON)</a>
     <form method="post" action="<?= site_url('app/admin/people/' . $u['id'] . '/anonymize') ?>" class="inline"
           data-confirm="Anonymize <?= esc($u['name'], 'attr') ?>? Their name, email, contact details and sign-in are erased and the account is deactivated. Tickets are kept under &ldquo;Deleted user <?= $u['id'] ?>&rdquo;. This cannot be undone."
           data-confirm-label="Anonymize" data-confirm-title="Anonymize this person?">
       <?= csrf_field() ?>
-      <button type="submit" class="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg border border-alert-100 bg-white text-[12.5px] font-medium text-alert hover:bg-alert-50"><?= th_icon('trash', 'w-3.5 h-3.5') ?>Anonymize</button>
+      <?= th_btn('Anonymize', 'type="submit"', 'danger', 'trash') ?>
     </form>
   </div>
   </div>
@@ -855,14 +923,14 @@ $dangerDelete = static function (string $action, string $confirm, string $label 
     <form method="post" action="<?= site_url('app/admin/groups/' . $g['id']) ?>" data-primary>
       <?= csrf_field() ?>
       <div class="grid gap-3.5">
-        <div><label class="block text-[12px] font-medium text-ink-500 mb-1.5">Group name<span class="text-alert"> *</span></label>
-          <input name="name" required value="<?= esc($g['name'], 'attr') ?>" class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px] focus:border-brand"></div>
-        <div><label class="block text-[12px] font-medium text-ink-500 mb-1.5">What it covers</label>
-          <input name="description" value="<?= esc($g['description'], 'attr') ?>" class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px] focus:border-brand"></div>
-        <div><label class="block text-[12px] font-medium text-ink-500 mb-1.5">Business hours</label>
+        <label class="block"><span class="block text-[12px] font-medium text-ink-500 mb-1.5">Group name<span class="text-alert"> *</span></span>
+          <input name="name" required value="<?= esc($g['name'], 'attr') ?>" class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px] focus:border-brand"></label>
+        <label class="block"><span class="block text-[12px] font-medium text-ink-500 mb-1.5">What it covers</span>
+          <input name="description" value="<?= esc($g['description'], 'attr') ?>" class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px] focus:border-brand"></label>
+        <label class="block"><span class="block text-[12px] font-medium text-ink-500 mb-1.5">Business hours</span>
           <select name="hours_id" class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px]">
             <?php foreach ($hours as $h): ?><option value="<?= $h['id'] ?>" <?= (int) $g['hours_id'] === (int) $h['id'] ? 'selected' : '' ?>><?= esc($h['name']) ?></option><?php endforeach ?>
-          </select></div>
+          </select></label>
       </div>
     </form>
     <?= $dangerDelete(site_url('app/admin/groups/' . $g['id'] . '/delete'), 'Delete the group "' . $g['name'] . '"? Only possible when no tickets or agents reference it.') ?>
@@ -876,19 +944,19 @@ $dangerDelete = static function (string $action, string $confirm, string $label 
   <form method="post" action="<?= site_url('app/admin/slas/' . $s['id']) ?>" data-primary>
     <?= csrf_field() ?>
     <div class="grid sm:grid-cols-2 gap-3.5">
-      <div class="sm:col-span-2"><label class="block text-[12px] font-medium text-ink-500 mb-1.5">Policy name<span class="text-alert"> *</span></label>
-        <input name="name" required value="<?= esc($s['name'], 'attr') ?>" class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px] focus:border-brand"></div>
-      <div><label class="block text-[12px] font-medium text-ink-500 mb-1.5">First response</label>
-        <input name="first_response" value="<?= esc($s['first_response'], 'attr') ?>" class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px] focus:border-brand"></div>
-      <div><label class="block text-[12px] font-medium text-ink-500 mb-1.5">Resolution</label>
-        <input name="resolution" value="<?= esc($s['resolution'], 'attr') ?>" class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px] focus:border-brand"></div>
-      <div><label class="block text-[12px] font-medium text-ink-500 mb-1.5">Clock</label>
+      <label class="block sm:col-span-2"><span class="block text-[12px] font-medium text-ink-500 mb-1.5">Policy name<span class="text-alert"> *</span></span>
+        <input name="name" required value="<?= esc($s['name'], 'attr') ?>" class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px] focus:border-brand"></label>
+      <label class="block"><span class="block text-[12px] font-medium text-ink-500 mb-1.5">First response</span>
+        <input name="first_response" value="<?= esc($s['first_response'], 'attr') ?>" class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px] focus:border-brand"></label>
+      <label class="block"><span class="block text-[12px] font-medium text-ink-500 mb-1.5">Resolution</span>
+        <input name="resolution" value="<?= esc($s['resolution'], 'attr') ?>" class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px] focus:border-brand"></label>
+      <label class="block"><span class="block text-[12px] font-medium text-ink-500 mb-1.5">Clock</span>
         <select name="hours" class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px]">
           <option <?= $s['hours'] === 'Business hours' ? 'selected' : '' ?>>Business hours</option>
           <option <?= $s['hours'] === '24×7' ? 'selected' : '' ?>>24×7</option>
-        </select></div>
-      <div><label class="block text-[12px] font-medium text-ink-500 mb-1.5">Escalation</label>
-        <input name="escalation" value="<?= esc($s['escalation'], 'attr') ?>" class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px] focus:border-brand"></div>
+        </select></label>
+      <label class="block"><span class="block text-[12px] font-medium text-ink-500 mb-1.5">Escalation</span>
+        <input name="escalation" value="<?= esc($s['escalation'], 'attr') ?>" class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px] focus:border-brand"></label>
     </div>
   </form>
   <div class="mt-3"><?= $dangerDelete(site_url('app/admin/slas/' . $s['id'] . '/delete'), 'Delete the SLA policy "' . $s['name'] . '"?') ?></div>
@@ -898,21 +966,21 @@ $dangerDelete = static function (string $action, string $confirm, string $label 
 
 <?php
 /* ---------- automation builder renderers ---------- */
-$autoSelectCls = 'h-9 px-2 rounded-lg border border-line bg-white text-[12.5px] text-ink-500';
+$autoSelectCls = 'h-9 px-2 rounded-lg border border-line bg-white text-[13px] text-ink-500';
 $autoInputCls  = 'flex-1 min-w-0 h-9 px-2.5 rounded-lg border border-line text-[13px] focus:border-brand';
 
 $condRow = static function (array $c = []) use ($fieldLabels, $opLabels, $autoSelectCls, $autoInputCls) {
     $html = '<div class="flex items-center gap-2" data-auto-row>'
-        . '<select name="cond_field[]" class="' . $autoSelectCls . ' w-[170px] shrink-0">';
+        . '<select name="cond_field[]" aria-label="Condition field" class="' . $autoSelectCls . ' w-[170px] shrink-0">';
     foreach ($fieldLabels as $k => $label) {
         $html .= '<option value="' . $k . '"' . (($c['field'] ?? 'subject') === $k ? ' selected' : '') . '>' . $label . '</option>';
     }
-    $html .= '</select><select name="cond_op[]" class="' . $autoSelectCls . ' w-[140px] shrink-0">';
+    $html .= '</select><select name="cond_op[]" aria-label="Comparison" class="' . $autoSelectCls . ' w-[140px] shrink-0">';
     foreach ($opLabels as $k => $label) {
         $html .= '<option value="' . $k . '"' . (($c['op'] ?? 'contains') === $k ? ' selected' : '') . '>' . $label . '</option>';
     }
-    $html .= '</select><input name="cond_value[]" value="' . esc($c['value'] ?? '', 'attr') . '" placeholder="value" class="' . $autoInputCls . '">'
-        . '<button type="button" data-auto-remove class="w-7 h-7 grid place-items-center rounded-md text-faint hover:text-alert hover:bg-alert-50 shrink-0">' . th_icon('x', 'w-3.5 h-3.5') . '</button></div>';
+    $html .= '</select><input name="cond_value[]" aria-label="Condition value" value="' . esc($c['value'] ?? '', 'attr') . '" placeholder="value" class="' . $autoInputCls . '">'
+        . '<button type="button" data-auto-remove aria-label="Remove condition" class="w-7 h-7 grid place-items-center rounded-md text-faint hover:text-alert hover:bg-alert-50 shrink-0">' . th_icon('x', 'w-3.5 h-3.5') . '</button></div>';
 
     return $html;
 };
@@ -926,18 +994,19 @@ $actValueControl = static function (string $type, string $value) use ($groups, $
 
         return $h;
     };
-    $base = 'flex-1 min-w-0 h-9 px-2 rounded-lg border border-line bg-white text-[12.5px]';
+    $base = 'flex-1 min-w-0 h-9 px-2 rounded-lg border border-line bg-white text-[13px]';
+    $al   = ' aria-label="Action value"';
 
     return match ($type) {
-        'set_status'   => '<select name="act_value[]" class="' . $base . '">' . $sel(array_map(static fn ($s) => [$s, $s], array_keys(TH_STATUS)), $value) . '</select>',
-        'set_priority' => '<select name="act_value[]" class="' . $base . '">' . $sel(array_map(static fn ($s) => [$s, $s], array_keys(TH_PRIORITY)), $value) . '</select>',
-        'move_group'   => '<select name="act_value[]" class="' . $base . '">' . $sel(array_map(static fn ($g) => [$g['id'], $g['name']], $groups), $value) . '</select>',
-        'assign_agent' => '<select name="act_value[]" class="' . $base . '">' . $sel(array_map(static fn ($a) => [$a['id'], $a['name']], array_values(array_filter($agents, static fn ($a) => (int) $a['active']))), $value) . '</select>',
+        'set_status'   => '<select name="act_value[]"' . $al . ' class="' . $base . '">' . $sel(array_map(static fn ($s) => [$s, $s], array_keys(TH_STATUS)), $value) . '</select>',
+        'set_priority' => '<select name="act_value[]"' . $al . ' class="' . $base . '">' . $sel(array_map(static fn ($s) => [$s, $s], array_keys(TH_PRIORITY)), $value) . '</select>',
+        'move_group'   => '<select name="act_value[]"' . $al . ' class="' . $base . '">' . $sel(array_map(static fn ($g) => [$g['id'], $g['name']], $groups), $value) . '</select>',
+        'assign_agent' => '<select name="act_value[]"' . $al . ' class="' . $base . '">' . $sel(array_map(static fn ($a) => [$a['id'], $a['name']], array_values(array_filter($agents, static fn ($a) => (int) $a['active']))), $value) . '</select>',
         'escalate'     => '<input type="hidden" name="act_value[]" value=""><span class="text-[12px] text-faint self-center">no value needed</span>',
-        'add_tag'      => '<input name="act_value[]" value="' . esc($value, 'attr') . '" placeholder="tag-name" class="' . $autoInputCls . '">',
-        'webhook'      => '<input name="act_value[]" type="url" value="' . esc($value, 'attr') . '" placeholder="https://hooks.example.com/..." class="' . $autoInputCls . ' font-mono text-[12px]">',
-        'email_template' => '<select name="act_value[]" class="' . $base . '">' . $sel(array_map(static fn ($t) => [$t['id'], $t['name'] . ' → ' . $t['recipient']], $templates), $value) . '</select>',
-        default        => '<textarea name="act_value[]" rows="3" placeholder="Message — placeholders like {{ticket.id}}, {{requester.first}}, {{ticket.url}} work here" class="flex-1 min-w-0 px-2.5 py-2 rounded-lg border border-line text-[12.5px] font-mono leading-relaxed focus:border-brand">' . esc($value) . '</textarea>',
+        'add_tag'      => '<input name="act_value[]"' . $al . ' value="' . esc($value, 'attr') . '" placeholder="tag-name" class="' . $autoInputCls . '">',
+        'webhook'      => '<input name="act_value[]"' . $al . ' type="url" value="' . esc($value, 'attr') . '" placeholder="https://hooks.example.com/..." class="' . $autoInputCls . ' font-mono text-[12px]">',
+        'email_template' => '<select name="act_value[]"' . $al . ' class="' . $base . '">' . $sel(array_map(static fn ($t) => [$t['id'], $t['name'] . ' → ' . $t['recipient']], $templates), $value) . '</select>',
+        default        => '<textarea name="act_value[]"' . $al . ' rows="3" placeholder="Message — placeholders like {{ticket.id}}, {{requester.first}}, {{ticket.url}} work here" class="flex-1 min-w-0 px-2.5 py-2 rounded-lg border border-line text-[13px] font-mono leading-relaxed focus:border-brand">' . esc($value) . '</textarea>',
     };
 };
 
@@ -950,12 +1019,12 @@ $actRow = static function (array $a = []) use ($actValueControl, $autoSelectCls)
     ];
     $type = $a['type'] ?? 'set_status';
     $html = '<div class="flex items-start gap-2" data-auto-row>'
-        . '<select name="act_type[]" data-act-type class="' . $autoSelectCls . ' w-[170px] shrink-0">';
+        . '<select name="act_type[]" data-act-type aria-label="Action" class="' . $autoSelectCls . ' w-[170px] shrink-0">';
     foreach ($types as $k => $label) {
         $html .= '<option value="' . $k . '"' . ($type === $k ? ' selected' : '') . '>' . $label . '</option>';
     }
     $html .= '</select><span data-value-slot class="flex-1 min-w-0 flex">' . $actValueControl($type, (string) ($a['value'] ?? '')) . '</span>'
-        . '<button type="button" data-auto-remove class="w-7 h-7 grid place-items-center rounded-md text-faint hover:text-alert hover:bg-alert-50 shrink-0 mt-1">' . th_icon('x', 'w-3.5 h-3.5') . '</button></div>';
+        . '<button type="button" data-auto-remove aria-label="Remove action" class="w-7 h-7 grid place-items-center rounded-md text-faint hover:text-alert hover:bg-alert-50 shrink-0 mt-1">' . th_icon('x', 'w-3.5 h-3.5') . '</button></div>';
 
     return $html;
 };
@@ -967,26 +1036,26 @@ $ruleForm = static function (?array $r, string $formAction) use ($condRow, $actR
     $html = '<form method="post" action="' . $formAction . '" data-primary>' . csrf_field()
         . '<div class="grid gap-3.5">'
         . '<div class="grid sm:grid-cols-2 gap-3.5">'
-        . '<div><label class="block text-[12px] font-medium text-ink-500 mb-1.5">Rule name<span class="text-alert"> *</span></label>'
-        . '<input name="name" required value="' . esc($r['name'] ?? '', 'attr') . '" class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px] focus:border-brand"></div>'
-        . '<div><label class="block text-[12px] font-medium text-ink-500 mb-1.5">Runs when</label>'
+        . '<label class="block"><span class="block text-[12px] font-medium text-ink-500 mb-1.5">Rule name<span class="text-alert"> *</span></span>'
+        . '<input name="name" required value="' . esc($r['name'] ?? '', 'attr') . '" class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px] focus:border-brand"></label>'
+        . '<label class="block"><span class="block text-[12px] font-medium text-ink-500 mb-1.5">Runs when</span>'
         . '<select name="when_event" class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px]">';
     foreach (['Ticket is created', 'Ticket is updated', 'Time is reached'] as $w) {
         $html .= '<option' . (($r['when_event'] ?? 'Ticket is created') === $w ? ' selected' : '') . '>' . $w . '</option>';
     }
-    $html .= '</select></div></div>'
+    $html .= '</select></label></div>'
 
         . '<div><div class="flex items-center justify-between mb-1.5">'
-        . '<label class="block text-[12px] font-medium text-ink-500">Conditions <span class="text-faint font-normal">— all must match; none = every ticket</span></label>'
+        . '<span class="block text-[12px] font-medium text-ink-500">Conditions <span class="text-faint font-normal">— all must match; none = every ticket</span></span>'
         . '<button type="button" data-auto-add="cond" class="text-[12px] text-brand font-medium hover:underline">+ Add condition</button></div>'
-        . '<div class="space-y-2" data-auto-rows="cond">' . implode('', array_map($condRow, $conditions)) . '</div></div>'
+        . '<div class="space-y-2" data-auto-rows="cond" role="group" aria-label="Conditions">' . implode('', array_map($condRow, $conditions)) . '</div></div>'
 
         . '<div><div class="flex items-center justify-between mb-1.5">'
-        . '<label class="block text-[12px] font-medium text-ink-500">Actions<span class="text-alert"> *</span></label>'
+        . '<span class="block text-[12px] font-medium text-ink-500">Actions<span class="text-alert"> *</span></span>'
         . '<button type="button" data-auto-add="act" class="text-[12px] text-brand font-medium hover:underline">+ Add action</button></div>'
-        . '<div class="space-y-2" data-auto-rows="act">' . implode('', array_map($actRow, $actions)) . '</div></div>'
+        . '<div class="space-y-2" data-auto-rows="act" role="group" aria-label="Actions">' . implode('', array_map($actRow, $actions)) . '</div></div>'
 
-        . '<p class="text-[11.5px] text-faint leading-relaxed">&ldquo;Time is reached&rdquo; rules run from the scheduler (or Run now) and fire once per ticket. '
+        . '<p class="text-[12px] text-faint leading-relaxed">&ldquo;Time is reached&rdquo; rules run from the scheduler (or Run now) and fire once per ticket. '
         . 'Number fields (hours since…, % of SLA used) pair with the ≥ operator.</p>'
         . '</div></form>';
 
@@ -1028,19 +1097,19 @@ window.THAUTO = {
   <form method="post" action="<?= site_url('app/admin/fields/' . $f['id']) ?>" data-primary>
     <?= csrf_field() ?>
     <div class="grid sm:grid-cols-2 gap-3.5">
-      <div class="sm:col-span-2"><label class="block text-[12px] font-medium text-ink-500 mb-1.5">Field label<span class="text-alert"> *</span></label>
-        <input name="label" required value="<?= esc($f['label'], 'attr') ?>" class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px] focus:border-brand"></div>
-      <div><label class="block text-[12px] font-medium text-ink-500 mb-1.5">Type</label>
+      <label class="block sm:col-span-2"><span class="block text-[12px] font-medium text-ink-500 mb-1.5">Field label<span class="text-alert"> *</span></span>
+        <input name="label" required value="<?= esc($f['label'], 'attr') ?>" class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px] focus:border-brand"></label>
+      <label class="block"><span class="block text-[12px] font-medium text-ink-500 mb-1.5">Type</span>
         <select name="type" class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px]">
           <?php foreach (['Text', 'Paragraph', 'Dropdown', 'Checkbox', 'Date', 'Lookup'] as $ft): ?><option <?= $f['type'] === $ft ? 'selected' : '' ?>><?= $ft ?></option><?php endforeach ?>
-        </select></div>
-      <div><label class="block text-[12px] font-medium text-ink-500 mb-1.5">Required</label>
+        </select></label>
+      <label class="block"><span class="block text-[12px] font-medium text-ink-500 mb-1.5">Required</span>
         <select name="required" class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px]">
           <option value="no" <?= ! $f['required'] ? 'selected' : '' ?>>No</option>
           <option value="yes" <?= $f['required'] ? 'selected' : '' ?>>Yes</option>
-        </select></div>
-      <div class="sm:col-span-2"><label class="block text-[12px] font-medium text-ink-500 mb-1.5">Dropdown options</label>
-        <input name="options" value="<?= esc(implode(', ', json_decode($f['options'] ?? '[]', true) ?: []), 'attr') ?>" placeholder="Comma separated" class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px] focus:border-brand"></div>
+        </select></label>
+      <label class="block sm:col-span-2"><span class="block text-[12px] font-medium text-ink-500 mb-1.5">Dropdown options</span>
+        <input name="options" value="<?= esc(implode(', ', json_decode($f['options'] ?? '[]', true) ?: []), 'attr') ?>" placeholder="Comma separated" class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px] focus:border-brand"></label>
       <div class="sm:col-span-2 flex items-center gap-5">
         <label class="inline-flex items-center gap-2 text-[13px] text-ink-500"><input type="checkbox" name="agents" value="1" <?= $f['agents'] ? 'checked' : '' ?> class="w-[15px] h-[15px] rounded-sm border-line"> Agents</label>
         <label class="inline-flex items-center gap-2 text-[13px] text-ink-500"><input type="checkbox" name="portal" value="1" <?= $f['portal'] ? 'checked' : '' ?> class="w-[15px] h-[15px] rounded-sm border-line"> Portal</label>
@@ -1055,37 +1124,37 @@ window.THAUTO = {
 <?php
 $routeFields = static function (array $r, array $groups, array $agents) {
     $html = '<div class="grid sm:grid-cols-2 gap-3.5">'
-        . '<div><label class="block text-[12px] font-medium text-ink-500 mb-1.5">Match type</label>'
+        . '<label class="block"><span class="block text-[12px] font-medium text-ink-500 mb-1.5">Match type</span>'
         . '<select name="match_type" class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px]">';
     foreach (['Category', 'Subject contains', 'Source'] as $mt) {
         $html .= '<option' . (($r['match_type'] ?? 'Category') === $mt ? ' selected' : '') . '>' . $mt . '</option>';
     }
-    $html .= '</select></div>'
-        . '<div><label class="block text-[12px] font-medium text-ink-500 mb-1.5">Match value<span class="text-alert"> *</span></label>'
-        . '<input name="match_value" required value="' . esc($r['match_value'] ?? '', 'attr') . '" placeholder="e.g. Network, or vpn" class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px] focus:border-brand"></div>'
-        . '<div><label class="block text-[12px] font-medium text-ink-500 mb-1.5">Route to team<span class="text-alert"> *</span></label>'
+    $html .= '</select></label>'
+        . '<label class="block"><span class="block text-[12px] font-medium text-ink-500 mb-1.5">Match value<span class="text-alert"> *</span></span>'
+        . '<input name="match_value" required value="' . esc($r['match_value'] ?? '', 'attr') . '" placeholder="e.g. Network, or vpn" class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px] focus:border-brand"></label>'
+        . '<label class="block"><span class="block text-[12px] font-medium text-ink-500 mb-1.5">Route to team<span class="text-alert"> *</span></span>'
         . '<select name="group_id" class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px]">';
     foreach ($groups as $g) {
         $html .= '<option value="' . $g['id'] . '"' . ((int) ($r['group_id'] ?? 0) === (int) $g['id'] ? ' selected' : '') . '>' . esc($g['name']) . '</option>';
     }
-    $html .= '</select></div>'
-        . '<div><label class="block text-[12px] font-medium text-ink-500 mb-1.5">Position (lower runs first)</label>'
-        . '<input name="position" type="number" min="0" value="' . (int) ($r['position'] ?? 10) . '" class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px] font-mono focus:border-brand"></div>'
-        . '<div><label class="block text-[12px] font-medium text-ink-500 mb-1.5">Also assign to</label>'
+    $html .= '</select></label>'
+        . '<label class="block"><span class="block text-[12px] font-medium text-ink-500 mb-1.5">Position (lower runs first)</span>'
+        . '<input name="position" type="number" min="0" value="' . (int) ($r['position'] ?? 10) . '" class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px] font-mono focus:border-brand"></label>'
+        . '<label class="block"><span class="block text-[12px] font-medium text-ink-500 mb-1.5">Also assign to</span>'
         . '<select name="agent_id" class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px]"><option value="">Nobody — leave in queue</option>';
     foreach ($agents as $a) {
         if ((int) $a['active']) {
             $html .= '<option value="' . $a['id'] . '"' . ((int) ($r['agent_id'] ?? 0) === (int) $a['id'] ? ' selected' : '') . '>' . esc($a['name']) . '</option>';
         }
     }
-    $html .= '</select></div>'
-        . '<div><label class="block text-[12px] font-medium text-ink-500 mb-1.5">Also set priority</label>'
+    $html .= '</select></label>'
+        . '<label class="block"><span class="block text-[12px] font-medium text-ink-500 mb-1.5">Also set priority</span>'
         . '<select name="priority" class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px]"><option value="">Keep as submitted</option>';
     foreach (['Urgent', 'High', 'Medium', 'Low'] as $pr) {
         $html .= '<option' . (($r['priority'] ?? '') === $pr ? ' selected' : '') . '>' . $pr . '</option>';
     }
 
-    return $html . '</select></div></div>';
+    return $html . '</select></label></div>';
 };
 ?>
 <template id="tpl-addRoute">
@@ -1111,20 +1180,20 @@ $routeFields = static function (array $r, array $groups, array $agents) {
   <form method="post" action="<?= site_url('app/admin/hours') ?>" data-modal-title="Add calendar" data-submit="Add calendar">
     <?= csrf_field() ?>
     <div class="grid sm:grid-cols-2 gap-3.5">
-      <div class="sm:col-span-2"><label class="block text-[12px] font-medium text-ink-500 mb-1.5">Name<span class="text-alert"> *</span></label>
-        <input name="name" required class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px] focus:border-brand"></div>
-      <div><label class="block text-[12px] font-medium text-ink-500 mb-1.5">Timezone</label>
-        <input name="tz" placeholder="America/Toronto" class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px] font-mono focus:border-brand"></div>
-      <div><label class="block text-[12px] font-medium text-ink-500 mb-1.5">Days</label>
-        <input name="days" placeholder="Mon-Fri" class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px] focus:border-brand"></div>
-      <div><label class="block text-[12px] font-medium text-ink-500 mb-1.5">Hours</label>
-        <input name="time_range" placeholder="08:00 - 18:00" class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px] font-mono focus:border-brand"></div>
-      <div><label class="block text-[12px] font-medium text-ink-500 mb-1.5">Holidays</label>
-        <input name="holidays" placeholder="Canadian statutory" class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px] focus:border-brand"></div>
-      <div class="sm:col-span-2"><label class="block text-[12px] font-medium text-ink-500 mb-1.5">Holiday dates</label>
+      <label class="block sm:col-span-2"><span class="block text-[12px] font-medium text-ink-500 mb-1.5">Name<span class="text-alert"> *</span></span>
+        <input name="name" required class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px] focus:border-brand"></label>
+      <label class="block"><span class="block text-[12px] font-medium text-ink-500 mb-1.5">Timezone</span>
+        <input name="tz" placeholder="America/Toronto" class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px] font-mono focus:border-brand"></label>
+      <label class="block"><span class="block text-[12px] font-medium text-ink-500 mb-1.5">Days</span>
+        <input name="days" placeholder="Mon-Fri" class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px] focus:border-brand"></label>
+      <label class="block"><span class="block text-[12px] font-medium text-ink-500 mb-1.5">Hours</span>
+        <input name="time_range" placeholder="08:00 - 18:00" class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px] font-mono focus:border-brand"></label>
+      <label class="block"><span class="block text-[12px] font-medium text-ink-500 mb-1.5">Holidays</span>
+        <input name="holidays" placeholder="Canadian statutory" class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px] focus:border-brand"></label>
+      <div class="sm:col-span-2"><label class="block"><span class="block text-[12px] font-medium text-ink-500 mb-1.5">Holiday dates</span>
         <textarea name="holiday_dates" rows="3" placeholder="2026-12-25, 2026-12-26, 2027-01-01"
-          class="w-full px-2.5 py-2 rounded-lg border border-line text-[12.5px] font-mono leading-relaxed focus:border-brand"></textarea>
-        <p class="text-[11.5px] text-faint mt-1">YYYY-MM-DD, comma or line separated. These are the days the SLA clock skips &mdash; the label above is just a description.</p></div>
+          class="w-full px-2.5 py-2 rounded-lg border border-line text-[13px] font-mono leading-relaxed focus:border-brand"></textarea></label>
+        <p class="text-[12px] text-faint mt-1">YYYY-MM-DD, comma or line separated. These are the days the SLA clock skips &mdash; the label above is just a description.</p></div>
     </div>
   </form>
 </template>
@@ -1134,20 +1203,20 @@ $routeFields = static function (array $r, array $groups, array $agents) {
   <form method="post" action="<?= site_url('app/admin/hours/' . $h['id']) ?>" data-modal-title="Edit <?= esc($h['name'], 'attr') ?>" data-submit="Save">
     <?= csrf_field() ?>
     <div class="grid sm:grid-cols-2 gap-3.5">
-      <div class="sm:col-span-2"><label class="block text-[12px] font-medium text-ink-500 mb-1.5">Name<span class="text-alert"> *</span></label>
-        <input name="name" required value="<?= esc($h['name'], 'attr') ?>" class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px] focus:border-brand"></div>
-      <div><label class="block text-[12px] font-medium text-ink-500 mb-1.5">Timezone</label>
-        <input name="tz" value="<?= esc($h['tz'], 'attr') ?>" class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px] font-mono focus:border-brand"></div>
-      <div><label class="block text-[12px] font-medium text-ink-500 mb-1.5">Days</label>
-        <input name="days" value="<?= esc($h['days'], 'attr') ?>" class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px] focus:border-brand"></div>
-      <div><label class="block text-[12px] font-medium text-ink-500 mb-1.5">Hours</label>
-        <input name="time_range" value="<?= esc($h['time_range'], 'attr') ?>" class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px] font-mono focus:border-brand"></div>
-      <div><label class="block text-[12px] font-medium text-ink-500 mb-1.5">Holidays</label>
-        <input name="holidays" value="<?= esc($h['holidays'], 'attr') ?>" class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px] focus:border-brand"></div>
-      <div class="sm:col-span-2"><label class="block text-[12px] font-medium text-ink-500 mb-1.5">Holiday dates</label>
+      <label class="block sm:col-span-2"><span class="block text-[12px] font-medium text-ink-500 mb-1.5">Name<span class="text-alert"> *</span></span>
+        <input name="name" required value="<?= esc($h['name'], 'attr') ?>" class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px] focus:border-brand"></label>
+      <label class="block"><span class="block text-[12px] font-medium text-ink-500 mb-1.5">Timezone</span>
+        <input name="tz" value="<?= esc($h['tz'], 'attr') ?>" class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px] font-mono focus:border-brand"></label>
+      <label class="block"><span class="block text-[12px] font-medium text-ink-500 mb-1.5">Days</span>
+        <input name="days" value="<?= esc($h['days'], 'attr') ?>" class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px] focus:border-brand"></label>
+      <label class="block"><span class="block text-[12px] font-medium text-ink-500 mb-1.5">Hours</span>
+        <input name="time_range" value="<?= esc($h['time_range'], 'attr') ?>" class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px] font-mono focus:border-brand"></label>
+      <label class="block"><span class="block text-[12px] font-medium text-ink-500 mb-1.5">Holidays</span>
+        <input name="holidays" value="<?= esc($h['holidays'], 'attr') ?>" class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px] focus:border-brand"></label>
+      <div class="sm:col-span-2"><label class="block"><span class="block text-[12px] font-medium text-ink-500 mb-1.5">Holiday dates</span>
         <textarea name="holiday_dates" rows="3" placeholder="2026-12-25, 2026-12-26, 2027-01-01"
-          class="w-full px-2.5 py-2 rounded-lg border border-line text-[12.5px] font-mono leading-relaxed focus:border-brand"><?= esc(implode(', ', json_decode($h['holiday_dates'] ?? '[]', true) ?: [])) ?></textarea>
-        <p class="text-[11.5px] text-faint mt-1">YYYY-MM-DD, comma or line separated. These are the days the SLA clock skips &mdash; the label above is just a description.</p></div>
+          class="w-full px-2.5 py-2 rounded-lg border border-line text-[13px] font-mono leading-relaxed focus:border-brand"><?= esc(implode(', ', json_decode($h['holiday_dates'] ?? '[]', true) ?: [])) ?></textarea></label>
+        <p class="text-[12px] text-faint mt-1">YYYY-MM-DD, comma or line separated. These are the days the SLA clock skips &mdash; the label above is just a description.</p></div>
     </div>
   </form>
 </template>
@@ -1160,11 +1229,11 @@ $routeFields = static function (array $r, array $groups, array $agents) {
         data-modal-width="max-w-xl" data-submit="Save template">
     <?= csrf_field() ?>
     <div class="grid gap-3.5">
-      <div><label class="block text-[12px] font-medium text-ink-500 mb-1.5">Subject<span class="text-alert"> *</span></label>
-        <input name="subject" required value="<?= esc($t['subject'], 'attr') ?>" class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px] font-mono focus:border-brand"></div>
-      <div><label class="block text-[12px] font-medium text-ink-500 mb-1.5">Body</label>
-        <textarea name="body" rows="9" class="w-full px-2.5 py-2 rounded-lg border border-line text-[13px] font-mono leading-relaxed focus:border-brand"><?= esc($t['body'] ?? '') ?></textarea></div>
-      <p class="text-[11.5px] text-faint leading-relaxed">Placeholders:
+      <label class="block"><span class="block text-[12px] font-medium text-ink-500 mb-1.5">Subject<span class="text-alert"> *</span></span>
+        <input name="subject" required value="<?= esc($t['subject'], 'attr') ?>" class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px] font-mono focus:border-brand"></label>
+      <label class="block"><span class="block text-[12px] font-medium text-ink-500 mb-1.5">Body</span>
+        <textarea name="body" rows="9" class="w-full px-2.5 py-2 rounded-lg border border-line text-[13px] font-mono leading-relaxed focus:border-brand"><?= esc($t['body'] ?? '') ?></textarea></label>
+      <p class="text-[12px] text-faint leading-relaxed">Placeholders:
         <code class="font-mono">{{ticket.id}}</code> <code class="font-mono">{{ticket.subject}}</code> <code class="font-mono">{{ticket.priority}}</code>
         <code class="font-mono">{{ticket.due}}</code> <code class="font-mono">{{ticket.url}}</code> <code class="font-mono">{{ticket.agent_url}}</code>
         <code class="font-mono">{{requester.name}}</code> <code class="font-mono">{{requester.first}}</code>
@@ -1178,17 +1247,17 @@ $routeFields = static function (array $r, array $groups, array $agents) {
   <form method="post" action="<?= site_url('app/admin/fields') ?>" data-modal-title="New ticket field" data-modal-sub="Shows on the ticket forms for the audiences you tick" data-submit="Add field">
     <?= csrf_field() ?>
     <div class="grid sm:grid-cols-2 gap-3.5">
-      <div class="sm:col-span-2"><label class="block text-[12px] font-medium text-ink-500 mb-1.5">Field label<span class="text-alert"> *</span></label>
-        <input name="label" required class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px] focus:border-brand"></div>
-      <div><label class="block text-[12px] font-medium text-ink-500 mb-1.5">Type</label>
+      <label class="block sm:col-span-2"><span class="block text-[12px] font-medium text-ink-500 mb-1.5">Field label<span class="text-alert"> *</span></span>
+        <input name="label" required class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px] focus:border-brand"></label>
+      <label class="block"><span class="block text-[12px] font-medium text-ink-500 mb-1.5">Type</span>
         <select name="type" class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px]">
           <option>Text</option><option>Paragraph</option><option>Dropdown</option><option>Checkbox</option><option>Date</option><option>Lookup</option>
-        </select></div>
-      <div><label class="block text-[12px] font-medium text-ink-500 mb-1.5">Required</label>
-        <select name="required" class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px]"><option value="no">No</option><option value="yes">Yes</option></select></div>
-      <div class="sm:col-span-2"><label class="block text-[12px] font-medium text-ink-500 mb-1.5">Dropdown options</label>
-        <input name="options" placeholder="Comma separated — e.g. Wi-Fi, VPN, Email" class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px] focus:border-brand">
-        <p class="text-[11.5px] text-faint mt-1">Only used for Dropdown/Lookup types.</p></div>
+        </select></label>
+      <label class="block"><span class="block text-[12px] font-medium text-ink-500 mb-1.5">Required</span>
+        <select name="required" class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px]"><option value="no">No</option><option value="yes">Yes</option></select></label>
+      <div class="sm:col-span-2"><label class="block"><span class="block text-[12px] font-medium text-ink-500 mb-1.5">Dropdown options</span>
+        <input name="options" placeholder="Comma separated — e.g. Wi-Fi, VPN, Email" class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px] focus:border-brand"></label>
+        <p class="text-[12px] text-faint mt-1">Only used for Dropdown/Lookup types.</p></div>
       <div class="sm:col-span-2 flex items-center gap-5">
         <label class="inline-flex items-center gap-2 text-[13px] text-ink-500"><input type="checkbox" name="agents" value="1" checked class="w-[15px] h-[15px] rounded-sm border-line"> Agent form</label>
         <label class="inline-flex items-center gap-2 text-[13px] text-ink-500"><input type="checkbox" name="portal" value="1" class="w-[15px] h-[15px] rounded-sm border-line"> Portal form</label>

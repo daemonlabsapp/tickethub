@@ -59,6 +59,16 @@ jobs:
           git diff --exit-code --stat -- public/assets/css/tailwind.css \
             || { echo "::error::public/assets/css/tailwind.css is stale. Run 'npm run build:css' and commit the result."; exit 1; }
 
+      # The type scale is 11/12/13/14/16/20/24/34px (see resources/css/app.css).
+      - name: Font sizes stay on the type scale
+        run: |
+          off=$(grep -rnoE 'text-\[[0-9.]+px\]' app public/assets/js | grep -vE 'text-\[(11|12|13|14|16|20|24|34)px\]$' || true)
+          if [ -n "$off" ]; then
+            echo "$off"
+            echo "::error::Font sizes off the type scale. Use 11, 12, 13, 14, 16, 20, 24 or 34px."
+            exit 1
+          fi
+
   tests:
     name: PHPUnit (PHP ${{ matrix.php }}, MariaDB 11)
     runs-on: ubuntu-latest

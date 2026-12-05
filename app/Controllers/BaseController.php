@@ -360,18 +360,34 @@ abstract class BaseController extends Controller
     {
         $awaiting = $this->db->table('changes')->where('state', 'Awaiting approval')->countAllResults();
 
-        // Two counts, not a full table load: open tickets in scope, and those past
-        // their resolution target with the clock still running.
+        // Counts, not a full table load: open tickets in scope, and those past
+        // their resolution target split by whether the clock is running. The
+        // queue's "Past due" view and the dashboard count both; the header pill
+        // shows them side by side ("16 past due · 3 paused") so the numbers agree.
+        $now       = date('Y-m-d H:i:s');
+        $pastDue   = fn () => $this->scopeWhere($this->db->table('tickets')->whereIn('status', TH_OPEN_STATES)->where('res_due <', $now));
         $openCount = (int) $this->scopeWhere($this->db->table('tickets')->whereIn('status', TH_OPEN_STATES))->countAllResults();
-        $overdue   = (int) $this->scopeWhere(
-            $this->db->table('tickets')->whereIn('status', TH_OPEN_STATES)->where('res_due <', date('Y-m-d H:i:s'))->where('paused_at', null)
-        )->countAllResults();
+        $overdue   = (int) $pastDue()->where('paused_at', null)->countAllResults();
+        $pausedPastDue = (int) $pastDue()->where('paused_at IS NOT NULL', null, false)->countAllResults();
 
         $unread = 0;
         try {
             $unread = (int) $this->db->table('notifications')->where('user_id', (int) $this->me['id'])->where('read_at', null)->countAllResults();
         } catch (\Throwable $e) {
             // table not migrated yet — the bell just has no badge
+        }
+
+        // The bell's dot for computed items (breaches, approvals, announcements):
+        // only when something is newer than this user's last "Mark all read".
+        $attention = false;
+        if ($unread === 0) {
+            $seen = SearchController::seenMarker((int) $this->me['id']);
+            $attention = $pastDue()->where('res_due >', $seen['at'])->countAllResults() > 0
+                || $this->db->table('changes')->where('state', 'Awaiting approval')->where('id >', $seen['change'])->countAllResults() > 0;
+            if (! $attention) {
+                $ann = SearchController::currentAnnouncement($this->db);
+                $attention = $ann !== null && (string) $ann['created_at'] > $seen['at'];
+            }
         }
 
         return [
@@ -381,6 +397,8 @@ abstract class BaseController extends Controller
             'navOpenCount'  => $openCount,
             'navApprovals'  => $awaiting,
             'overdueCount'  => $overdue,
+            'pausedPastDue' => $pausedPastDue,
+            'notifAttention' => $attention,
             'unreadCount'   => $unread,
             'groups'        => $this->db->table('groups')->orderBy('id')->get()->getResultArray(),
             'agents'        => $this->db->table('users')->whereIn('role', ['Administrator', 'Supervisor', 'Agent'])->orderBy('id')->get()->getResultArray(),

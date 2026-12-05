@@ -21,15 +21,15 @@ $footer = (! empty($canManage)
         . ' data-confirm="' . esc('Delete ' . $a['tag'] . '? Ticket links to it are removed too.', 'attr') . '"'
         . ' data-confirm-label="Delete" data-confirm-title="Delete this asset?" class="mr-auto">'
         . '<input type="hidden" name="' . csrf_token() . '" value="' . csrf_hash() . '">'
-        . '<button type="submit" class="h-9 px-3 rounded-lg border border-alert-100 bg-white text-[13px] font-medium text-alert hover:bg-alert-50">Delete</button></form>'
+        . th_btn('Delete', 'type="submit"', 'danger', '', 'md') . '</form>'
     : '<span class="mr-auto"></span>')
     . '<a href="' . site_url('app/assets/' . $a['id']) . '" class="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg border border-line bg-white text-[13px] font-medium text-ink-500 hover:bg-canvas">'
     . th_icon('ext', 'w-3.5 h-3.5') . 'Open record</a>'
-    . '<button type="button" data-fetch-modal="' . site_url('app/assets/' . $a['id'] . '/edit') . '" class="h-9 px-3.5 rounded-lg border border-line bg-white text-[13px] font-medium text-ink-500 hover:bg-canvas">Edit</button>'
-    . '<button type="button" data-close-modal class="h-9 px-3.5 rounded-lg border border-line bg-white text-[13px] font-medium text-ink-500 hover:bg-canvas">Close</button>'
+    . th_btn('Edit', 'type="button" data-fetch-modal="' . site_url('app/assets/' . $a['id'] . '/edit') . '"', 'ghost', '', 'md')
+    . th_btn('Close', 'type="button" data-close-modal', 'ghost', '', 'md')
     . '<form method="post" action="' . site_url('app/assets/' . $a['id'] . '/ticket') . '">'
     . '<input type="hidden" name="' . csrf_token() . '" value="' . csrf_hash() . '">'
-    . '<button type="submit" class="h-9 px-3.5 rounded-lg bg-ink hover:bg-ink-700 text-white text-[13px] font-semibold whitespace-nowrap">Raise a ticket</button></form>';
+    . th_btn('Raise a ticket', 'type="submit"', 'brand', '', 'md') . '</form>';
 ?>
 <div data-modal-title="<?= esc($a['name'], 'attr') ?>"
      data-modal-sub="<?= esc($a['tag'] . ' · ' . $a['model'], 'attr') ?>"
@@ -40,9 +40,9 @@ $footer = (! empty($canManage)
     <span class="w-9 h-9 rounded-lg bg-canvas border border-line grid place-items-center text-muted shrink-0">
       <?= th_icon(TH_ASSET_ICON[$a['type']] ?? 'server', 'w-[18px] h-[18px]') ?></span>
     <span class="inline-flex items-center h-[22px] px-2 rounded-md border text-[11px] font-semibold <?= $statusCls ?>"><?= esc($a['status']) ?></span>
-    <span class="text-[12.5px] text-muted"><?= esc($a['type']) ?></span>
+    <span class="text-[13px] text-muted"><?= esc($a['type']) ?></span>
     <?php if (! empty($a['pdq_device_id'])): ?>
-      <span class="inline-flex items-center h-[18px] px-1.5 rounded-sm bg-violet-50 text-violet text-[9.5px] font-bold uppercase tracking-wide" title="Synced from PDQ Connect">PDQ</span>
+      <span class="inline-flex items-center h-[18px] px-1.5 rounded-sm bg-violet-50 text-violet text-[11px] font-bold uppercase tracking-wide" title="Synced from PDQ Connect">PDQ</span>
     <?php endif ?>
   </div>
 
@@ -66,8 +66,8 @@ $footer = (! empty($canManage)
     <?php if ($related): ?>
       <?php foreach ($related as $t): ?>
       <a href="<?= site_url('app/tickets/' . $t['code']) ?>" class="w-full flex items-center gap-2 py-1.5 text-left hover:text-brand">
-        <i class="led <?= TH_PRIORITY[$t['priority']]['dot'] ?? 'bg-[#98A1B0]' ?>"></i>
-        <span class="font-mono text-[11.5px] text-faint shrink-0"><?= esc($t['code']) ?></span>
+        <i class="led <?= TH_PRIORITY[$t['priority']]['dot'] ?? 'bg-dot-low' ?>"></i>
+        <span class="font-mono text-[12px] text-faint shrink-0"><?= esc($t['code']) ?></span>
         <span class="text-[13px] truncate flex-1"><?= esc($t['subject']) ?></span>
         <?= th_status_chip($t['status']) ?>
       </a>

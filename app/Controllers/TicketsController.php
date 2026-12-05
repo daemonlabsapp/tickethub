@@ -254,6 +254,14 @@ class TicketsController extends BaseController
 
             return redirect()->back();
         }
+        // The requester picker starts empty, so a missing or unknown id must not
+        // become ticket #0's owner.
+        $requesterId = (int) ($p['requester_id'] ?? 0);
+        if ($requesterId <= 0 || ! $this->userById($requesterId)) {
+            $this->toast('Choose who the ticket is for', 'warn');
+
+            return redirect()->back()->withInput();
+        }
         $agentId = ($p['agent_id'] ?? '') !== '' ? (int) $p['agent_id'] : null;
         $groupId = ($p['group_id'] ?? '') !== '' ? (int) $p['group_id'] : null; // null = route automatically
         if (! $this->canAssignTo($agentId)) {
@@ -268,7 +276,7 @@ class TicketsController extends BaseController
         }
         $t = $this->createTicket([
             'subject' => $p['subject'], 'body' => $p['body'],
-            'requester_id' => (int) $p['requester_id'],
+            'requester_id' => $requesterId,
             // Coalesced: any caller that omits a key (API, a trimmed form) should
             // get the default, not a 500.
             'agent_id' => $agentId,

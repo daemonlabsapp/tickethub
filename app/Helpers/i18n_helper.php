@@ -55,7 +55,7 @@ if (! function_exists('th_lang_switcher')) {
             $html .= '<a href="' . esc(th_lang_url($loc), 'attr') . '" hreflang="' . esc($loc, 'attr') . '"'
                 . ($on ? ' aria-current="true"' : '')
                 . ' title="' . esc(lang('Common.lang.' . $loc), 'attr') . '"'
-                . ' class="h-7 px-2 rounded-md text-[11.5px] font-semibold uppercase tracking-wide inline-flex items-center transition '
+                . ' class="h-7 px-2 rounded-md text-[12px] font-semibold uppercase tracking-wide inline-flex items-center transition '
                 . ($on ? 'bg-canvas text-ink border border-line' : 'text-faint hover:text-ink') . '">' . esc(strtoupper($loc)) . '</a>';
         }
 
@@ -89,7 +89,7 @@ if (! function_exists('th_theme_picker')) {
     {
         $html = '<div class="inline-flex items-center gap-1" role="group" aria-label="' . esc(lang('Common.label.theme'), 'attr') . '">';
         foreach (['system', 'light', 'dark'] as $s) {
-            $html .= '<button type="button" data-theme-set="' . $s . '" aria-pressed="false" class="h-8 px-3 rounded-lg border border-line text-[12.5px] font-medium text-ink-500 hover:bg-canvas transition">'
+            $html .= '<button type="button" data-theme-set="' . $s . '" aria-pressed="false" class="h-8 px-3 rounded-lg border border-line text-[13px] font-medium text-ink-500 hover:bg-canvas transition">'
                 . esc(lang('Common.theme.' . $s)) . '</button>';
         }
 

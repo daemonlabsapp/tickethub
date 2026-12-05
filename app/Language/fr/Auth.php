@@ -20,11 +20,12 @@ return [
         'submit'     => 'Se connecter',
         'or'         => 'ou',
         'microsoft'  => 'Se connecter avec Microsoft',
-        'demoTitle'  => 'Comptes de démonstration · le mot de passe est « password »',
+        // La vue ajoute le mot de passe lui-même, en police à chasse fixe, après ce texte.
+        'demoTitle'  => 'Comptes de démonstration · le mot de passe de chacun est',
         'demoBody'   => 'Comptes de démonstration uniquement. Les comptes créés depuis l’administration reçoivent un mot de passe temporaire aléatoire et doivent en choisir un.',
-        'demoAdmin'  => 'Agent administrateur',
+        'demoAdmin'  => 'Administrateur',
         'demoAgent'  => 'Agent',
-        'demoEmployee' => 'Employé',
+        'demoEmployee' => 'Demandeur',
     ],
 
     'forgot' => [
