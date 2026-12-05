@@ -2,8 +2,9 @@
 # TicketHub container entrypoint.
 #
 # 1. Waits for the database to accept connections.
-# 2. Writes/updates writable/.env from the Docker .env on every start (a mounted
-#    .env always wins and is never touched). See docker/env-sync.php.
+# 2. Writes/updates /etc/tickethub/.env (the app_config volume) from the Docker
+#    .env on every start (a mounted .env always wins and is never touched). See
+#    docker/env-sync.php.
 # 3. Runs pending migrations (php spark migrate --all).
 # 4. Hands over to the CMD (apache2-foreground, or the cron loop).
 #
@@ -28,6 +29,9 @@ DB_USER="${DB_USER:-tickethub}"
 DB_PASSWORD="${DB_PASSWORD:-}"
 
 log() { printf '[entrypoint] %s\n' "$*"; }
+
+# Where the generated .env lives (see write_env).
+CONFIG_DIR=/etc/tickethub
 
 # ---------------------------------------------------------------- wait for DB
 wait_for_db() {
@@ -59,18 +63,39 @@ write_env() {
         return
     fi
 
-    # The generated file lives on the shared app_writable volume, so it survives
-    # container re-creation and the app and cron containers read the SAME file
-    # (one encryption.key for both). Its managed keys — environment, address,
-    # proxies, database — are re-applied from the Docker .env on every start, so
-    # editing the Docker .env and running `docker compose up -d` takes effect.
-    SHARED_ENV=writable/.env
+    # The generated file lives on a volume shared by the app and cron containers,
+    # so it survives container re-creation and both read the SAME file (one
+    # encryption.key). Its managed keys — environment, address, proxies,
+    # database — are re-applied from the Docker .env on every start, so editing
+    # the Docker .env and running `docker compose up -d` takes effect.
+    #
+    # It lives in /etc/tickethub (the app_config volume), a root-owned directory
+    # the PHP user can read but not write. It used to sit in writable/, which
+    # belongs to www-data: the file itself was read-only, but owning the
+    # directory let PHP delete it and leave its own in its place (another
+    # database host, another encryption key) for the next start to pick up.
+    if mountpoint -q "$CONFIG_DIR"; then
+        chown root:www-data "$CONFIG_DIR"
+        chmod 750 "$CONFIG_DIR"
+        SHARED_ENV="$CONFIG_DIR/.env"
+        if [ ! -s "$SHARED_ENV" ] && [ -s writable/.env ]; then
+            # Upgrade from 1.1 or earlier: carry the existing file over, above
+            # all its encryption.key (stored secrets are unreadable without it).
+            # The old copy stays in writable/ in case of a rollback to an older image.
+            cp writable/.env "$SHARED_ENV"
+            log "moved the generated .env from writable/ to $CONFIG_DIR (the app_config volume)"
+        fi
+    else
+        SHARED_ENV=writable/.env
+        log "WARNING: $CONFIG_DIR is not a volume, so the generated .env stays in writable/, where the PHP user could replace it."
+        log "WARNING: add the app_config volume to the app and cron services, as in the current docker/compose.yaml."
+    fi
     umask 077
     php docker/env-sync.php "$SHARED_ENV"
     # Readable by PHP, writable only by root.
     chown root:www-data "$SHARED_ENV"
     chmod 640 "$SHARED_ENV"
-    ln -sf "$SHARED_ENV" .env
+    ln -sfn "$SHARED_ENV" .env
 }
 
 # ------------------------------------------------------------------ migrations
@@ -90,7 +115,8 @@ migrate
 # writable/ may be a fresh named volume: make sure the runtime dirs exist.
 mkdir -p writable/cache writable/logs writable/session writable/uploads writable/debugbar
 chown -R www-data:www-data writable
-# ...except the shared config, which PHP may read but never rewrite.
+# ...except a generated .env still kept there (no app_config volume, or the
+# pre-1.2 copy left for rollbacks), which PHP may read but never rewrite.
 if [ -f writable/.env ]; then
     chown root:www-data writable/.env
     chmod 640 writable/.env

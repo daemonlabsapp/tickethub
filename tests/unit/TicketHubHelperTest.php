@@ -159,4 +159,43 @@ final class TicketHubHelperTest extends CIUnitTestCase
         $this->assertStringNotContainsString('<strong>', $huge, 'over the size cap: plain escaped text');
         $this->assertSame('<p><strong>bold</strong> and <em>em</em></p>', th_markdown('**bold** and *em*'));
     }
+
+    public function testRequesterSeesRepliesAndStatusLinesOnly(): void
+    {
+        $this->assertTrue(th_requester_visible(['kind' => 'description', 'body' => 'x']));
+        $this->assertTrue(th_requester_visible(['kind' => 'reply', 'body' => 'x']));
+        $this->assertTrue(th_requester_visible(['kind' => 'system', 'body' => 'Status changed to Resolved']));
+        $this->assertTrue(th_requester_visible(['kind' => 'system', 'body' => 'Waiting on requester']));
+        $this->assertFalse(th_requester_visible(['kind' => 'note', 'body' => 'Status: internal']));
+        $this->assertFalse(th_requester_visible(['kind' => 'system', 'body' => 'Assigned to Devin Park']));
+        $this->assertFalse(th_requester_visible(['kind' => 'system', 'body' => 'Escalated by automation "P1"']));
+        $this->assertFalse(th_requester_visible(['kind' => 'something-new', 'body' => 'x']));
+    }
+
+    public function testRedirectTargetsResolveAgainstTheRequestUrl(): void
+    {
+        $base = 'https://idp.example.com/app/sso/metadata.xml';
+        $this->assertSame('https://other.example/x', th_resolve_relative_url($base, 'https://other.example/x'));
+        $this->assertSame('http://169.254.169.254/', th_resolve_relative_url($base, 'http://169.254.169.254/'));
+        $this->assertSame('https://cdn.example/m', th_resolve_relative_url($base, '//cdn.example/m'));
+        $this->assertSame('https://idp.example.com/v2/metadata', th_resolve_relative_url($base, '/v2/metadata'));
+        $this->assertSame('https://idp.example.com/app/sso/new.xml', th_resolve_relative_url($base, 'new.xml'));
+        $this->assertSame('https://idp.example.com:8443/m', th_resolve_relative_url('https://idp.example.com:8443/a', '/m'));
+    }
+
+    /** Refused before any DNS lookup or connection. */
+    public function testOutboundGetRefusesPlainHttpAndInternalHosts(): void
+    {
+        $plain = th_outbound_get('http://idp.example.com/metadata', true);
+        $this->assertNull($plain['status']);
+        $this->assertStringContainsString('https://', (string) $plain['error']);
+
+        $local = th_outbound_get('https://localhost/metadata', true);
+        $this->assertNull($local['status']);
+        $this->assertNotNull($local['error']);
+
+        $meta = th_outbound_get('https://169.254.169.254/latest/meta-data/', true);
+        $this->assertNull($meta['status']);
+        $this->assertStringContainsString('not allowed', (string) $meta['error']);
+    }
 }
