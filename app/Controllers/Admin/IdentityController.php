@@ -57,9 +57,10 @@ class IdentityController extends BaseController
         }
         $this->db->table('users')->where('id', $id)->update([
             'totp_secret' => null, 'totp_enabled_at' => null, 'totp_recovery' => null,
-            // Their remembered devices are no longer 2FA-backed; make them sign in fresh.
-            'remember_selector' => null, 'remember_validator' => null, 'remember_expires' => null,
         ]);
+        // Their sessions and remembered devices were 2FA-backed. A reset usually
+        // means a lost or stolen phone, so every one of them signs in fresh.
+        \App\Libraries\Users::signOutEverywhere($id);
         Audit::log('2fa.reset_by_admin', $u['email'] . ' by ' . $this->me['email'], $id);
         $this->toast('Two-factor reset for ' . $u['name'] . ' — they can enrol again at next sign-in');
 

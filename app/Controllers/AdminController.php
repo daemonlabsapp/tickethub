@@ -691,6 +691,14 @@ class AdminController extends BaseController
 
             return redirect()->to('/app/admin/integrations');
         }
+        // Every call made with the token is recorded as that person's. One
+        // administrator must not be able to act, and leave an audit trail, in
+        // another administrator's name.
+        if ($actsAs['role'] === 'Administrator' && (int) $actsAs['id'] !== (int) $this->me['id']) {
+            $this->toast('A token can act as you, or as an agent or supervisor, but not as another administrator', 'warn');
+
+            return redirect()->to('/app/admin/integrations');
+        }
 
         $expiresAt = null;
         $days      = trim((string) $this->request->getPost('expires_days'));
@@ -1055,6 +1063,10 @@ class AdminController extends BaseController
                 }
                 $on = ! (int) $row['active'];
                 $this->db->table($table)->where('id', $id)->update(['active' => (int) $on]);
+                if ($table === 'users' && ! $on) {
+                    // Reactivating later must not bring the old sessions or remembered devices back.
+                    \App\Libraries\Users::signOutEverywhere($id);
+                }
                 Audit::log('admin.toggle', $kind . ' "' . $row[$label] . '" → ' . ($on ? 'on' : 'off'));
                 $this->toast($row[$label] . ($on ? ' enabled' : ' disabled'), $on ? 'ok' : 'warn');
             }

@@ -26,8 +26,18 @@ number.
    port 80. Before 1.1 the image couldn't actually serve pages (see the
    CHANGELOG), so there's no data to migrate.
 
+   **Docker users coming from 1.1:** replace your `compose.yaml` with the new
+   [`docker/compose.yaml`](../docker/compose.yaml). It adds an `app_config`
+   volume for the generated `.env`, which the PHP user can no longer replace.
+   On the first start the existing file, encryption key included, is copied
+   there from `writable/`. The log says *moved the generated .env*. With the
+   old compose file everything still works, but every start logs a warning.
+   This is also a good moment to put the key into `ENCRYPTION_KEY` in the
+   Docker `.env` (see [backup.md](backup.md)).
+
 1. **Back up** the database and the `writable/` directory (attachments,
-   sessions, logs live there):
+   sessions, logs live there), and make sure the `encryption.key` from `.env`
+   is saved somewhere else too ([backup.md](backup.md) explains why):
 
    ```bash
    mysqldump -u tickethub -p tickethub > tickethub-$(date +%F).sql

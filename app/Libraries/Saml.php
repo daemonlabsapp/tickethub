@@ -155,10 +155,10 @@ class Saml
     }
 
     /**
-     * Validate the IdP's metadata certificate over TLS. The toolkit's own
-     * default is `validatePeer = false`; that is not a default we want for
-     * a call that ends with "and trust this certificate for every login
-     * from now on", so it is pinned to true here regardless of caller.
+     * Fetch and parse the IdP's metadata over verified TLS. The result ends
+     * in "trust this certificate for every login from now on", so the TLS
+     * peer is always verified (the toolkit's own fetcher defaults to not
+     * verifying it) and every redirect hop is checked like the first URL.
      *
      * @return array{entityId?: string, sso?: array, cert?: string}
      */
@@ -168,18 +168,31 @@ class Saml
             throw new \RuntimeException('the metadata URL must be https://.');
         }
         helper('tickethub');
-        if ($err = th_outbound_url_error($url)) {
-            throw new \RuntimeException('the metadata URL was refused: ' . $err);
+        // Fetched here, not by the toolkit's parseRemoteXML(): that one follows
+        // up to five redirects without checking where they go, so a public
+        // metadata URL could bounce the request to an internal address.
+        // th_outbound_get() checks and pins every hop, and requires https.
+        $res = th_outbound_get(trim($url), true);
+        if ($res['error'] !== null) {
+            throw new \RuntimeException('the metadata URL was refused: ' . $res['error']);
         }
-        $info = \OneLogin\Saml2\IdPMetadataParser::parseRemoteXML(
-            $url,
+        if ($res['status'] !== 200) {
+            throw new \RuntimeException('the metadata URL answered HTTP ' . (int) $res['status'] . '.');
+        }
+        $info = \OneLogin\Saml2\IdPMetadataParser::parseXML(
+            $res['body'],
             null,
             null,
             \OneLogin\Saml2\Constants::BINDING_HTTP_REDIRECT,
-            \OneLogin\Saml2\Constants::BINDING_HTTP_REDIRECT,
-            true // validatePeer — see note above
+            \OneLogin\Saml2\Constants::BINDING_HTTP_REDIRECT
         );
         $idp = $info['idp'] ?? [];
+        // A provider that publishes several signing keys (Entra ID always does,
+        // for rollover) comes back as x509certMulti instead of x509cert. The
+        // first is the one it signs with now.
+        if (empty($idp['x509cert']) && ! empty($idp['x509certMulti']['signing'][0])) {
+            $idp['x509cert'] = $idp['x509certMulti']['signing'][0];
+        }
         if (empty($idp['entityId']) || empty($idp['singleSignOnService']['url']) || empty($idp['x509cert'])) {
             throw new \RuntimeException('the metadata document is missing an entity ID, SSO URL or signing certificate.');
         }

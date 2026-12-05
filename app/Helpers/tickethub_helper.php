@@ -782,6 +782,21 @@ function th_kb_suggest(array $articles, string $q, int $limit = 3): array
 }
 
 /**
+ * Whether a requester may see this ticket message, in the portal or through
+ * the API. Private notes never; system lines only when they report the
+ * status ("Status changed…", "Waiting on…"). The rest (assignments, routing,
+ * escalations, automations, merges) is internal working detail.
+ */
+function th_requester_visible(array $m): bool
+{
+    return match ($m['kind'] ?? '') {
+        'description', 'reply' => true,
+        'system' => str_starts_with((string) $m['body'], 'Status') || str_starts_with((string) $m['body'], 'Waiting'),
+        default => false,
+    };
+}
+
+/**
  * Guard for admin-configurable outbound URLs (integration base URLs).
  * Blocks non-HTTP schemes and link-local / cloud-metadata addresses so a
  * hijacked admin session cannot turn an integration into an SSRF probe.
@@ -936,6 +951,100 @@ function th_outbound_post(string $url, string $body, array $headers, int $timeou
     curl_close($ch);
 
     return ['status' => $status, 'body' => $buffer, 'error' => $err];
+}
+
+/**
+ * GET an admin-supplied URL with the same guard as th_outbound_post: the
+ * address is checked and pinned (no DNS-rebinding window), and redirects are
+ * followed by hand, so each hop is checked again. A library that follows
+ * redirects itself would let a public URL bounce the request to an internal
+ * address or the cloud metadata service.
+ *
+ * Returns ['status' => int|null, 'body' => string, 'error' => string|null].
+ * With $httpsOnly, every hop must be https://.
+ */
+function th_outbound_get(string $url, bool $httpsOnly = false, int $maxBytes = 2_097_152, int $maxRedirects = 3, int $timeout = 10): array
+{
+    for ($hop = 0; $hop <= $maxRedirects; $hop++) {
+        if ($httpsOnly && ! preg_match('#^https://#i', $url)) {
+            return ['status' => null, 'body' => '', 'error' => 'Only https:// addresses are allowed' . ($hop ? ' (a redirect pointed elsewhere).' : '.')];
+        }
+        $error  = null;
+        $target = th_outbound_resolve($url, $error);
+        if (! $target) {
+            return ['status' => null, 'body' => '', 'error' => $error];
+        }
+        $pinIp    = str_contains($target['ip'], ':') ? '[' . $target['ip'] . ']' : $target['ip'];
+        $buffer   = '';
+        $tooBig   = false;
+        $location = null;
+        $ch       = curl_init($url);
+        curl_setopt_array($ch, [
+            CURLOPT_HTTPGET         => true,
+            CURLOPT_RESOLVE         => [$target['host'] . ':' . $target['port'] . ':' . $pinIp],
+            CURLOPT_FOLLOWLOCATION  => false,
+            CURLOPT_PROTOCOLS       => CURLPROTO_HTTP | CURLPROTO_HTTPS,
+            CURLOPT_SSL_VERIFYPEER  => true,
+            CURLOPT_SSL_VERIFYHOST  => 2,
+            CURLOPT_CONNECTTIMEOUT  => $timeout,
+            CURLOPT_TIMEOUT         => $timeout,
+            CURLOPT_RETURNTRANSFER  => false,
+            CURLOPT_HEADERFUNCTION  => static function ($ch, $line) use (&$location) {
+                if (stripos($line, 'Location:') === 0) {
+                    $location = trim(substr($line, 9));
+                }
+
+                return strlen($line);
+            },
+            CURLOPT_WRITEFUNCTION   => static function ($ch, $chunk) use (&$buffer, &$tooBig, $maxBytes) {
+                if (strlen($buffer) + strlen($chunk) > $maxBytes) {
+                    $tooBig = true;
+
+                    return 0; // abort the transfer
+                }
+                $buffer .= $chunk;
+
+                return strlen($chunk);
+            },
+        ]);
+        $ok     = curl_exec($ch);
+        $status = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+        $err    = curl_error($ch);
+        curl_close($ch);
+        if ($tooBig) {
+            return ['status' => $status ?: null, 'body' => '', 'error' => 'The response is larger than ' . (int) ($maxBytes / 1024) . ' KB.'];
+        }
+        if ($ok === false) {
+            return ['status' => null, 'body' => '', 'error' => $err];
+        }
+        if (in_array($status, [301, 302, 303, 307, 308], true) && $location) {
+            $url = th_resolve_relative_url($url, $location);
+            continue;
+        }
+
+        return ['status' => $status, 'body' => $buffer, 'error' => null];
+    }
+
+    return ['status' => null, 'body' => '', 'error' => 'Too many redirects.'];
+}
+
+/** An absolute URL for a Location header that may be relative to $base. */
+function th_resolve_relative_url(string $base, string $location): string
+{
+    if (preg_match('#^[a-z][a-z0-9+.-]*://#i', $location)) {
+        return $location;
+    }
+    $b      = parse_url($base);
+    $origin = $b['scheme'] . '://' . $b['host'] . (isset($b['port']) ? ':' . $b['port'] : '');
+    if (str_starts_with($location, '//')) {
+        return $b['scheme'] . ':' . $location;
+    }
+    if (str_starts_with($location, '/')) {
+        return $origin . $location;
+    }
+    $dir = preg_replace('#/[^/]*$#', '/', $b['path'] ?? '/');
+
+    return $origin . $dir . $location;
 }
 
 /** Render one admin-defined custom field (ticket_fields row) as a form control. */

@@ -7,7 +7,7 @@
 #
 # Go cross-compiles, so the builder runs natively and targets the requested
 # architecture (amd64/arm64) — no slow emulated compile.
-FROM --platform=$BUILDPLATFORM caddy:2.11.4-builder AS build
+FROM --platform=$BUILDPLATFORM caddy:2.11.4-builder@sha256:369218c81ca6d6af249981221b3a5c764d886dd5b058f51d144066de13f2418d AS build
 ARG TARGETOS
 ARG TARGETARCH
 RUN GOOS=$TARGETOS GOARCH=$TARGETARCH xcaddy build v2.11.4 \
@@ -15,7 +15,7 @@ RUN GOOS=$TARGETOS GOARCH=$TARGETARCH xcaddy build v2.11.4 \
     --with github.com/caddy-dns/azure@v0.6.0 \
     --with github.com/caddy-dns/route53@v1.6.2
 
-FROM caddy:2.11.4
+FROM caddy:2.11.4@sha256:0c994536bddb66445885237f1a5dcc1916bccea922661c76b4e9fc24061f9b52
 COPY --from=build /usr/bin/caddy /usr/bin/caddy
 COPY start.sh /usr/local/bin/tickethub-caddy
 RUN sed -i 's/\r$//' /usr/local/bin/tickethub-caddy && chmod 755 /usr/local/bin/tickethub-caddy

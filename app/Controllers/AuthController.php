@@ -248,6 +248,12 @@ class AuthController extends BaseController
 
                 return redirect()->to('/login');
             }
+            if ($user && empty($user['azure_oid']) && self::isLocalAdministrator($user)) {
+                Audit::log('sso.admin_link_refused', $email, (int) $user['id']);
+                $this->session->setFlashdata('error', 'That email belongs to a local administrator account. Sign in with its email and password instead.');
+
+                return redirect()->to('/login');
+            }
             // First successful sign-in binds this account to the directory object.
             if ($user && $azureOid !== '' && empty($user['azure_oid'])) {
                 $this->db->table('users')->where('id', $user['id'])->update(['azure_oid' => $azureOid]);
@@ -642,10 +648,31 @@ class AuthController extends BaseController
         }
 
         $update = $profile + ['auth_provider' => 'ldap', 'updated_at' => $now];
+        if (($user['auth_provider'] ?? 'local') !== 'ldap') {
+            // From now on the directory decides. The old local password must not
+            // quietly start working again if LDAP is ever switched off, when
+            // whoever was disabled in the directory would get back in with it.
+            $update['password_hash']        = password_hash(bin2hex(random_bytes(24)), PASSWORD_DEFAULT);
+            $update['must_change_password'] = 0;
+            $this->db->table('password_resets')->where('email', $user['email'])->delete();
+            Audit::log('ldap.linked', $user['email'], (int) $user['id']);
+        }
         $this->applyMappedRole($user, $mappedRole, $update, 'ldap');
         $this->db->table('users')->where('id', $user['id'])->update($update);
 
         return $this->db->table('users')->where('id', $user['id'])->get()->getRowArray();
+    }
+
+    /**
+     * A local Administrator is the break-glass account: an identity provider
+     * whose user happens to carry the same email never takes it over (LDAP has
+     * the same rule in provisionDirectoryUser). An admin account that was
+     * created or first linked through SSO is already bound and not affected.
+     */
+    private static function isLocalAdministrator(array $user): bool
+    {
+        return ($user['role'] ?? '') === 'Administrator'
+            && in_array($user['auth_provider'] ?? 'local', ['local', '', null], true);
     }
 
     /**
@@ -796,6 +823,12 @@ class AuthController extends BaseController
                 log_message('warning', '{p}: {email} is bound to another identity; refusing sign-in.', ['p' => $provider, 'email' => $email]);
                 Audit::log($provider . '.rebind_refused', $email, (int) $user['id']);
                 $this->session->setFlashdata('error', $label . ' failed: this account is linked to a different identity. Contact an administrator.');
+
+                return redirect()->to('/login');
+            }
+            if ($bound === '' && self::isLocalAdministrator($user)) {
+                Audit::log($provider . '.admin_link_refused', $email, (int) $user['id']);
+                $this->session->setFlashdata('error', 'That email belongs to a local administrator account. Sign in with its email and password instead.');
 
                 return redirect()->to('/login');
             }

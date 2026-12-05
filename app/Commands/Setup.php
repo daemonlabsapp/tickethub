@@ -2,6 +2,7 @@
 
 namespace App\Commands;
 
+use App\Libraries\Users;
 use CodeIgniter\CLI\BaseCommand;
 use CodeIgniter\CLI\CLI;
 
@@ -41,6 +42,16 @@ class Setup extends BaseCommand
         if ($email === '' || ! filter_var($email, FILTER_VALIDATE_EMAIL)) {
             CLI::error('A valid --email is required.');
             CLI::write('Usage: ' . $this->usage, 'yellow');
+
+            return EXIT_USER_INPUT;
+        }
+
+        // Exact match only: users.email's collation treats accented look-alikes
+        // as equal, and --force must never reset (and promote) a different
+        // person's account. See App\Libraries\Users.
+        if (! Users::byEmail($email) && Users::emailTaken($email)) {
+            CLI::error('An account with a look-alike of ' . $email . ' exists (accents or case differ). Nothing changed.');
+            CLI::write('Use the exact address of the account you mean.', 'yellow');
 
             return EXIT_USER_INPUT;
         }
@@ -92,7 +103,7 @@ class Setup extends BaseCommand
         $now  = date('Y-m-d H:i:s');
         $hash = password_hash($password, PASSWORD_DEFAULT);
 
-        $existing = $db->table('users')->where('email', $email)->get()->getRowArray();
+        $existing = Users::byEmail($email);
         if ($existing) {
             $db->table('users')->where('id', $existing['id'])->update([
                 'name' => $name, 'password_hash' => $hash, 'role' => 'Administrator', 'active' => 1,

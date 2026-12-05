@@ -1,7 +1,7 @@
 <?php
 
 /**
- * Brings the generated writable/.env in line with the Docker .env on every start,
+ * Brings the generated .env (/etc/tickethub/.env) in line with the Docker .env on every start,
  * so changing the domain, certificate mode, database or environment and running
  * `docker compose up -d` actually takes effect. (It used to be written once, on
  * first boot, and silently ignored every later change.)
@@ -18,6 +18,13 @@ declare(strict_types=1);
 require __DIR__ . '/../app/Libraries/EnvFile.php';
 
 use App\Libraries\EnvFile;
+
+// A refused value (say, a line break pasted into DB_PASSWORD) stops the start
+// with a readable message instead of a PHP stack trace.
+set_exception_handler(static function (Throwable $e): void {
+    fwrite(STDERR, '[entrypoint] cannot write the .env: ' . $e->getMessage() . " Check the Docker .env.\n");
+    exit(1);
+});
 
 $path = $argv[1] ?? '';
 if ($path === '') {

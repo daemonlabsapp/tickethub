@@ -122,7 +122,9 @@ What's running:
 - `cron`: the same image as `app`, looping over the [scheduled commands](#cron-jobs).
 
 Data lives in named volumes: `db_data` (the database), `app_writable`
-(attachments, sessions, logs) and `caddy_data` (certificates). To build the
+(attachments, sessions, logs), `app_config` (the generated settings,
+including the encryption key) and `caddy_data` (certificates). See
+[docs/backup.md](docs/backup.md) for what to back up. To build the
 images yourself from a clone:
 `cd docker && docker compose -f compose.yaml -f compose.build.yaml up -d --build`.
 
@@ -202,7 +204,10 @@ Copy `env.production.example` to `.env` and fill in the values. In short:
 12. **Inbound email webhook** (optional) — Admin → Email settings → Inbound.
     Your mail provider POSTs to `/api/inbound-email` with the
     `X-Inbound-Secret` header shown there.
-13. **Backups** — the MySQL database plus `writable/uploads/`.
+13. **Backups** — the database, `writable/uploads/`, and the
+    `encryption.key`, kept apart from the database dump. A restore without
+    that key loses every stored secret and locks out everyone with 2FA. See
+    [docs/backup.md](docs/backup.md).
 
 Sessions expire after 8 hours of inactivity. Changing or resetting a password
 signs out every other browser for that account.
@@ -246,7 +251,7 @@ Two ways to turn mail into tickets and replies:
 
 **Single sign-on (SAML 2.0).** Admin → Identity & 2FA → SAML: paste the identity provider's metadata URL and TicketHub imports the entity ID, SSO URL and signing certificate (fetched over HTTPS with certificate validation), or fill those three fields in by hand. Give the provider our metadata at `<base>/auth/saml/metadata`, or its ACS URL and entity ID directly. Every assertion must be signed — an unsigned or tampered response is rejected regardless of any other setting — and signature verification is done by the widely used `onelogin/php-saml` toolkit rather than by hand. The email comes from the NameID (emailAddress format) unless you map a specific attribute; optional role mapping works the same way as OIDC. Requires `composer install` (bundled in the Docker image already); the tab says so and disables itself if the package is missing.
 
-**LDAP / Active Directory.** Requires the php-ldap extension. Configure host, port, encryption, a read-only bind account, base DN and user filter (`{login}` is what was typed). On sign-in, unknown emails and directory-linked accounts are verified against the directory, profile attributes are synced, and `memberOf` can map roles. Local accounts keep local passwords; 2FA still applies.
+**LDAP / Active Directory.** Requires the php-ldap extension. Configure host, port, encryption, a read-only bind account, base DN and user filter (`{login}` is what was typed). On sign-in, unknown emails and directory-linked accounts are verified against the directory, profile attributes are synced, and `memberOf` can map roles. Local accounts keep local passwords; 2FA still applies. When an existing local account first signs in through the directory, its old local password is removed, so it can't come back into use if LDAP is turned off later. A local Administrator is never linked to a directory or SSO identity that has the same email; it stays the break-glass account and signs in with its password.
 
 **Notification preferences.** Account → Notifications: per-event email and in-app checkboxes, plus "Daily digest instead of instant email". The digest is sent by `php spark tickethub:digest` (schedule daily; `--dry-run` previews).
 <!-- /SECTION: identity -->

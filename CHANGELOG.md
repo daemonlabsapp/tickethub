@@ -28,6 +28,9 @@ Upgrade notes for operators live in [docs/UPGRADING.md](docs/UPGRADING.md).
 
 ### Fixed
 
+- **SAML metadata import from Entra ID** failed with "missing … signing
+  certificate", because Entra publishes several signing keys. The import now
+  takes the one Entra currently signs with.
 - **Debug toolbar errors in development**, caused by 1.1.0 enabling
   CodeIgniter's restricted Parser mode. TicketHub uses no Parser templates,
   so the option is back to the framework default.
@@ -69,6 +72,57 @@ Upgrade notes for operators live in [docs/UPGRADING.md](docs/UPGRADING.md).
   data volume, which holds the CA's private key. It now gets only the public
   root certificate, through a separate volume. The admin page and
   docs/https.md explain what installing that root on every computer means.
+- **Turning on 2FA signs you out everywhere else**, and so does an
+  administrator resetting someone's 2FA. Before, sessions that were already
+  open stayed signed in without a second factor. Deactivating an account (in
+  the Admin area or through the API) now also ends its sessions and
+  remembered devices for good, so reactivating it later doesn't bring them
+  back.
+- **A local password doesn't outlive the move to LDAP.** When an existing
+  local account first signs in through the directory, its local password is
+  removed. Before, it would start working again if LDAP was turned off, even
+  for someone the directory had disabled.
+- **Local administrators stay local.** OIDC, SAML and Entra ID no longer link
+  an identity to an existing local Administrator just because the email
+  matches (LDAP already refused). That account is the way back in when SSO
+  breaks, and someone who can create users at the identity provider could
+  otherwise take it over. Administrators created through SSO, or already
+  linked, are unaffected. To use SSO yourself, sign in to a separate account.
+- **An API token can't act as another administrator.** An administrator can
+  create tokens that act as themselves, an agent or a supervisor. Tokens that
+  already act as another administrator keep working; review them under
+  Admin → Integrations.
+- **Requester API tokens see what the portal shows.** Before, they also got
+  internal system lines (assignments, routing, escalations, automations).
+- **`tickethub:setup --force` matches the exact email.** An account whose
+  address differs only by accents or case is no longer reset and promoted
+  in its place; the command stops and says so.
+- **SAML metadata import checks every redirect.** The metadata URL was
+  checked, but the SAML library then followed up to five redirects anywhere,
+  including internal addresses. TicketHub now fetches the document itself,
+  checks and pins every hop, and requires HTTPS throughout.
+- **`.env` values can't contain line breaks.** One could end the line and
+  add settings of its own. `tickethub:url` and the Docker start refuse such a
+  value with a message.
+- **Docker: the generated `.env` moved to its own volume.** It now lives in
+  `app_config` (`/etc/tickethub`), where the PHP user can read it but can't
+  replace it. In `writable/`, the file itself was read-only, but the PHP user
+  owned the directory and could swap in a file of its own: another database
+  host or another encryption key. On the first start, the existing file is
+  copied over with its encryption key. **Use the new
+  [`docker/compose.yaml`](docker/compose.yaml)**, which adds the volume. With
+  the old one, everything keeps working but the log warns at every start.
+- **Docker: PHP no longer announces its version** (`expose_php` is off).
+- **Supply chain:** the CI workflow's actions are pinned to commit hashes,
+  the base images to digests (Dependabot keeps both current, weekly).
+  Published images carry an SBOM and build provenance. Dependabot security
+  updates are on for the repository.
+
+### Documentation
+
+- **[docs/backup.md](docs/backup.md)**: what to back up (the database,
+  attachments and the encryption key), why the key has to be kept separately,
+  and how to restore, for manual and Docker installs.
 
 ## [1.1.0] - 2026-12-01
 

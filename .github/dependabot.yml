@@ -37,10 +37,13 @@ updates:
       actions:
         patterns: ["*"]
 
+  # Base images are pinned by digest (the tag alone can be moved), so this is
+  # what brings in their security rebuilds: weekly, for both Dockerfiles.
   - package-ecosystem: docker
-    directory: "/"
+    directories: ["/", "/docker/caddy"]
     schedule:
-      interval: monthly
+      interval: weekly
+      day: monday
     labels: ["dependencies", "docker"]
     ignore:
       # The PHP line the image ships (8.4) is a deliberate choice, tested in

@@ -69,6 +69,29 @@ final class SiteAddressTest extends CIUnitTestCase
         }
     }
 
+    /** A line break inside a value would end the line and smuggle in settings of its own. */
+    public function testEnvFileRefusesValuesThatWouldAddLines(): void
+    {
+        $env = EnvFile::open($this->dir . '/.env');
+        foreach (["db\nencryption.key = hex2bin:00", "x\r\napp.baseURL = https://evil.example/", "nul\0byte"] as $bad) {
+            try {
+                $env->set('database.default.password', $bad);
+                $this->fail('accepted ' . json_encode($bad));
+            } catch (\InvalidArgumentException) {
+                $this->assertNull($env->get('database.default.password'));
+            }
+        }
+        foreach (['bad key', "k\n", '=x', ''] as $badKey) {
+            try {
+                $env->set($badKey, 'v');
+                $this->fail('accepted key ' . json_encode($badKey));
+            } catch (\InvalidArgumentException) {
+                $this->addToAssertionCount(1);
+            }
+        }
+        $this->assertSame("\n", $env->contents(), 'nothing was written');
+    }
+
     public function testEnvFileKeepsEverythingElseAndReplacesInPlace(): void
     {
         $path = $this->dir . '/.env';

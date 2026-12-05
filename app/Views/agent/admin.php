@@ -549,7 +549,7 @@ $orgSelect = static function (?int $current) use ($orgs) {
             . '<input name="name" required placeholder="What will use this? e.g. Monitoring bridge" class="flex-1 min-w-[220px] h-8 px-2.5 rounded-lg border border-line text-[12.5px] placeholder:text-faint focus:border-brand">'
             . '<select name="user_id" required title="The token acts as this person" class="h-8 px-2 rounded-lg border border-line bg-white text-[12.5px] min-w-[180px]">'
             . '<option value="">Acts as…</option>'
-            . implode('', array_map(static fn ($a) => (int) $a['active']
+            . implode('', array_map(static fn ($a) => (int) $a['active'] && ($a['role'] !== 'Administrator' || (int) $a['id'] === (int) $me['id'])
                 ? '<option value="' . (int) $a['id'] . '"' . ((int) $a['id'] === (int) $me['id'] ? ' selected' : '') . '>' . esc($a['name']) . ' · ' . esc($a['role']) . '</option>'
                 : '', $agents))
             . '</select>'

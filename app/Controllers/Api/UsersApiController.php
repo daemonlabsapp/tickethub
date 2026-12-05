@@ -177,6 +177,10 @@ class UsersApiController extends ApiController
         }
         $upd['updated_at'] = date('Y-m-d H:i:s');
         $this->db->table('users')->where('id', $id)->update($upd);
+        if (($upd['active'] ?? null) === 0 && (int) $u['active'] === 1) {
+            // Reactivating later must not bring the old sessions or remembered devices back.
+            \App\Libraries\Users::signOutEverywhere($id);
+        }
         Audit::log('api.user_updated', $u['email'] . ' (' . implode(', ', array_keys($upd)) . ')');
 
         return $this->ok($this->shape($this->db->table('users')->where('id', $id)->get()->getRowArray()));

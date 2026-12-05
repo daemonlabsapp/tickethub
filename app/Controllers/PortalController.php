@@ -175,7 +175,7 @@ class PortalController extends CatalogController
         $messages = $this->db->table('ticket_messages')->where('ticket_id', $t['id'])
             ->whereIn('kind', ['description', 'reply', 'system'])->orderBy('created_at')->orderBy('id')->get()->getResultArray();
         // Portal hides private notes and internal system chatter beyond status changes.
-        $messages = array_values(array_filter($messages, static fn ($m) => $m['kind'] !== 'system' || str_starts_with($m['body'], 'Status') || str_starts_with($m['body'], 'Waiting')));
+        $messages = array_values(array_filter($messages, 'th_requester_visible'));
 
         return view('portal/ticket', $this->portalShared() + [
             'title' => $t['code'], 'pnav' => 'mytickets', 't' => $t, 'messages' => $messages,

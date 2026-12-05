@@ -147,9 +147,11 @@ class AccountController extends BaseController
             'totp_recovery'   => json_encode(Totp::hashRecovery($codes)),
         ]);
         $this->session->remove('totp_pending_secret');
-        // A remembered device was trusted before 2FA existed; make it sign in
-        // again (with a code) rather than keep skipping the second factor.
+        // Other sessions and remembered devices were trusted before 2FA existed;
+        // make them sign in again (with a code). Someone who knew the password
+        // and is already signed in elsewhere is exactly who this should shut out.
         $this->invalidateOtherSessions();
+        $this->bumpSessionEpoch();
         $this->session->setFlashdata('recovery_codes', $codes);
         Audit::log('2fa.enabled', $this->me['email']);
         $this->toast('Two-factor authentication is on');

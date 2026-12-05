@@ -62,6 +62,21 @@ class Users
         return $policy === 'agents' && in_array($user['role'] ?? '', ['Supervisor', 'Agent'], true);
     }
 
+    /**
+     * Sign this account out on every device: bump users.session_epoch (live
+     * sessions end on their next request, see App\Filters\SessionEpoch) and
+     * forget remembered devices. For changes made *to* someone's account by
+     * someone else (deactivation, an admin 2FA reset). A person changing their
+     * own credentials keeps the current session instead; see AccountController.
+     */
+    public static function signOutEverywhere(int $userId): void
+    {
+        db_connect()->table('users')->where('id', $userId)
+            ->set('session_epoch', 'session_epoch + 1', false)
+            ->set(['remember_selector' => null, 'remember_validator' => null, 'remember_expires' => null])
+            ->update();
+    }
+
     /** True when any account collides with this address under the column collation (look-alikes included). */
     public static function emailTaken(string $email): bool
     {
