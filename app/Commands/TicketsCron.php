@@ -65,7 +65,7 @@ class TicketsCron extends BaseCommand
             }
             if (ImapMail::configured()) {
                 try {
-                    $actions = array_merge($actions, ImapMail::poll());
+                    $actions = array_merge($actions, ImapMail::poll(throw: true));
                 } catch (Throwable $e) {
                     log_message('error', 'IMAP poll failed: {msg}', ['msg' => $e->getMessage()]);
                     $actions[] = 'IMAP poll failed: ' . $e->getMessage();

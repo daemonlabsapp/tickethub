@@ -6,6 +6,7 @@ namespace Tests\Feature;
 
 use App\Libraries\GraphToken;
 use App\Libraries\ImapMail;
+use App\Libraries\Mail\ImapException;
 use App\Libraries\Mailer;
 use App\Libraries\Settings;
 use CodeIgniter\Test\StreamFilterTrait;
@@ -145,6 +146,18 @@ final class CommandsTest extends FeatureTestCase
 
         $this->assertSame(EXIT_ERROR, $this->spark('tickets:cron'));
         $this->assertStringContainsString('IMAP poll failed: mailbox unreachable', $this->cliOutput());
+    }
+
+    public function testCronExitsNonZeroWhenTheMailboxRefusesTheSignIn(): void
+    {
+        Settings::saveMany(['imap_enabled' => '1', 'imap_host' => 'imap.example.com', 'imap_username' => 'desk', 'imap_password' => 'secret']);
+        ImapMail::$connector = static function (): never {
+            throw new ImapException('LOGIN failed');
+        };
+
+        $this->assertSame(EXIT_ERROR, $this->spark('tickets:cron'));
+        $this->assertStringContainsString('IMAP poll failed: LOGIN failed', $this->cliOutput());
+        $this->assertSame(['IMAP error: LOGIN failed'], ImapMail::poll(), 'Admin → Fetch now still gets a line');
     }
 
     // ------------------------------------------------------- tickethub:webhooks

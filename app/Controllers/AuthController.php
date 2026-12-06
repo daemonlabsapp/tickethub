@@ -4,6 +4,7 @@ namespace App\Controllers;
 
 use App\Libraries\Audit;
 use App\Libraries\Branding;
+use App\Libraries\Groups;
 use App\Libraries\Ldap;
 use App\Libraries\Mailer;
 use App\Libraries\Oidc;
@@ -281,7 +282,7 @@ class AuthController extends BaseController
                 'name'          => $name, 'email' => $email,
                 'password_hash' => password_hash(bin2hex(random_bytes(24)), PASSWORD_DEFAULT),
                 'role'          => $role, 'title' => $role === 'Requester' ? 'Employee' : 'Support Analyst',
-                'group_id'      => $role === 'Requester' ? null : ((int) Settings::get('default_group_id', '1') ?: null),
+                'group_id'      => $role === 'Requester' ? null : Groups::defaultId(),
                 'color'         => ['brand', 'ink', 'violet', 'signal'][random_int(0, 3)],
                 'active'        => 1, 'azure_oid' => $azureOid ?: null,
                 'created_at'    => $now, 'updated_at' => $now,
@@ -300,7 +301,7 @@ class AuthController extends BaseController
             } else {
                 $update = ['role' => $mappedRole, 'updated_at' => date('Y-m-d H:i:s')];
                 if ($mappedRole !== 'Requester' && empty($user['group_id'])) {
-                    $update['group_id'] = (int) Settings::get('default_group_id', '1') ?: null;
+                    $update['group_id'] = Groups::defaultId();
                 }
                 $this->db->table('users')->where('id', $user['id'])->update($update);
                 Audit::log('sso.role_mapped', $email . ' ' . $user['role'] . ' → ' . $mappedRole, (int) $user['id']);
@@ -641,7 +642,7 @@ class AuthController extends BaseController
                 'name'          => $email, 'email' => $email,
                 'password_hash' => password_hash(bin2hex(random_bytes(24)), PASSWORD_DEFAULT),
                 'role'          => $role, 'title' => $role === 'Requester' ? 'Employee' : 'Support Analyst',
-                'group_id'      => $role === 'Requester' ? null : ((int) Settings::get('default_group_id', '1') ?: null),
+                'group_id'      => $role === 'Requester' ? null : Groups::defaultId(),
                 'color'         => ['brand', 'ink', 'violet', 'signal'][random_int(0, 3)],
                 'active'        => 1, 'auth_provider' => 'ldap',
                 'created_at'    => $now, 'updated_at' => $now,
@@ -702,7 +703,7 @@ class AuthController extends BaseController
         }
         $update['role'] = $mappedRole;
         if ($mappedRole !== 'Requester' && empty($user['group_id'])) {
-            $update['group_id'] = (int) Settings::get('default_group_id', '1') ?: null;
+            $update['group_id'] = Groups::defaultId();
         }
         Audit::log($source . '.role_mapped', $user['email'] . ' ' . $user['role'] . ' → ' . $mappedRole, (int) $user['id']);
     }
@@ -893,7 +894,7 @@ class AuthController extends BaseController
                 'name'          => mb_substr($name, 0, 100), 'email' => $email,
                 'password_hash' => password_hash(bin2hex(random_bytes(24)), PASSWORD_DEFAULT),
                 'role'          => $role, 'title' => $role === 'Requester' ? 'Employee' : 'Support Analyst',
-                'group_id'      => $role === 'Requester' ? null : ((int) Settings::get('default_group_id', '1') ?: null),
+                'group_id'      => $role === 'Requester' ? null : Groups::defaultId(),
                 'color'         => ['brand', 'ink', 'violet', 'signal'][random_int(0, 3)],
                 'active'        => 1, 'auth_provider' => $provider,
                 'created_at'    => $now, 'updated_at' => $now,

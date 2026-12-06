@@ -314,9 +314,11 @@ class PortalController extends CatalogController
      */
     public function search()
     {
-        $q = mb_strtolower(trim((string) $this->request->getGet('q')));
+        $raw  = trim((string) $this->request->getGet('q'));
+        $q    = mb_strtolower($raw);
+        $page = ! $this->request->isAJAX();   // the form submitted without JavaScript
         if ($q === '') {
-            return $this->response->setBody('');
+            return $page ? redirect()->to('/portal') : $this->response->setBody('');
         }
         $arts = array_values(array_filter(
             $this->db->table('articles')->where('status', 'Published')->get()->getResultArray(),
@@ -332,9 +334,16 @@ class PortalController extends CatalogController
             ->groupStart()->like('code', $q)->orLike('subject', $q)->groupEnd()
             ->orderBy('updated_at', 'DESC')->limit(3)->get()->getResultArray();
 
-        return view('portal/_search_results', [
-            'arts' => array_slice($arts, 0, 4), 'items' => array_slice($items, 0, 3), 'q' => $q, 'tickets' => $tickets,
-        ]);
+        $results = [
+            'arts' => array_slice($arts, 0, 4), 'items' => array_slice($items, 0, 3), 'q' => $raw, 'tickets' => $tickets,
+        ];
+        if ($page) {
+            return view('portal/search', $this->portalShared() + $results + [
+                'title' => lang('Portal.search.title'), 'pnav' => 'home',
+            ]);
+        }
+
+        return view('portal/_search_results', $results);
     }
 
     // ---------- Markdown editor (portal reply box) ----------

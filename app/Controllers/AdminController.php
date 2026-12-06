@@ -5,6 +5,7 @@ namespace App\Controllers;
 use App\Libraries\Audit;
 use App\Libraries\AutomationEngine;
 use App\Libraries\GraphMail;
+use App\Libraries\Groups;
 use App\Libraries\ImapMail;
 use App\Libraries\Mail\ImapClient;
 use App\Libraries\Mailer;
@@ -187,7 +188,7 @@ class AdminController extends BaseController
             'name'          => $p['name'], 'email' => strtolower(trim($p['email'])),
             'password_hash' => password_hash($temp, PASSWORD_DEFAULT),
             'role'          => in_array($p['role'] ?? '', ['Agent', 'Supervisor', 'Administrator'], true) ? $p['role'] : 'Agent',
-            'title'         => ($p['title'] ?? '') ?: 'Support Analyst', 'group_id' => (int) ($p['group_id'] ?? 0),
+            'title'         => ($p['title'] ?? '') ?: 'Support Analyst', 'group_id' => Groups::existing((int) ($p['group_id'] ?? 0)) ?? Groups::defaultId(),
             'color'         => 'violet', 'active' => 1, 'must_change_password' => 1,
             'created_at'    => $now, 'updated_at' => $now,
         ]);
@@ -214,7 +215,7 @@ class AdminController extends BaseController
         $this->db->table('users')->where('id', $id)->update([
             'name'       => $p['name'], 'title' => ($p['title'] ?? '') ?: $u['title'],
             'role'       => in_array($p['role'] ?? '', ['Agent', 'Supervisor', 'Administrator'], true) ? $p['role'] : $u['role'],
-            'group_id'   => (int) ($p['group_id'] ?? 0) ?: $u['group_id'],
+            'group_id'   => Groups::existing((int) ($p['group_id'] ?? 0)) ?? $u['group_id'],
             'updated_at' => date('Y-m-d H:i:s'),
         ]);
         Audit::log('admin.agent_updated', $u['email'] . ' → role ' . ($p['role'] ?? $u['role']));
@@ -437,6 +438,7 @@ class AdminController extends BaseController
             'name'     => $p['name'], 'description' => ($p['description'] ?? '') ?: '—',
             'hours_id' => (int) ($p['hours_id'] ?? 1),
         ]);
+        Audit::log('admin.group_added', $p['name']);
         $this->toast(lang('Admin.msg.groups.created'));
 
         return redirect()->to('/app/admin/groups');
@@ -548,6 +550,7 @@ class AdminController extends BaseController
             'resolution' => ($p['resolution'] ?? '') ?: '8 hours',
             'hours'      => $p['hours'] ?? 'Business hours', 'escalation' => ($p['escalation'] ?? '') ?: 'None', 'active' => 1,
         ] + $this->slaPriority($p));
+        Audit::log('admin.sla_added', $p['name']);
         $this->toast(lang('Admin.msg.sla.created'));
 
         return redirect()->to('/app/admin/sla');
@@ -701,6 +704,7 @@ class AdminController extends BaseController
             'agents'   => isset($p['agents']) ? 1 : 0, 'portal' => isset($p['portal']) ? 1 : 0,
             'options'  => $this->fieldOptions(),
         ]);
+        Audit::log('admin.field_added', $p['label']);
         $this->toast(lang('Admin.msg.fields.added'));
 
         return redirect()->to('/app/admin/fields');
@@ -853,6 +857,7 @@ class AdminController extends BaseController
                 'agents'   => isset($p['agents']) ? 1 : 0, 'portal' => isset($p['portal']) ? 1 : 0,
                 'options'  => $this->fieldOptions(),
             ]);
+            Audit::log('admin.field_updated', $p['label']);
             $this->toast(lang('Admin.msg.fields.updated'));
         }
 
@@ -861,9 +866,16 @@ class AdminController extends BaseController
 
     public function deleteField(int $id)
     {
+        $field = $this->db->table('ticket_fields')->where('id', $id)->get()->getRowArray();
+        if (! $field) {
+            return redirect()->to('/app/admin/fields');
+        }
         // Remove stored answers too, rather than leaving them orphaned.
+        $this->db->transStart();
         $this->db->table('ticket_field_values')->where('field_id', $id)->delete();
         $this->db->table('ticket_fields')->where('id', $id)->delete();
+        $this->db->transComplete();
+        Audit::log('admin.field_deleted', $field['label']);
         $this->toast(lang('Admin.msg.fields.deleted'), 'bad');
 
         return redirect()->to('/app/admin/fields');
@@ -1129,6 +1141,7 @@ class AdminController extends BaseController
             'subject' => $p['subject'],
             'body'    => $p['body'] ?? '',
         ]);
+        Audit::log('admin.template_updated', $tpl['name']);
         $this->toast(lang('Admin.msg.email.saved', [$tpl['name']]));
 
         return redirect()->to('/app/admin/email');
