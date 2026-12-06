@@ -13,6 +13,10 @@ use CodeIgniter\CLI\CLI;
  *
  * Schedule it alongside tickets:cron (every 1-5 minutes). tickets:cron can
  * also call \App\Libraries\Webhooks::retryDue() directly.
+ *
+ * Overlapping runs are safe: each delivery is claimed with a short lease
+ * (Webhooks::LEASE) in one conditional UPDATE before it is sent, so only one
+ * run sends it, and a run that dies mid-send frees it when the lease expires.
  */
 class WebhooksRetry extends BaseCommand
 {

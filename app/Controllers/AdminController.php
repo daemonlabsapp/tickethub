@@ -446,6 +446,17 @@ class AdminController extends BaseController
         return redirect()->to('/app/admin/groups');
     }
 
+    /** The policy's priority (see App\Libraries\SlaPolicy), or none: matched by name. */
+    private function slaPriority(array $p): array
+    {
+        if (! $this->db->fieldExists('priority', 'slas')) {
+            return [];
+        }
+        $priority = (string) ($p['priority'] ?? '');
+
+        return ['priority' => array_key_exists($priority, TH_PRIORITY) ? $priority : null];
+    }
+
     public function addSla()
     {
         $p = $this->request->getPost();
@@ -458,7 +469,7 @@ class AdminController extends BaseController
             'name' => $p['name'], 'first_response' => ($p['first_response'] ?? '') ?: '1 hour',
             'resolution' => ($p['resolution'] ?? '') ?: '8 hours',
             'hours' => $p['hours'] ?? 'Business hours', 'escalation' => ($p['escalation'] ?? '') ?: 'None', 'active' => 1,
-        ]);
+        ] + $this->slaPriority($p));
         $this->toast('Policy created');
 
         return redirect()->to('/app/admin/sla');
@@ -474,7 +485,7 @@ class AdminController extends BaseController
                 'name' => $p['name'], 'first_response' => ($p['first_response'] ?? '') ?: '1 hour',
                 'resolution' => ($p['resolution'] ?? '') ?: '8 hours', 'hours' => $p['hours'] ?? 'Business hours',
                 'escalation' => ($p['escalation'] ?? '') ?: 'None',
-            ]);
+            ] + $this->slaPriority($p));
             Audit::log('admin.sla_updated', $p['name']);
             $this->toast('Policy updated');
         }

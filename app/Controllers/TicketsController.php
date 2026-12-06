@@ -3,6 +3,7 @@
 namespace App\Controllers;
 
 use App\Libraries\TicketIntake;
+use App\Libraries\TicketValues;
 
 class TicketsController extends BaseController
 {
@@ -274,6 +275,14 @@ class TicketsController extends BaseController
 
             return redirect()->back();
         }
+        // Closed lists: these values end up in class names, filters and reports.
+        // Omitted fields still get the defaults.
+        [$values, $badField] = TicketValues::resolve($p);
+        if ($badField !== null) {
+            $this->toast(ucfirst(TicketValues::message($badField)), 'warn');
+
+            return redirect()->back()->withInput();
+        }
         $t = $this->createTicket([
             'subject' => $p['subject'], 'body' => $p['body'],
             'requester_id' => $requesterId,
@@ -281,8 +290,8 @@ class TicketsController extends BaseController
             // get the default, not a 500.
             'agent_id' => $agentId,
             'group_id' => $groupId,
-            'priority' => $p['priority'] ?? 'Medium', 'type' => $p['type'] ?? 'Incident',
-            'category' => $p['category'] ?? 'Software', 'source' => $p['source'] ?? 'Portal',
+            'priority' => $values['priority'], 'type' => $values['type'],
+            'category' => $values['category'], 'source' => $values['source'],
             'attachments' => $this->storeUploads(),
         ]);
         $this->saveCustomFields((int) $t['id'], 'agents');
@@ -313,14 +322,8 @@ class TicketsController extends BaseController
         $linkedAssets = $assetIds ? $this->db->table('assets')->whereIn('id', $assetIds)->get()->getResultArray() : [];
         $allAssets = $this->db->table('assets')->orderBy('name')->get()->getResultArray();
         $requesterCount = $this->db->table('tickets')->where('requester_id', $t['requester_id'])->countAllResults();
-        $slas = $this->db->table('slas')->get()->getResultArray();
-        $slaName = 'Default policy';
-        foreach ($slas as $s) {
-            if (str_contains($s['name'], $t['priority'])) {
-                $slaName = $s['name'];
-                break;
-            }
-        }
+        // Same policy th_sla_targets() takes the targets from.
+        $slaName = \App\Libraries\SlaPolicy::forPriority((string) $t['priority'])['name'] ?? 'Default policy';
 
         $links = $this->ticketLinks((int) $t['id']);
         $timeEntries = $this->db->query(
@@ -366,7 +369,11 @@ class TicketsController extends BaseController
             'approval' => $approval, 'approvalHistory' => $approvalHistory, 'watchers' => $watchers,
             'timeEntries' => $timeEntries, 'links' => $links,
             'timeTotal' => array_sum(array_column($timeEntries, 'minutes')),
-            'canDecide' => in_array($this->me['role'] ?? '', ['Administrator', 'Supervisor'], true),
+            // No Approve/Reject buttons for someone the decision would refuse
+            // (not a supervisor, or the request is theirs / was raised by them).
+            'canDecide' => $approval
+                ? \App\Libraries\Approvals::decisionProblem($this->me, $t, $approval) === null
+                : in_array($this->me['role'] ?? '', \App\Libraries\Approvals::DECIDER_ROLES, true),
             'canTemplate' => in_array($this->me['role'] ?? '', ['Administrator', 'Supervisor'], true) && $this->db->tableExists('ticket_templates'),
             'cannedScoped' => $this->db->fieldExists('scope', 'canned_responses'),
             't' => $t, 'messages' => $messages, 'tasks' => $tasks,
@@ -941,9 +948,11 @@ class TicketsController extends BaseController
 
             return redirect()->to('/app/tickets/' . $code);
         }
-        // Same rule as change approvals: nobody signs off their own request.
-        if ((int) $t['requester_id'] === (int) $this->me['id']) {
-            $this->toast('You cannot decide an approval on your own request — another supervisor or administrator must', 'warn');
+        // Same rule as change approvals: nobody signs off a request that is for
+        // them or that they raised on someone else's behalf.
+        if ($problem = \App\Libraries\Approvals::decisionProblem($this->me, $t, $ap)) {
+            \App\Libraries\Audit::log('approval.self_decision_refused', $t['code']);
+            $this->toast($problem, 'warn');
 
             return redirect()->to('/app/tickets/' . $code);
         }

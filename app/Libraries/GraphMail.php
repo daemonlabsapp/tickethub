@@ -71,12 +71,20 @@ class GraphMail
             }
             $json = json_decode((string) $res->getBody(), true) ?: [];
             foreach ($json['value'] ?? [] as $a) {
-                // Only real file attachments; skip inline images and item attachments.
-                if (($a['@odata.type'] ?? '') !== '#microsoft.graph.fileAttachment' || ! empty($a['isInline'])) {
+                // Only real file attachments. Inline images (signatures, logos) are
+                // skipped quietly; anything else that is not kept is noted on the ticket.
+                if (! empty($a['isInline'])) {
+                    continue;
+                }
+                if (($a['@odata.type'] ?? '') !== '#microsoft.graph.fileAttachment') {
+                    TicketIntake::refuseAttachment((string) ($a['name'] ?? 'attachment'), 'attached Outlook items are not supported');
+
                     continue;
                 }
                 $bytes = base64_decode((string) ($a['contentBytes'] ?? ''), true);
                 if ($bytes === false || $bytes === '') {
+                    TicketIntake::refuseAttachment((string) ($a['name'] ?? 'attachment'), $bytes === '' ? 'empty file' : 'could not be read');
+
                     continue;
                 }
                 if ($stored = TicketIntake::storeRawAttachment((string) ($a['name'] ?? 'attachment'), $bytes)) {

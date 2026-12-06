@@ -53,15 +53,18 @@ no queue workers, no Composer at runtime. Clone it, point a web server at
 - **Automations** — event- and time-based rules: auto-close, nudges,
   escalation, notifications.
 - **Email** — SMTP notifications with editable templates, Microsoft 365
-  mailbox polling (Graph), a generic inbound webhook, threading, daily digest.
+  mailbox polling (Graph), an inbound JSON webhook (provider webhooks need a
+  small relay), threading, daily digest.
 - **Portal** — raise and follow tickets, reply, rate, browse KB and catalog,
   announcements.
 - **Identity** — local accounts with strong-password rules, Microsoft Entra ID,
   generic OIDC, LDAP/Active Directory, TOTP two-factor with recovery codes.
 - **Integration** — bearer-token JSON API scoped to a user, signed outbound
-  webhooks with retries, organizations for multi-tenant scoping.
+  webhooks with retries, organizations to group people (label, email-domain
+  auto-assign, ticket-list filter; not a tenant or access boundary).
 - **Agent comfort** — canned responses, Markdown, ticket templates and
-  recurring tickets, notification centre, dark mode, translatable UI.
+  recurring tickets, notification centre, dark mode, translatable UI
+  (English and French for the portal and ticket screens).
 - **Operations** — data retention, `tickethub:setup`, production `.env`
   template, Docker image and Compose stack, CI, PHPUnit feature suite.
 
@@ -201,9 +204,11 @@ Copy `env.production.example` to `.env` and fill in the values. In short:
     mapping, add the **groups claim** to the ID token in the app's *Token
     configuration* and paste the object ids of your agent and administrator
     groups.
-12. **Inbound email webhook** (optional) — Admin → Email settings → Inbound.
-    Your mail provider POSTs to `/api/inbound-email` with the
-    `X-Inbound-Secret` header shown there.
+12. **Inbound email webhook** (optional) — Admin → Email settings →
+    *Inbound email → tickets*. Something you run POSTs TicketHub's JSON
+    format to `/api/inbound-email` with the `X-Inbound-Secret` header shown
+    there; a mail provider's own inbound webhook needs a small relay (see
+    [Inbound email](#inbound-email)).
 13. **Backups** — the database, `writable/uploads/`, and the
     `encryption.key`, kept apart from the database dump. A restore without
     that key loses every stored secret and locks out everyone with 2FA. See
@@ -223,7 +228,7 @@ is set. Environment-level settings (URL, database, environment) live in
 
 Admin → **Email settings**: host, port, encryption, credentials, from
 address, and a test-send button. Notification templates (new ticket, reply,
-status change, SLA warning, …) are editable under Admin → **Templates**, and
+status change, SLA warning, …) are editable under Admin → **Email templates**, and
 each user can tune what they receive under their account preferences. When
 SMTP is not configured, mail is skipped and logged rather than failing.
 
@@ -236,9 +241,34 @@ Two ways to turn mail into tickets and replies:
   `Mail.ReadWrite`; `tickets:cron` polls it. Replies are threaded by
   message id; a reply to a closed ticket reopens it within the configurable
   window or creates a new one.
-- **Generic webhook** — any provider that can POST parsed mail to
-  `/api/inbound-email` with the `X-Inbound-Secret` header. Unknown senders
-  are handled by the policy you pick (create requester / reject).
+- **Generic webhook** — `POST /api/inbound-email` with the
+  `X-Inbound-Secret` header and `Content-Type: application/json`. It accepts
+  only TicketHub's own JSON format, not any provider's native payload:
+
+  ```json
+  {
+    "from": "Name <user@example.com>",
+    "subject": "Printer jammed",
+    "text": "Plain-text body",
+    "from_name": "optional",
+    "message_id": "<optional@id>",
+    "in_reply_to": "<optional@id>",
+    "references": "<optional@id> <...>",
+    "headers": { "Authentication-Results": "...", "Auto-Submitted": "..." },
+    "attachments": [{ "name": "log.txt", "content": "<base64>" }]
+  }
+  ```
+
+  `from` and `subject` or `text` are required; the rest is optional. An
+  INC-/SR- code in the subject (or a known message id) appends a reply.
+  `headers` feeds the auto-reply guard (`Auto-Submitted`, `Precedence`,
+  `X-Auto-Response-Suppress`) and the staff check: mail claiming to come
+  from an agent is dropped unless `Authentication-Results` shows a DMARC
+  or aligned DKIM pass. Mailgun routes, SendGrid Inbound Parse and Postmark
+  inbound post their own formats (mostly `multipart/form-data`, which gets a
+  `415`), so put a small relay — a serverless function or script — in
+  between that maps their fields onto this JSON. Unknown senders are handled
+  by the policy you pick (create a requester account / drop the message).
 
 ### SSO / SAML / OIDC / LDAP and 2FA
 
@@ -309,7 +339,7 @@ receive a session cookie.
 <!-- SECTION: ux -->
 **Dark mode.** TicketHub follows your operating system's colour scheme automatically. Use the sun/moon button in the header (or Appearance in the account menu) to force Light or Dark; the choice is remembered per browser. Native controls, error pages and the SLA burn bar all follow the theme.
 
-**Languages.** The interface ships in English and French. Switch with the EN/FR links in the portal footer or the account menu; an administrator sets the site default under Admin → General → Default language, and first-time visitors get their browser's language. Adding a language is a copy of `app/Language/en/`; see [docs/i18n.md](docs/i18n.md).
+**Languages.** The interface ships in English and French: the portal, sign-in pages, dashboard, ticket queue and ticket view are translated; the other agent and admin screens are still English for now. Switch with the EN/FR links in the portal footer or the account menu; the choice lasts for the browser session. Otherwise visitors get their browser's language when TicketHub has it, and the site default (Admin → Business hours → Default language) when it doesn't. Adding a language is a copy of `app/Language/en/`; see [docs/i18n.md](docs/i18n.md).
 <!-- /SECTION: ux -->
 
 ## Cron jobs

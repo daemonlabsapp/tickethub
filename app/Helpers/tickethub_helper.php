@@ -100,12 +100,11 @@ function th_sla_targets(string $priority): array
     [$fr, $res] = TH_SLA_HOURS[$priority] ?? TH_SLA_HOURS['Medium'];
 
     try {
-        foreach (db_connect()->table('slas')->where('active', 1)->get()->getResultArray() as $p) {
-            if (stripos($p['name'], $priority) !== false) {
-                $fr  = th_parse_duration((string) $p['first_response'], $fr);
-                $res = th_parse_duration((string) $p['resolution'], $res);
-                break;
-            }
+        // The policy set for this priority (or, failing that, one whose name
+        // contains the priority word): App\Libraries\SlaPolicy.
+        if ($p = \App\Libraries\SlaPolicy::forPriority($priority)) {
+            $fr  = th_parse_duration((string) $p['first_response'], $fr);
+            $res = th_parse_duration((string) $p['resolution'], $res);
         }
     } catch (\Throwable $e) {
         log_message('error', 'SLA policy lookup failed: {msg}', ['msg' => $e->getMessage()]);

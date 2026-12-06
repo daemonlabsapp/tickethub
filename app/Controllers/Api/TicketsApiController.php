@@ -102,15 +102,22 @@ class TicketsApiController extends ApiController
             return $this->fail('You cannot file a ticket into that group', 403);
         }
 
+        // A value off the list is an error, not a silent default; omitted
+        // fields still get Medium / Incident / Software. The source is always API.
+        [$values, $badField] = \App\Libraries\TicketValues::resolve($in, ['priority', 'type', 'category']);
+        if ($badField !== null) {
+            return $this->fail(\App\Libraries\TicketValues::message($badField), 422);
+        }
+
         $t = $this->createTicket([
             'subject'      => mb_substr((string) $in['subject'], 0, 250),
             'body'         => (string) $in['body'],
             // Defaults to the token's own user, which makes the common
             // "raise a ticket as me" call a two-field request.
             'requester_id' => $requesterId ?: (int) $this->me['id'],
-            'priority'     => $this->pick($in['priority'] ?? null, array_keys(TH_PRIORITY), 'Medium'),
-            'type'         => $this->pick($in['type'] ?? null, ['Incident', 'Service request'], 'Incident'),
-            'category'     => $this->pick($in['category'] ?? null, TH_CATEGORIES, 'Software'),
+            'priority'     => $values['priority'],
+            'type'         => $values['type'],
+            'category'     => $values['category'],
             'source'       => 'API',
             'group_id'     => $groupId,
         ]);

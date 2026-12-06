@@ -13,6 +13,11 @@ Upgrade notes for operators live in [docs/UPGRADING.md](docs/UPGRADING.md).
 - **Admin → Single sign-on: "Create an account on first sign-in" for OIDC
   and SAML**, matching the existing Entra switch. It's on by default; turn it
   off to let only people with an existing TicketHub account sign in.
+- **SLA policies can name the priority they apply to** (Admin → SLA
+  policies → Applies to priority). Before, a policy only applied when its
+  name contained a priority word, so a policy called "Gold" never set due
+  dates. Policies left on "Any" still match by a whole priority word in the
+  name, and the upgrade fills the field in from existing names.
 
 ### Changed
 
@@ -57,6 +62,16 @@ Upgrade notes for operators live in [docs/UPGRADING.md](docs/UPGRADING.md).
     and icon-only buttons have names.
   - **French.** The portal, the queue, the ticket page, and shared dates
     and statuses are now translated.
+- **Language order.** A language picked in the account menu lasts for the
+  browser session; otherwise the browser's language is used if TicketHub
+  has it, then the site default (Admin → Business hours). Before, the site
+  default always won over the browser's language.
+- **The inbound email webhook says which format it takes.** It accepts only
+  TicketHub's own JSON body, now listed field by field in the README. A
+  form-encoded post (a mail provider's native inbound-parse webhook) gets a
+  415 that says a relay is needed, instead of "empty message".
+- **The framework's sample "Welcome" page and controller are gone.** The
+  default route is the sign-in page.
 - **Requesters reopen tickets only within the reopen window.** A resolved
   ticket can be reopened by replying in the portal only within the admin's
   reopen window (Admin → Email settings, the same setting email replies
@@ -69,6 +84,22 @@ Upgrade notes for operators live in [docs/UPGRADING.md](docs/UPGRADING.md).
 
 ### Fixed
 
+- **Notification settings' In-app switches are honoured.** Kinds switched
+  off no longer appear in the notifications panel or count towards the
+  bell's badge and dot. Before, the switches were saved but not used.
+- **A webhook delivery is sent once.** Two overlapping retry runs could both
+  pick up the same delivery; a run now claims it first (for two minutes),
+  so the other skips it.
+- **Refused attachments are noted on the ticket.** An attachment that was
+  too large, empty, unreadable or of a blocked type, from email, Microsoft
+  365 or the inbound webhook, was dropped silently. The ticket now gets a
+  system note naming the file and why, and the log a warning.
+- **New tickets check their priority, type, category and source.** The New
+  ticket form warns and the API answers 422 with the allowed values,
+  instead of saving a value nothing else recognises.
+- **An upload whose file name isn't valid UTF-8** no longer empties the
+  message's attachment list. Names are cleaned to valid text, with control
+  characters and any path removed.
 - **SAML metadata import from Entra ID** failed with "missing … signing
   certificate", because Entra publishes several signing keys. The import now
   takes the one Entra currently signs with.
@@ -83,15 +114,23 @@ Upgrade notes for operators live in [docs/UPGRADING.md](docs/UPGRADING.md).
   uses it, and inline event handlers are blocked. So script injected
   through an XSS bug doesn't run even if escaping ever misses one. The 2FA
   QR-code library is now self-hosted, which also makes enrolment work on
-  air-gapped installs. The API docs page has its own policy, with Swagger
-  pinned by Subresource Integrity, and it no longer keeps API tokens in
-  localStorage. Values embedded in inline scripts are encoded so they can't
+  air-gapped installs. The API docs page has its own policy, Swagger UI
+  is self-hosted too and pinned by Subresource Integrity, and the page no
+  longer keeps API tokens in localStorage. Values embedded in inline scripts are encoded so they can't
   break out of the script block.
 - **Password guessing is capped per account, whatever IP it comes from.**
   After 10 wrong passwords in 15 minutes, password sign-in to that account
   pauses for 15 minutes. Password-reset emails are capped at 3 per address
   per hour. With an SSO policy on, every failed sign-in shows the same
   message, so the login page no longer reveals which addresses are staff.
+- **Password checks inside the app count towards the sign-in limit.**
+  Changing your password and confirming your identity before a sensitive
+  setting now share the per-account limit with the sign-in page, so they
+  can't be used to keep guessing once sign-in has paused.
+- **Single sign-on errors show a fixed message.** The identity provider's
+  own error text is logged, not shown on the sign-in page.
+- **You can't approve a request you raised.** The approver can no longer be
+  the requester or the agent who raised the request on their behalf.
 - **Rejected service requests stay closed.** Agents, the API, bulk
   actions, portal replies, email replies and automations can no longer
   reopen a rejected request, which then let it be fulfilled with no
@@ -333,14 +372,15 @@ queue workers.
   further resources.
 - **Outbound webhooks** — signed event deliveries with retries and a
   delivery log (`tickethub:webhooks`).
-- **Organizations** — group requesters by organization for scoping and
-  reporting.
+- **Organizations** — label requesters with an organization (by hand or by
+  email domain) and filter the ticket list by it.
 - **Canned responses, Markdown and ticket templates** — reusable replies,
   Markdown-formatted messages, recurring and templated tickets.
 - **Data retention** — scheduled purge of closed tickets, audit rows and
   delivery logs (`tickethub:retention`).
-- **Internationalisation and dark mode** — translatable UI with per-user
-  language and theme preferences.
+- **Internationalisation and dark mode** — translatable UI (English and
+  French); the language choice lasts for the browser session, and the theme
+  is remembered per browser.
 - **Notifications** — in-app notification centre with per-user preferences.
 - **Operations** — `tickethub:setup` for the first administrator, production
   `.env` template, cron scheduler (`tickets:cron`), Docker image and Compose

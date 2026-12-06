@@ -248,10 +248,11 @@ class CatalogController extends BaseController
             // Pending here means "waiting on an approver", which stops the clock
             // exactly like waiting on a requester does.
             $this->db->table('tickets')->where('id', $t['id'])->update(th_status_change($t, ['status' => 'Pending']));
+            // requested_by: whoever raised it can't approve it (App\Libraries\Approvals).
             $this->db->table('ticket_approvals')->insert([
                 'ticket_id' => $t['id'], 'required_of' => $item['approval'],
                 'status' => 'Pending', 'created_at' => date('Y-m-d H:i:s'),
-            ]);
+            ] + ($this->db->fieldExists('requested_by', 'ticket_approvals') ? ['requested_by' => (int) $this->me['id']] : []));
             $this->addSystemNote((int) $t['id'], 'Waiting on ' . $item['approval'] . ' approval');
         }
 

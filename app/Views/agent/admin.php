@@ -273,7 +273,7 @@ $orgSelect = static function (?int $current) use ($orgs) {
           . implode('', array_map(static function ($s) {
               return '<div class="flex flex-wrap md:flex-nowrap items-center gap-3 px-4 py-2.5 border-b border-line last:border-0">'
                   . '<div class="flex-1 min-w-0"><div class="text-[13px] font-medium text-ink">' . esc($s['name']) . '</div>'
-                  . '<div class="text-[12px] text-faint">' . esc($s['escalation']) . '</div></div>'
+                  . '<div class="text-[12px] text-faint">' . (! empty($s['priority']) ? esc($s['priority']) . ' priority · ' : '') . esc($s['escalation']) . '</div></div>'
                   . '<span class="w-[120px] font-mono text-[13px] text-ink-500">' . esc($s['first_response']) . '</span>'
                   . '<span class="w-[110px] font-mono text-[13px] text-ink-500">' . esc($s['resolution']) . '</span>'
                   . '<span class="w-[130px] text-[13px] text-muted">' . esc($s['hours']) . '</span>'
@@ -313,7 +313,7 @@ $orgSelect = static function (?int $current) use ($orgs) {
         <?= th_card('<div class="flex flex-wrap items-center gap-3 p-4">'
             . '<span class="w-8 h-8 rounded-lg bg-canvas border border-line grid place-items-center text-muted">' . th_icon('tz', 'w-4 h-4') . '</span>'
             . '<div class="flex-1 min-w-[220px]"><div class="text-[13px] font-medium text-ink">Default language</div>'
-            . '<div class="text-[12px] text-muted">Used for visitors whose browser language is not supported. People can switch from their account menu.</div></div>'
+            . '<div class="text-[12px] text-muted">Applies when a visitor\'s browser language is not available in TicketHub. People can switch from their account menu; the choice lasts for their browser session.</div></div>'
             . th_select('app_locale', $settings['app_locale'] ?? 'en', [['en', 'English'], ['fr', 'Français']], '', 'Default language')
             . th_btn('Save', 'type="submit"', 'brand')
             . '</div>') ?>
@@ -563,10 +563,11 @@ $orgSelect = static function (?int $current) use ($orgs) {
             . '<input type="checkbox" name="inbound_email_enabled" value="1" ' . ($inboundOn ? 'checked' : '') . ' class="w-[15px] h-[15px] rounded-sm border-line">'
             . '<span class="text-[13px] font-medium text-ink">Accept email through the inbound webhook</span></label>'
             . '<div class="rounded-lg border border-line bg-canvas p-3 text-[13px] text-ink-500 leading-relaxed">'
-            . 'Point your mail provider\'s inbound parse (Mailgun routes, SendGrid inbound, Postmark) at:'
+            . 'The webhook accepts TicketHub\'s own JSON format only. A mail provider\'s inbound parse (Mailgun routes, SendGrid Inbound Parse, Postmark) posts its own format, so it needs a small relay that converts each message and posts it to:'
             . '<div class="mt-1.5"><code class="font-mono text-[12px] bg-white border border-line rounded-sm px-1.5 py-0.5 select-all">POST ' . site_url('api/inbound-email') . '</code></div>'
             . '<div class="mt-1.5">Header <code class="font-mono text-[12px] bg-white border border-line rounded-sm px-1.5 py-0.5">X-Inbound-Secret: ' . esc($settings['inbound_email_secret'] ?? '') . '</code></div>'
-            . '<div class="mt-1.5">JSON body: <code class="font-mono text-[12px]">{"from","subject","text"}</code>. A subject containing an existing INC-/SR- code appends a reply (and reopens if needed); anything else opens a new incident for the matched sender.</div>'
+            . '<div class="mt-1.5">Header <code class="font-mono text-[12px] bg-white border border-line rounded-sm px-1.5 py-0.5">Content-Type: application/json</code></div>'
+            . '<div class="mt-1.5">JSON body: <code class="font-mono text-[12px]">from</code> (address or <code class="font-mono text-[12px]">Name &lt;address&gt;</code>), <code class="font-mono text-[12px]">subject</code> and <code class="font-mono text-[12px]">text</code> (plain text). Optional: <code class="font-mono text-[12px]">from_name</code>, <code class="font-mono text-[12px]">message_id</code>, <code class="font-mono text-[12px]">in_reply_to</code>, <code class="font-mono text-[12px]">references</code>, <code class="font-mono text-[12px]">headers</code> (object of raw headers; Authentication-Results is needed for mail from staff), <code class="font-mono text-[12px]">attachments</code> (<code class="font-mono text-[12px]">[{"name","content"}]</code>, content in base64). A subject containing an existing INC-/SR- code appends a reply (and reopens if needed); anything else opens a new incident for the matched sender.</div>'
             . '</div>'
             . '<div class="grid sm:grid-cols-2 gap-3">'
             . '<label class="block"><span class="block text-[12px] font-medium text-ink-500 mb-1">Unknown senders</span>'
@@ -822,6 +823,9 @@ $orgSelect = static function (?int $current) use ($orgs) {
         <select name="hours" class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px]"><option>Business hours</option><option>24×7</option></select></label>
       <label class="block"><span class="block text-[12px] font-medium text-ink-500 mb-1.5">Escalation</span>
         <input name="escalation" placeholder="Who to notify" class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px] focus:border-brand"></label>
+      <label class="block sm:col-span-2"><span class="block text-[12px] font-medium text-ink-500 mb-1.5">Applies to priority</span>
+        <select name="priority" class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px]"><option value="">Any (match by name)</option><?php foreach (array_keys(TH_PRIORITY) as $pr): ?><option value="<?= esc($pr, 'attr') ?>"><?= esc($pr) ?></option><?php endforeach ?></select>
+        <span class="block text-[12px] text-muted mt-1">Tickets of this priority use this policy. "Any" falls back to a priority word in the policy name.</span></label>
     </div>
   </form>
 </template>
@@ -957,6 +961,9 @@ $dangerDelete = static function (string $action, string $confirm, string $label 
         </select></label>
       <label class="block"><span class="block text-[12px] font-medium text-ink-500 mb-1.5">Escalation</span>
         <input name="escalation" value="<?= esc($s['escalation'], 'attr') ?>" class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px] focus:border-brand"></label>
+      <label class="block sm:col-span-2"><span class="block text-[12px] font-medium text-ink-500 mb-1.5">Applies to priority</span>
+        <select name="priority" class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px]"><option value="">Any (match by name)</option><?php foreach (array_keys(TH_PRIORITY) as $pr): ?><option value="<?= esc($pr, 'attr') ?>"<?= ($s['priority'] ?? '') === $pr ? ' selected' : '' ?>><?= esc($pr) ?></option><?php endforeach ?></select>
+        <span class="block text-[12px] text-muted mt-1">Tickets of this priority use this policy. "Any" falls back to a priority word in the policy name.</span></label>
     </div>
   </form>
   <div class="mt-3"><?= $dangerDelete(site_url('app/admin/slas/' . $s['id'] . '/delete'), 'Delete the SLA policy "' . $s['name'] . '"?') ?></div>

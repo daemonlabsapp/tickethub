@@ -75,7 +75,7 @@ number.
    Run it once by hand (`php spark tickets:cron`) and confirm it exits 0.
 
 6. **Read the release notes** for anything that needs a settings change (new
-   Admin → General options, new `.env` keys in `env.production.example`).
+   options in the Admin area, new `.env` keys in `env.production.example`).
 
 7. **Smoke test**: sign in, open a ticket, load the portal, and look at the
    version string in the sidebar.

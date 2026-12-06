@@ -7,8 +7,9 @@ namespace App\Libraries;
  * means "yes, notify me"; the daily-digest flag on the user turns every
  * instant email off in favour of the tickethub:digest summary.
  *
- * Callers (Mailer, TicketIntake) ask NotificationPrefs::wants($userId,
- * $trigger, 'email'|'in_app') before sending.
+ * Mailer asks NotificationPrefs::wants($userId, $trigger, 'email') before
+ * sending. In-app rows are always stored; the bell (panel and badge) hides the
+ * ones the user switched off at read time, via BELL_ITEMS / excludeMuted().
  */
 class NotificationPrefs
 {
@@ -18,6 +19,26 @@ class NotificationPrefs
         'assigned'  => 'A ticket is assigned to me',
         'escalated' => 'A ticket I am on is escalated',
         'approval'  => 'A request needs my approval',
+    ];
+
+    /**
+     * Every item type the bell can show, mapped to the IN_APP trigger whose
+     * In-app tick governs it. Stored rows use their notifications.kind; the
+     * computed items (no row of their own) use the names below. null = no
+     * preference covers it, so it is always shown.
+     */
+    public const BELL_ITEMS = [
+        // stored notifications.kind
+        'reply'           => 'reply',
+        'assigned'        => 'assigned',
+        'escalated'       => 'escalated',
+        'approval'        => 'approval',
+        'task'            => null,
+        // computed by the notifications panel
+        'change_approval' => 'approval',
+        'sla_breach'      => null,
+        'follow_up'       => null,
+        'announcement'    => null,
     ];
 
     /** @var array<int, array<string, array{email:int,in_app:int}>> rows per user, loaded once per request */
@@ -42,6 +63,60 @@ class NotificationPrefs
         $rows = self::load($userId);
 
         return isset($rows[$trigger]) ? (bool) $rows[$trigger][$channel] : true;
+    }
+
+    /**
+     * Pure: may a bell item of this type be shown, given a user's preference
+     * rows (as load() returns them)? Only the In-app column of an IN_APP
+     * trigger counts: email-only triggers are saved with in_app = 0 because
+     * the form has no box for them, so they must never hide anything.
+     */
+    public static function inAppAllowed(string $itemType, array $prefs): bool
+    {
+        $trigger = self::BELL_ITEMS[$itemType] ?? null;
+        if ($trigger === null || ! isset(self::IN_APP[$trigger], $prefs[$trigger])) {
+            return true;
+        }
+
+        return (bool) ($prefs[$trigger]['in_app'] ?? 1);
+    }
+
+    /** Pure: keep the rows whose $typeKey (notifications.kind by default) the user has not switched off in-app. */
+    public static function filterInApp(array $rows, array $prefs, string $typeKey = 'kind'): array
+    {
+        return array_values(array_filter($rows, static fn ($r) => self::inAppAllowed((string) ($r[$typeKey] ?? ''), $prefs)));
+    }
+
+    /** Pure: the stored notification kinds hidden by these preferences (for a NOT IN filter). */
+    public static function mutedKinds(array $prefs): array
+    {
+        $muted = [];
+        foreach (self::IN_APP as $kind => $label) {
+            if (! self::inAppAllowed($kind, $prefs)) {
+                $muted[] = $kind;
+            }
+        }
+
+        return $muted;
+    }
+
+    /**
+     * Narrow a query on the notifications table to the kinds this user still
+     * wants in-app. The bell badge and the panel both go through this so they
+     * count the same rows.
+     */
+    public static function excludeMuted($builder, int $userId)
+    {
+        $muted = self::mutedKinds(self::load($userId));
+
+        return $muted ? $builder->whereNotIn('kind', $muted) : $builder;
+    }
+
+    /** Forget the per-request caches (tests reset the database between cases). */
+    public static function flush(): void
+    {
+        self::$rows = [];
+        self::$digest = [];
     }
 
     /** True when the user asked for a daily digest instead of instant email. */

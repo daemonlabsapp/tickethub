@@ -110,6 +110,11 @@ class App extends BaseConfig
      * language to use based on the value of the Accept-Language header.
      *
      * If false, no automatic detection will be performed.
+     *
+     * TicketHub: for web pages the App\Filters\Locale filter decides the final
+     * locale (?lang= / session > Accept-Language > Settings app_locale >
+     * $defaultLocale) and does its own Accept-Language matching, so it can tell
+     * a browser match from this negotiation's fallback to $defaultLocale.
      */
     public bool $negotiateLocale = true;
 

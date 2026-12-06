@@ -2,6 +2,8 @@
 
 namespace App\Controllers;
 
+use App\Libraries\NotificationPrefs;
+
 class SearchController extends BaseController
 {
     /**
@@ -127,12 +129,15 @@ class SearchController extends BaseController
     public function notifications()
     {
         $me = (int) $this->me['id'];
+        // Account → Notifications, In-app column: hide what the user switched off
+        // (stored rows by kind, computed items by NotificationPrefs::BELL_ITEMS).
+        $prefs = NotificationPrefs::load($me);
         $unread = [];
         $recent = [];
         try {
-            $unread = $this->db->table('notifications')->where('user_id', $me)->where('read_at', null)
+            $unread = NotificationPrefs::excludeMuted($this->db->table('notifications')->where('user_id', $me)->where('read_at', null), $me)
                 ->orderBy('created_at', 'DESC')->limit(30)->get()->getResultArray();
-            $recent = $this->db->table('notifications')->where('user_id', $me)->where('read_at IS NOT NULL', null, false)
+            $recent = NotificationPrefs::excludeMuted($this->db->table('notifications')->where('user_id', $me)->where('read_at IS NOT NULL', null, false), $me)
                 ->orderBy('read_at', 'DESC')->limit(5)->get()->getResultArray();
         } catch (\Throwable $e) {
             // table not migrated yet
@@ -143,13 +148,23 @@ class SearchController extends BaseController
         // so the panel can show a single row or a collapsed "N tickets" summary.
         $now = date('Y-m-d H:i:s');
         $pastDue = fn () => $this->scopeWhere($this->db->table('tickets')->whereIn('status', TH_OPEN_STATES)->where('res_due <', $now));
-        $overdueCount  = (int) $pastDue()->countAllResults();
-        $overduePaused = (int) $pastDue()->where('paused_at IS NOT NULL', null, false)->countAllResults();
-        $overdue = $pastDue()->orderBy('res_due', 'DESC')->limit(3)->get()->getResultArray();
-
-        $mentions = $this->db->table('tickets')->where('agent_id', $me)->where('status', 'Pending')->orderBy('updated_at', 'DESC')->limit(10)->get()->getResultArray();
-        $approvals = $this->db->table('changes')->where('state', 'Awaiting approval')->orderBy('id', 'DESC')->get()->getResultArray();
-        $announcement = self::currentAnnouncement($this->db);
+        $overdueCount = $overduePaused = 0;
+        $overdue = $mentions = $approvals = [];
+        $announcement = null;
+        if (NotificationPrefs::inAppAllowed('sla_breach', $prefs)) {
+            $overdueCount  = (int) $pastDue()->countAllResults();
+            $overduePaused = (int) $pastDue()->where('paused_at IS NOT NULL', null, false)->countAllResults();
+            $overdue = $pastDue()->orderBy('res_due', 'DESC')->limit(3)->get()->getResultArray();
+        }
+        if (NotificationPrefs::inAppAllowed('follow_up', $prefs)) {
+            $mentions = $this->db->table('tickets')->where('agent_id', $me)->where('status', 'Pending')->orderBy('updated_at', 'DESC')->limit(10)->get()->getResultArray();
+        }
+        if (NotificationPrefs::inAppAllowed('change_approval', $prefs)) {
+            $approvals = $this->db->table('changes')->where('state', 'Awaiting approval')->orderBy('id', 'DESC')->get()->getResultArray();
+        }
+        if (NotificationPrefs::inAppAllowed('announcement', $prefs)) {
+            $announcement = self::currentAnnouncement($this->db);
+        }
 
         return view('agent/_notifications_modal', [
             'unread' => $unread, 'recent' => $recent,

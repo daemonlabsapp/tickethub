@@ -4,6 +4,7 @@ namespace App\Controllers;
 
 use App\Libraries\Audit;
 use App\Libraries\NotificationPrefs;
+use App\Libraries\PasswordFailures;
 use App\Libraries\Settings;
 use App\Libraries\Totp;
 
@@ -28,13 +29,20 @@ class AccountController extends BaseController
         $new     = (string) $this->request->getPost('password');
         $confirm = (string) $this->request->getPost('confirm');
 
-        if (! password_verify($current, $this->me['password_hash'])) {
+        // The same per-account failure cap as sign-in (shared counter), so a
+        // stolen session cannot guess the current password without limit.
+        if (PasswordFailures::locked($this->me['email'])) {
+            Audit::log('password.change_paused', $this->me['email']);
+            $this->toast(self::passwordPausedMessage(), 'warn');
+        } elseif (! password_verify($current, $this->me['password_hash'])) {
+            PasswordFailures::record($this->me['email']);
             $this->toast('Your current password is not right', 'warn');
         } elseif ($problem = self::passwordProblem($new, $this->me['email'])) {
             $this->toast($problem, 'warn');
         } elseif ($new !== $confirm) {
             $this->toast('The two new passwords do not match', 'warn');
         } else {
+            PasswordFailures::clear($this->me['email']);
             $this->db->table('users')->where('id', $this->me['id'])->update([
                 'password_hash' => password_hash($new, PASSWORD_DEFAULT),
                 'must_change_password' => 0,
@@ -51,6 +59,13 @@ class AccountController extends BaseController
         }
 
         return redirect()->back();
+    }
+
+    /** Shown when the account's password-failure cap (see PasswordFailures) is reached. */
+    public static function passwordPausedMessage(): string
+    {
+        return 'Too many wrong passwords for this account. For your security, password checks are paused for '
+            . PasswordFailures::lockMinutes() . ' minutes — try again after that.';
     }
 
     /* ---------- shared bits for the account pages ---------- */
@@ -207,9 +222,18 @@ class AccountController extends BaseController
             return false;
         }
         if ($this->hasLocalPassword()) {
+            if (PasswordFailures::locked($this->me['email'])) {
+                Audit::log('2fa.confirm_paused', $this->me['email']);
+                $this->toast(self::passwordPausedMessage(), 'warn');
+
+                return false;
+            }
             if (password_verify((string) $this->request->getPost('password'), $this->me['password_hash'])) {
+                PasswordFailures::clear($this->me['email']);
+
                 return true;
             }
+            PasswordFailures::record($this->me['email']);
             $this->toast('Your password is not right', 'warn');
 
             return false;

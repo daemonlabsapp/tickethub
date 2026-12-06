@@ -27,6 +27,15 @@ class Webhooks
 
     public const TIMEOUT = 5;
 
+    /**
+     * Seconds a run holds a delivery while it is sending it. Before an attempt
+     * the row's next_attempt_at is moved this far ahead (claim()), so an
+     * overlapping run no longer sees it as due; attempt() then sets the real
+     * next time. A run that dies mid-attempt leaves the lease to expire and
+     * the delivery is picked up again after this long.
+     */
+    public const LEASE = 120;
+
     /** Event names an endpoint can subscribe to, with a human label. */
     public const EVENTS = [
         'ticket.created'   => 'Ticket created',
@@ -155,10 +164,14 @@ class Webhooks
                 if (! in_array('*', $events, true) && ! in_array($event, $events, true)) {
                     continue;
                 }
+                // Inserted already leased to this request: a retry run starting
+                // while we send must not pick it up too. If we die before
+                // attempt() records the outcome, the lease runs out and the
+                // retry run sends it.
                 $db->table('webhook_deliveries')->insert([
                     'endpoint_id' => (int) $ep['id'], 'event' => $event,
                     'payload' => json_encode($body, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
-                    'attempts' => 0, 'next_attempt_at' => $now, 'created_at' => $now,
+                    'attempts' => 0, 'next_attempt_at' => self::leaseUntil(), 'created_at' => $now,
                 ]);
                 $id = (int) $db->insertID();
                 $delivery = $db->table('webhook_deliveries')->where('id', $id)->get()->getRowArray();
@@ -185,6 +198,11 @@ class Webhooks
             ->orderBy('next_attempt_at')->limit($limit)->get()->getResultArray();
         $n = 0;
         foreach ($due as $d) {
+            // Overlapping runs (cron + tickethub:webhooks, or two crons) read the
+            // same due rows; only the run whose claim succeeds sends.
+            if (! self::claim($d)) {
+                continue;
+            }
             $ep = $db->table('webhook_endpoints')->where('id', (int) $d['endpoint_id'])->get()->getRowArray();
             if (! $ep || ! (int) $ep['active']) {
                 // Endpoint gone or switched off: stop retrying, keep the row for the log.
@@ -199,6 +217,28 @@ class Webhooks
         return $n;
     }
 
+    /** When a lease taken now runs out. */
+    private static function leaseUntil(): string
+    {
+        return date('Y-m-d H:i:s', time() + self::LEASE);
+    }
+
+    /**
+     * Take a delivery for this run: move next_attempt_at from the value we
+     * read to a short lease, in one UPDATE. Exactly one of several runs that
+     * read the same row gets affectedRows() === 1; the others skip it.
+     */
+    private static function claim(array $delivery): bool
+    {
+        $db = db_connect();
+        $db->table('webhook_deliveries')
+            ->where('id', (int) $delivery['id'])
+            ->where('next_attempt_at', $delivery['next_attempt_at'] ?? null)
+            ->update(['next_attempt_at' => self::leaseUntil()]);
+
+        return $db->affectedRows() === 1;
+    }
+
     /** Force one more attempt right now (Admin → Retry). Returns true on 2xx. */
     public static function retryNow(int $deliveryId): bool
     {
@@ -206,6 +246,12 @@ class Webhooks
         $d  = $db->table('webhook_deliveries')->where('id', $deliveryId)->get()->getRowArray();
         $ep = $d ? $db->table('webhook_endpoints')->where('id', (int) $d['endpoint_id'])->get()->getRowArray() : null;
         if (! $d || ! $ep) {
+            return false;
+        }
+        if (! self::claim($d)) {
+            // A retry run is sending this one right now; don't send it twice.
+            log_message('info', 'Webhooks::retryNow({id}): delivery is being attempted by another run.', ['id' => $deliveryId]);
+
             return false;
         }
 

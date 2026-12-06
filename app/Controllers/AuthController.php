@@ -6,8 +6,10 @@ use App\Libraries\Audit;
 use App\Libraries\Ldap;
 use App\Libraries\Mailer;
 use App\Libraries\Oidc;
+use App\Libraries\PasswordFailures;
 use App\Libraries\Saml;
 use App\Libraries\Settings;
+use App\Libraries\SsoErrors;
 use App\Libraries\Totp;
 use App\Libraries\Users;
 
@@ -51,14 +53,6 @@ class AuthController extends BaseController
      * unknown email costs the same as one against a real account. Without it
      * the response time reveals which emails exist.
      */
-    /**
-     * Failed password attempts per account (whatever IP they come from) before
-     * password sign-in to it pauses, and for how long. The per-IP buckets alone
-     * let anyone rotating addresses guess at one account forever.
-     */
-    private const ACCOUNT_FAIL_LIMIT  = 10;
-    private const ACCOUNT_LOCK_SECONDS = 15 * MINUTE;
-
     private const DUMMY_HASH = '$2y$10$u8XEVazbiqADTLzbsqloiu7ioInWHMpb45SzZbky2LoF/95rYTr5i';
 
     /**
@@ -150,9 +144,10 @@ class AuthController extends BaseController
         $saved = (string) $this->session->get('azure_state');
         $this->session->remove('azure_state');
 
-        if ($err = $this->request->getGet('error')) {
-            $desc = (string) ($this->request->getGet('error_description') ?? '');
-            $this->session->setFlashdata('error', 'Microsoft sign-in failed: ' . $err . ($desc ? ' — ' . strtok($desc, "\n") : ''));
+        if (($err = $this->request->getGet('error')) !== null && $err !== '') {
+            // Anyone can put these parameters in a link: show a fixed sentence, log the raw values.
+            $this->logIdpError('Azure SSO', $err);
+            $this->session->setFlashdata('error', SsoErrors::message('Microsoft sign-in', is_string($err) ? $err : ''));
 
             return redirect()->to('/login');
         }
@@ -323,7 +318,8 @@ class AuthController extends BaseController
 
         // Throttles: 5 attempts per minute per IP+email, 20 per 15 minutes per IP
         // (password spraying across accounts), and — independent of IP — a cap on
-        // failed passwords per account (see ACCOUNT_FAIL_LIMIT).
+        // failed passwords per account (PasswordFailures, shared with the
+        // "current password" checks).
         $throttler = service('throttler');
         $ip        = $this->request->getIPAddress();
         $perAccount = $throttler->check('login_' . md5($ip . '|' . $email), 5, MINUTE);
@@ -335,8 +331,7 @@ class AuthController extends BaseController
             return redirect()->to('/login');
         }
 
-        $failKey = 'loginfail_' . md5($email);
-        if ((int) cache($failKey) >= self::ACCOUNT_FAIL_LIMIT) {
+        if (PasswordFailures::locked($email)) {
             Audit::log('login.account_paused', $email);
             $this->session->setFlashdata('error', 'Too many attempts. Wait a few minutes, then try again.');
 
@@ -396,12 +391,12 @@ class AuthController extends BaseController
         }
         if (! $ok) {
             Audit::log('login.failed', $email);
-            cache()->save($failKey, (int) cache($failKey) + 1, self::ACCOUNT_LOCK_SECONDS);
+            PasswordFailures::record($email);
             $this->session->setFlashdata('error', $failMessage);
 
             return redirect()->to('/login');
         }
-        cache()->delete($failKey);
+        PasswordFailures::clear($email);
         if (! (int) $user['active']) {
             $this->session->setFlashdata('error', 'This account has been deactivated. Contact an administrator.');
 
@@ -702,6 +697,22 @@ class AuthController extends BaseController
         Audit::log($source . '.role_mapped', $user['email'] . ' ' . $user['role'] . ' → ' . $mappedRole, (int) $user['id']);
     }
 
+    /**
+     * Record an identity provider's ?error / ?error_description server-side,
+     * truncated and stripped of control characters (they come from the URL).
+     *
+     * @param mixed $err the raw `error` query value (may be an array)
+     */
+    private function logIdpError(string $source, $err): void
+    {
+        $desc = $this->request->getGet('error_description');
+        log_message('warning', '{source} sign-in returned an error: {err} — {desc}', [
+            'source' => $source,
+            'err'    => SsoErrors::forLog(is_string($err) ? $err : '(not a string)', 64),
+            'desc'   => SsoErrors::forLog(is_string($desc) ? $desc : ''),
+        ]);
+    }
+
     /* ---------- generic OpenID Connect (Google, Okta, Keycloak, …) ---------- */
 
     public function oidc()
@@ -725,9 +736,10 @@ class AuthController extends BaseController
     public function oidcCallback()
     {
         $label = Oidc::buttonLabel();
-        if ($err = $this->request->getGet('error')) {
-            $desc = (string) ($this->request->getGet('error_description') ?? '');
-            $this->session->setFlashdata('error', $label . ' failed: ' . $err . ($desc ? ' — ' . strtok($desc, "\n") : ''));
+        if (($err = $this->request->getGet('error')) !== null && $err !== '') {
+            // Anyone can put these parameters in a link: show a fixed sentence, log the raw values.
+            $this->logIdpError('OIDC', $err);
+            $this->session->setFlashdata('error', SsoErrors::message('Single sign-on', is_string($err) ? $err : ''));
 
             return redirect()->to('/login');
         }
