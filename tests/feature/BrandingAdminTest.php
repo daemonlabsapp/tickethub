@@ -92,9 +92,9 @@ final class BrandingAdminTest extends FeatureTestCase
         $this->assertSame(1, $this->db->table('audit_log')->where('action', 'admin.branding_saved')->countAllResults());
 
         Settings::flush();
-        $page = $this->get('login');
+        $page = $this->withSession([])->get('login');
         $page->assertOK();
-        $html = $page->getBody();
+        $html = $page->response()->getBody();
         $this->assertStringContainsString('<title>Sign in · Acme IT Help</title>', $html);
         $this->assertStringContainsString('Internal support', $html);
         $this->assertStringContainsString('We fix things &lt;fast&gt;', $html);
@@ -137,11 +137,11 @@ final class BrandingAdminTest extends FeatureTestCase
         $this->assertSame('image/png', $res->response()->getHeaderLine('Content-Type'));
         $this->assertSame('nosniff', $res->response()->getHeaderLine('X-Content-Type-Options'));
         $this->assertStringContainsString('max-age=31536000', $res->response()->getHeaderLine('Cache-Control'));
-        $this->assertNotFalse(getimagesizefromstring($res->getBody()));
+        $this->assertNotFalse(getimagesizefromstring($res->response()->getBody()));
 
         // The sign-in page uses it instead of the initials mark.
         Settings::flush();
-        $this->assertStringContainsString($name, $this->get('login')->getBody());
+        $this->assertStringContainsString($name, $this->withSession([])->get('login')->response()->getBody());
 
         // Removing it deletes the file and brings the initials back.
         $this->postForm('app/admin/branding', ['brand_name' => 'Acme', 'remove_logo' => '1'], $this->admin());

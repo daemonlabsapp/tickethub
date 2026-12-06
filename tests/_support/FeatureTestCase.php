@@ -55,6 +55,14 @@ abstract class FeatureTestCase extends CIUnitTestCase
         // cache instance; rebind it to the fresh MockCache injected by setUp().
         Services::resetSingle('throttler');
 
+        // The shared connection caches its table list. It was filled while the
+        // refresh had dropped everything, so tableExists() would say "no" to
+        // tables the migrations just created, and code that checks for an
+        // optional table first (webhooks, categories, organizations) would
+        // quietly skip its work.
+        $this->db->resetDataCache();
+        db_connect()->resetDataCache();
+
         // Settings caches values in a static for the life of the process; the
         // database was just reset, so a previous test's settings (an SSO policy,
         // say) must not leak into this one.
