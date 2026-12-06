@@ -21,11 +21,13 @@
     },
     "require-dev": {
         "codeigniter/coding-standard": "^1.7",
+        "codeigniter/phpstan-codeigniter": "^2.4",
         "fakerphp/faker": "^1.24",
         "friendsofphp/php-cs-fixer": "^3.47.1",
         "kint-php/kint": "^6.1",
         "mikey179/vfsstream": "^1.6.12",
         "nexusphp/cs-config": "^3.6",
+        "phpstan/phpstan": "^2.4",
         "phpunit/phpunit": "^10.5.16 || ^11.2",
         "predis/predis": "^3.0"
     },
@@ -78,12 +80,14 @@
         "test": "phpunit --no-coverage",
         "test:coverage": "phpunit",
         "cs": "php-cs-fixer fix --dry-run --diff --config=.php-cs-fixer.dist.php",
-        "cs:fix": "php-cs-fixer fix --config=.php-cs-fixer.dist.php"
+        "cs:fix": "php-cs-fixer fix --config=.php-cs-fixer.dist.php",
+        "analyse": "phpstan analyse --memory-limit=1G --no-progress"
     },
     "scripts-descriptions": {
         "test": "Run the PHPUnit suite (feature tests need a tickethub_test database, see tests/README.md)",
         "test:coverage": "Run PHPUnit with code coverage (needs Xdebug or PCOV)",
         "cs": "Check coding style against the CodeIgniter coding standard (dry run)",
-        "cs:fix": "Fix coding style in place"
+        "cs:fix": "Fix coding style in place",
+        "analyse": "Static analysis with PHPStan (phpstan.neon.dist)"
     }
 }

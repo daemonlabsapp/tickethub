@@ -5,6 +5,7 @@ namespace App\Filters;
 use App\Libraries\Settings;
 use CodeIgniter\Database\Exceptions\DatabaseException;
 use CodeIgniter\Filters\FilterInterface;
+use CodeIgniter\HTTP\IncomingRequest;
 use CodeIgniter\HTTP\RequestInterface;
 use CodeIgniter\HTTP\ResponseInterface;
 
@@ -47,7 +48,7 @@ class MfaRequired implements FilterInterface
         if ($policy === 'agents' && ! $agent) {
             return null;
         }
-        if ($request->isAJAX() || str_starts_with((string) $request->getHeaderLine('Accept'), 'application/json')) {
+        if (($request instanceof IncomingRequest && $request->isAJAX()) || str_starts_with((string) $request->getHeaderLine('Accept'), 'application/json')) {
             return service('response')->setStatusCode(403)->setJSON(['error' => 'Two-factor authentication is required for your account. Set it up under Account → Security.']);
         }
         session()->setFlashdata('toast', ['msg' => 'Two-factor authentication is required for your role — set it up to continue', 'kind' => 'warn']);
@@ -57,5 +58,6 @@ class MfaRequired implements FilterInterface
 
     public function after(RequestInterface $request, ResponseInterface $response, $arguments = null)
     {
+        return null;
     }
 }

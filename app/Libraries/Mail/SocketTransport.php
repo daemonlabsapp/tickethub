@@ -62,7 +62,7 @@ final class SocketTransport implements ImapTransport
         while (strlen($out) < $length) {
             $chunk = fread($this->stream, min(65536, $length - strlen($out)));
             if ($chunk === false || $chunk === '') {
-                if (feof($this->stream) || (stream_get_meta_data($this->stream)['timed_out'] ?? false)) {
+                if (feof($this->stream) || stream_get_meta_data($this->stream)['timed_out']) {
                     return null;
                 }
 

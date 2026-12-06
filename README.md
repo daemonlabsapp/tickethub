@@ -463,6 +463,7 @@ php spark migrate --all && php spark db:seed TicketHubSeeder
 php spark serve                                    # http://localhost:8080
 composer test                                      # see tests/README.md for the test DB
 composer cs                                        # coding style (dry run)
+composer analyse                                   # static analysis (PHPStan)
 ```
 
 ## Contributing

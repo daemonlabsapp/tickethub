@@ -47,7 +47,7 @@ jobs:
       - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
           php-version: "8.4"
-          extensions: intl, mbstring, mysqli, gd, ldap, zip, curl, json
+          extensions: intl, mbstring, mysqli, gd, ldap, zip, curl, json, sqlite3
           coverage: none
           tools: composer:v2
 
@@ -67,6 +67,10 @@ jobs:
       # .php-cs-fixer.dist.php is the CodeIgniter coding standard; `composer cs:fix` applies it.
       - name: php-cs-fixer (dry run)
         run: composer cs
+
+      # phpstan.neon.dist: level 5 with the CodeIgniter extension, no baseline.
+      - name: PHPStan
+        run: composer analyse
 
   css:
     name: Built CSS is current
@@ -140,7 +144,7 @@ jobs:
       - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
           php-version: ${{ matrix.php }}
-          extensions: intl, mbstring, mysqli, gd, ldap, zip, curl, json
+          extensions: intl, mbstring, mysqli, gd, ldap, zip, curl, json, sqlite3
           coverage: none
           tools: composer:v2
 

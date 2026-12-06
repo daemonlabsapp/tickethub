@@ -5,6 +5,7 @@ namespace App\Filters;
 use App\Libraries\StatelessSession;
 use CodeIgniter\Filters\FilterInterface;
 use CodeIgniter\HTTP\RequestInterface;
+use CodeIgniter\HTTP\Response;
 use CodeIgniter\HTTP\ResponseInterface;
 
 /**
@@ -74,6 +75,8 @@ class ApiAuth implements FilterInterface
             'role'      => $user['role'],
             'api_token' => (int) $row['id'],
         ]);
+
+        return null;
     }
 
     public function after(RequestInterface $request, ResponseInterface $response, $arguments = null)
@@ -81,6 +84,8 @@ class ApiAuth implements FilterInterface
         // Belt and braces: nothing should have queued a session cookie, but if
         // anything did, it must not leave on an API response.
         $this->stripSessionCookie($response);
+
+        return null;
     }
 
     /**
@@ -97,7 +102,8 @@ class ApiAuth implements FilterInterface
         if ($response->hasCookie($name)) {
             // The store is immutable and the property has no setter; rebind a
             // closure so the response drops just that cookie.
-            (function () use ($name) {
+            (function () use ($name): void {
+                /** @var Response $this */
                 $this->cookieStore = $this->cookieStore->remove($name);
             })->call($response);
         }

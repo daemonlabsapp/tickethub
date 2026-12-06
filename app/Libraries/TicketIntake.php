@@ -100,7 +100,8 @@ class TicketIntake
     private function insertLocked(array $data, ?callable $children = null): array
     {
         return self::withCodeLock(function () use ($data, $children) {
-            for ($attempt = 0; $attempt < 2; $attempt++) {
+            // Ends by returning the ticket or by throwing (the second duplicate too).
+            for ($attempt = 0;; $attempt++) {
                 $data['code'] = self::nextTicketCode($data['type']);
                 $depth        = (int) $this->db->transDepth;
                 // Throw on the first failed statement (CodeIgniter's default in
@@ -137,8 +138,6 @@ class TicketIntake
                     $this->db->transException(false);
                 }
             }
-
-            throw new RuntimeException('Could not allocate a ticket code.');
         });
     }
 
