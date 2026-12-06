@@ -557,6 +557,33 @@ class TicketIntake
         return trim(implode("\n", $keep));
     }
 
+    /**
+     * The new part of an emailed reply to a ticket: the quoted history cut
+     * off (stripQuotedHistory). A forward is kept whole, because the
+     * forwarded mail is the point of it, and so is a reply whose new part
+     * would come out empty (an unusual quoting style is better kept than lost).
+     */
+    public static function replyText(string $text, string $subject): string
+    {
+        if (self::isForward($text, $subject)) {
+            return trim($text);
+        }
+        $new = self::stripQuotedHistory($text);
+
+        return $new !== '' ? $new : trim($text);
+    }
+
+    /** Pure: does this mail forward another one (Fwd:/FW: subject or a client's forward divider)? */
+    public static function isForward(string $text, string $subject): bool
+    {
+        // Only a leading forward prefix: "Re: Fwd: …" is a reply in a thread that began with one.
+        if (preg_match('/^\s*(?:fwd?|fw|tr|wg|rv|enc)\s*:/iu', $subject)) {
+            return true;
+        }
+
+        return (bool) preg_match('/^\s*(?:-{2,}\s*(?:Forwarded message|Message transféré|Weitergeleitete Nachricht|Mensaje reenviado)\s*-{2,}|Begin forwarded message:|Début du message réexpédié\s*:)\s*$/imu', $text);
+    }
+
     /** The workspace visibility rule, for a user row rather than a session. */
     public static function agentCanSee(array $user, array $t): bool
     {
@@ -961,12 +988,13 @@ class TicketIntake
         };
 
         if ($t) {
-            // An agent answering from their mail client: the quoted history is
-            // noise, and a first line of "#note" files it as a private note
+            // A reply from a mail client quotes the whole conversation below it,
+            // which the ticket already shows: keep only what is new.
+            $text = self::replyText($text, $subject);
+            // An agent's first line of "#note" files it as a private note
             // rather than a reply the requester sees.
             $kind = 'reply';
             if ($isAgent) {
-                $text = self::stripQuotedHistory($text);
                 if (preg_match('/^\s*#note\b[ \t]*\r?\n?/i', $text)) {
                     $kind = 'note';
                     $text = trim((string) preg_replace('/^\s*#note\b[ \t]*\r?\n?/i', '', $text, 1));
@@ -1042,6 +1070,9 @@ class TicketIntake
 
         $body = $text !== '' ? $text : '(no body)';
         if ($followUpOf) {
+            // The quoted part is the old ticket's conversation, which is linked.
+            $body = self::replyText($text, $subject);
+            $body = $body !== '' ? $body : '(no body)';
             $body = 'Follow-up to ' . $followUpOf['code'] . ' (closed ' . th_rel($followUpOf['resolved_at'] ?: $followUpOf['updated_at']) . ").\n\n" . $body;
         }
         $t = $this->create([

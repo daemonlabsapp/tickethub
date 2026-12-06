@@ -897,6 +897,68 @@ class AdminController extends BaseController
         return redirect()->to('/app/admin/mail');
     }
 
+    /* ---------- IMAP mailbox ---------- */
+
+    public function saveImap()
+    {
+        $p          = $this->request->getPost();
+        $host       = strtolower(trim((string) ($p['imap_host'] ?? '')));
+        $encryption = array_key_exists($p['imap_encryption'] ?? '', \App\Libraries\ImapMail::ENCRYPTIONS) ? $p['imap_encryption'] : 'ssl';
+        $port       = trim((string) ($p['imap_port'] ?? ''));
+        $folder     = trim((string) ($p['imap_folder'] ?? ''));
+        $authserv   = strtolower(trim((string) ($p['imap_trusted_authserv'] ?? '')));
+        $problem    = match (true) {
+            $host !== '' && ! preg_match('/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)*[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$|^\[?[0-9a-f:.]+\]?$/', $host) => 'the server must be a host name or IP address',
+            $port !== '' && (! ctype_digit($port) || (int) $port < 1 || (int) $port > 65535) => 'the port must be a number from 1 to 65535',
+            $encryption === 'none' && $host !== '' && ! \App\Libraries\Mail\ImapClient::isLoopback($host) => 'an unencrypted connection is only allowed to a server on this machine',
+            mb_strlen($folder) > 200 || preg_match('/[\x00-\x1F\x7F]/', $folder) === 1 => 'the folder name is not valid',
+            $authserv !== '' && ! preg_match('/^[a-z0-9.\-_]{1,253}$/', $authserv) => 'the trusted mail server must be a host name, such as mx.google.com',
+            default => null,
+        };
+        if ($problem !== null) {
+            $this->toast('IMAP settings not saved — ' . $problem, 'warn');
+
+            return redirect()->to('/app/admin/mail');
+        }
+        Settings::saveMany([
+            'imap_enabled'          => isset($p['imap_enabled']) ? '1' : '0',
+            'imap_host'             => $host,
+            'imap_port'             => $port,
+            'imap_encryption'       => $encryption,
+            'imap_username'         => (string) ($p['imap_username'] ?? ''),
+            'imap_password'         => (string) ($p['imap_password'] ?? ''),
+            'imap_folder'           => $folder,
+            'imap_trusted_authserv' => $authserv,
+        ], ['imap_password']);
+        Audit::log('admin.imap_saved', 'enabled=' . (isset($p['imap_enabled']) ? '1' : '0') . ' host=' . $host . ' folder=' . ($folder ?: 'INBOX'));
+        $this->toast('IMAP mailbox settings saved');
+
+        return redirect()->to('/app/admin/mail');
+    }
+
+    public function testImap()
+    {
+        $result = \App\Libraries\ImapMail::test();
+        $this->toast($result, str_starts_with($result, 'Connected') ? 'ok' : 'warn');
+
+        return redirect()->to('/app/admin/mail');
+    }
+
+    public function fetchImap()
+    {
+        if (! \App\Libraries\ImapMail::configured()) {
+            $this->toast('Turn on IMAP polling and fill in the server, username and password first', 'warn');
+
+            return redirect()->to('/app/admin/mail');
+        }
+        $actions = \App\Libraries\ImapMail::poll();
+        Audit::log('admin.imap_fetch', count($actions) . ' line(s)');
+        $first = strtolower($actions[0] ?? '');
+        $this->toast(implode(' · ', array_slice($actions, 0, 3)) . (count($actions) > 3 ? ' …' : ''), str_contains($first, 'error') || str_contains($first, 'could not') ? 'warn' : 'ok');
+
+        return redirect()->to('/app/admin/mail');
+    }
+
     /* ---------- PDQ Connect integration ---------- */
 
     public function savePdq()

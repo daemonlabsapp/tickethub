@@ -49,6 +49,14 @@ class TicketsCron extends BaseCommand
             if (GraphMail::configured()) {
                 $actions = array_merge($actions, GraphMail::poll());
             }
+            if (\App\Libraries\ImapMail::configured()) {
+                try {
+                    $actions = array_merge($actions, \App\Libraries\ImapMail::poll());
+                } catch (\Throwable $e) {
+                    log_message('error', 'IMAP poll failed: {msg}', ['msg' => $e->getMessage()]);
+                    $actions[] = 'IMAP poll failed: ' . $e->getMessage();
+                }
+            }
             if ($pdq = \App\Libraries\PdqConnect::maybeAutoSync()) {
                 $actions[] = $pdq;
             }

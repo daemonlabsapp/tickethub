@@ -52,9 +52,10 @@ no queue workers, no Composer at runtime. Clone it, point a web server at
   articles with votes and suggestions while a requester types.
 - **Automations** — event- and time-based rules: auto-close, nudges,
   escalation, notifications.
-- **Email** — SMTP notifications with editable templates, Microsoft 365
-  mailbox polling (Graph), an inbound JSON webhook (provider webhooks need a
-  small relay), threading, daily digest.
+- **Email** — SMTP notifications with editable templates, mailbox polling
+  over IMAP (Gmail, Fastmail, your own server) or Microsoft 365 (Graph), an
+  inbound JSON webhook (provider webhooks need a small relay), threading,
+  daily digest.
 - **Portal** — raise and follow tickets, reply, rate, browse KB and catalog,
   announcements.
 - **Identity** — local accounts with strong-password rules, Microsoft Entra ID,
@@ -194,9 +195,11 @@ Copy `env.production.example` to `.env` and fill in the values. In short:
 9. **Email** — Admin → Email settings (SMTP host, port, credentials, from
    address). Needed for invites, password resets and notifications. Send a
    test from the same page.
-10. **Microsoft 365 mailbox → tickets** (optional) — Admin → Email settings →
-    "Microsoft 365 mailbox": uses the Entra app registration below with the
-    application permission `Mail.ReadWrite`. Polled by the cron job.
+10. **Mailbox → tickets** (optional) — Admin → Email settings. Either
+    *IMAP mailbox* (server, username and password; see
+    [Inbound email](#inbound-email)) or *Microsoft 365 mailbox*, which uses
+    the Entra app registration below with the application permission
+    `Mail.ReadWrite`. Both are polled by the cron job.
 11. **Single sign-on** (optional) — Admin → Single sign-on. Register a Web app
     in Entra ID with redirect URI `https://<host>/auth/azure/callback`, paste
     tenant id (a GUID; `common`/`organizations` are accepted but let any work
@@ -234,8 +237,25 @@ SMTP is not configured, mail is skipped and logged rather than failing.
 
 ### Inbound email
 
-Two ways to turn mail into tickets and replies:
+Three ways to turn mail into tickets and replies:
 
+- **IMAP mailbox** — Admin → Email settings → *IMAP mailbox*. Works with any
+  IMAP server: Gmail (`imap.gmail.com`, port 993, an
+  [app password](https://support.google.com/accounts/answer/185833)),
+  Fastmail, Dovecot and so on. `tickets:cron` reads unread mail in the folder
+  (default `INBOX`) and marks it read once it is filed; nothing is deleted.
+  Connections use SSL/TLS or STARTTLS and check the server's certificate; an
+  unencrypted connection is allowed only to a server on the same machine.
+  Messages over 25 MB are left unread. Microsoft 365 no longer accepts
+  passwords over IMAP, so use the Microsoft 365 option for it.
+
+  **Trusted mail server.** Mail claiming to come from an agent is filed only
+  when the receiving server vouches for the sender, and anyone can write an
+  `Authentication-Results` header into the mail they send. So TicketHub reads
+  only the topmost one stamped with the name you enter here: the first word
+  of that header in mail your mailbox receives (`mx.google.com` for Gmail).
+  Leave it blank and mail from staff addresses is not filed; requesters are
+  unaffected.
 - **Microsoft 365 mailbox** — Admin → Email settings → *Microsoft 365
   mailbox*. Uses the Entra app registration with application permission
   `Mail.ReadWrite`; `tickets:cron` polls it. Replies are threaded by
@@ -297,7 +317,7 @@ Two ways to turn mail into tickets and replies:
 
 **CSAT by email.** The resolution email includes five one-tap rating links that need no sign-in. Ratings are single-use, and a comment can be added once within 7 days.
 
-**Reply by email (agents).** An agent answering a ticket notification from their mail client posts a public reply with quoted history stripped. Start the message with `#note` to file it as a private note instead.
+**Reply by email.** Replying to a ticket notification adds the reply to that ticket, for requesters and agents alike. The quoted conversation below the reply is cut off, since the ticket already shows it. A forward (a `Fwd:`/`FW:` subject or a forwarded-message divider) is kept whole. Agents can start the message with `#note` to file it as a private note instead.
 <!-- /SECTION: replies -->
 
 ### Webhooks, organizations and the API
@@ -351,7 +371,7 @@ Task Scheduler) for the PHP user:
 
 | Command | Schedule | What it does |
 | --- | --- | --- |
-| `php spark tickets:cron` | every 5 minutes | SLA warnings and breaches, time-based automations (auto-close, nudges, escalation), Microsoft 365 mailbox poll, PDQ auto-sync. Takes a lock, so overlapping runs are harmless. |
+| `php spark tickets:cron` | every 5 minutes | SLA warnings and breaches, time-based automations (auto-close, nudges, escalation), IMAP and Microsoft 365 mailbox polls, PDQ auto-sync. Takes a lock, so overlapping runs are harmless. |
 | `php spark tickethub:webhooks` | every 5 minutes | Retries failed outbound webhook deliveries that are due. |
 | `php spark tickethub:digest` | daily (e.g. 07:00) | Emails each user who opted in a summary of their open work. |
 | `php spark tickethub:retention` | daily (off-hours) | Purges closed tickets, audit rows and webhook deliveries older than the retention settings. |
