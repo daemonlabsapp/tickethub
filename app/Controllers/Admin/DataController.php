@@ -3,15 +3,40 @@
 namespace App\Controllers\Admin;
 
 use App\Commands\Retention;
-use App\Controllers\BaseController;
 use App\Libraries\Audit;
 use App\Libraries\Settings;
+use CodeIgniter\HTTP\IncomingRequest;
+use Throwable;
 
 /**
  * Admin → Data retention: saves the retention settings the cron command reads.
  */
-class DataController extends BaseController
+class DataController extends AdminBaseController
 {
+    /**
+     * Tab data: the retention settings, what the next run would remove, and table totals.
+     */
+    public static function tabData(IncomingRequest $request, ?array $me): array
+    {
+        try {
+            $plan = Retention::plan();
+        } catch (Throwable $e) {
+            $plan = ['error' => $e->getMessage()];
+        }
+        $db = db_connect();
+
+        return [
+            'retentionPlan'     => $plan,
+            'retentionSettings' => Retention::settings(),
+            'retentionTotals'   => [
+                'closed'  => (int) $db->table('tickets')->where('status', 'Closed')->countAllResults(),
+                'audit'   => $db->tableExists('audit_log') ? (int) $db->table('audit_log')->countAllResults() : 0,
+                'webhook' => $db->tableExists('webhook_deliveries') ? (int) $db->table('webhook_deliveries')->countAllResults() : 0,
+                'notif'   => $db->tableExists('notifications') ? (int) $db->table('notifications')->where('read_at IS NOT NULL', null, false)->countAllResults() : 0,
+            ],
+        ];
+    }
+
     public function save()
     {
         $p    = $this->request->getPost();

@@ -154,14 +154,6 @@ class Saml
     }
 
     /**
-     * Back-compat for callers that only want the URL.
-     */
-    public static function loginUrl(): string
-    {
-        return self::beginLogin()['url'];
-    }
-
-    /**
      * This SP's metadata XML, for an IdP to import directly. Works even before
      * the IdP side is configured — `$spValidationOnly = true` skips the IdP
      * checks the toolkit would otherwise run on construction. That flag only
@@ -258,6 +250,8 @@ class Saml
         try {
             $auth->processResponse($requestId);
         } catch (Throwable $e) {
+            // Deliberately broad: the response is untrusted input, and any failure in
+            // the SAML toolkit (error or exception) must end as a refused sign-in.
             log_message('error', 'SAML response could not be processed: {msg}', ['msg' => $e->getMessage()]);
 
             throw new RuntimeException('the response could not be read.');

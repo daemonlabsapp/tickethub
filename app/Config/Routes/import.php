@@ -4,7 +4,7 @@ use CodeIgniter\Router\RouteCollection;
 
 /**
  * Admin → People & access → Import: bulk-add people from a CSV file.
- * The GET app/admin/import page itself is the plug-in tab (AdminController::index).
+ * The GET app/admin/import page itself is an admin tab (AdminController::index, App\Libraries\AdminTabs).
  *
  * @var RouteCollection $routes
  */

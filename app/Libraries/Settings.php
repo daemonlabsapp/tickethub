@@ -2,7 +2,7 @@
 
 namespace App\Libraries;
 
-use Throwable;
+use CodeIgniter\Encryption\Exceptions\EncryptionException;
 
 /**
  * Tiny key/value settings store backed by the `settings` table.
@@ -127,7 +127,7 @@ class Settings
 
         try {
             return self::ENC_PREFIX . base64_encode(service('encrypter')->encrypt($value));
-        } catch (Throwable $e) {
+        } catch (EncryptionException $e) {
             log_message('error', 'Settings: could not encrypt {key}: {msg}', ['key' => $label, 'msg' => $e->getMessage()]);
 
             return $value;
@@ -149,7 +149,7 @@ class Settings
 
         try {
             return (string) service('encrypter')->decrypt($raw);
-        } catch (Throwable $e) {
+        } catch (EncryptionException $e) {
             // Key missing or rotated: hand back what is stored so nothing 500s.
             log_message('error', 'Settings: could not decrypt {key}: {msg}', ['key' => $label, 'msg' => $e->getMessage()]);
 

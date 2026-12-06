@@ -3,10 +3,10 @@
 namespace App\Filters;
 
 use App\Libraries\Settings;
+use CodeIgniter\Database\Exceptions\DatabaseException;
 use CodeIgniter\Filters\FilterInterface;
 use CodeIgniter\HTTP\RequestInterface;
 use CodeIgniter\HTTP\ResponseInterface;
-use Throwable;
 
 /**
  * Enforces the admin's `mfa_required_roles` policy (none | agents | all): a
@@ -37,7 +37,7 @@ class MfaRequired implements FilterInterface
 
         try {
             $user = db_connect()->table('users')->select('role, totp_enabled_at')->where('id', $uid)->get()->getRowArray();
-        } catch (Throwable $e) {
+        } catch (DatabaseException $e) {
             return null; // column not migrated yet
         }
         if (! $user || ! empty($user['totp_enabled_at'])) {

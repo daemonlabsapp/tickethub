@@ -670,12 +670,7 @@ class TicketIntake
      */
     public static function agentCanSee(array $user, array $t): bool
     {
-        if (($user['role'] ?? '') === 'Administrator') {
-            return true;
-        }
-        $g = (int) ($user['group_id'] ?? 0);
-
-        return ($g > 0 && (int) ($t['group_id'] ?? 0) === $g) || (int) ($t['agent_id'] ?? 0) === (int) $user['id'];
+        return TicketAccess::staffCanSee($user, $t);
     }
 
     // ---------- templates + recurring ----------
@@ -1146,36 +1141,33 @@ class TicketIntake
             $this->db->table('ticket_messages')->insert($row);
             $noteRefused((int) $t['id']);
             $upd = ['updated_at' => $now];
+            $to  = $t['status'];
             if ($kind === 'reply') {
-                if ($t['status'] === 'Pending' && ! $isAgent) {
-                    $upd['status'] = 'Open';
-                } elseif (! th_is_open($t)) {
-                    $upd['status']      = 'Open';
-                    $upd['resolved_at'] = null;
-                } elseif ($isAgent && $t['status'] === 'New') {
-                    $upd['status'] = 'Open';
+                // The requester answering a Pending ticket resumes it; any reply
+                // reopens a finished one (inside the window, checked above); a
+                // staff reply takes a new ticket to Open.
+                if (($t['status'] === 'Pending' && ! $isAgent) || ! th_is_open($t) || ($isAgent && $t['status'] === 'New')) {
+                    $to = 'Open';
                 }
-                if ($isAgent && ! $t['responded_at']) {
-                    $upd['responded_at'] = $now;
+                if ($isAgent) {
+                    $upd += TicketTransitions::firstResponse($t, $now);
                 }
                 if ($isAgent && empty($t['agent_id'])) {
                     $upd['agent_id'] = (int) $user['id'];
                 }
             }
-            $this->db->table('tickets')->where('id', $t['id'])->update(th_status_change($t, $upd));
-            if (($upd['status'] ?? '') === 'Open' && ! th_is_open($t)) {
-                $this->db->table('ticket_messages')->insert([
-                    'ticket_id' => $t['id'], 'kind' => 'system', 'user_id' => null,
-                    'body'      => 'Reopened by an email reply from ' . $user['name'], 'attachments' => '[]', 'created_at' => $now,
-                ]);
-            }
+            $move = (new TicketTransitions())->change($t, $to, null, [
+                'set'    => $upd, 'now' => $now, 'guard' => false,
+                'note'   => $to === 'Open' && ! th_is_open($t) ? 'Reopened by an email reply from ' . $user['name'] : false,
+                'notify' => false, 'automations' => false,
+            ]);
             if (! empty($upd['agent_id'])) {
                 $this->db->table('ticket_messages')->insert([
                     'ticket_id' => $t['id'], 'kind' => 'system', 'user_id' => null,
                     'body'      => 'Assigned to ' . $user['name'], 'attachments' => '[]', 'created_at' => $now,
                 ]);
             }
-            $fresh = array_merge($t, $upd);
+            $fresh = $move['ticket'];
             if ($kind === 'reply') {
                 // The same promise the reply box makes: the requester is emailed
                 // when someone else (an agent, a watcher or a colleague) replies.

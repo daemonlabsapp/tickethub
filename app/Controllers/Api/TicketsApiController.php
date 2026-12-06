@@ -3,8 +3,10 @@
 namespace App\Controllers\Api;
 
 use App\Libraries\Audit;
+use App\Libraries\TicketAccess;
 use App\Libraries\TicketCc;
 use App\Libraries\TicketIntake;
+use App\Libraries\TicketTransitions;
 use App\Libraries\TicketValues;
 
 /**
@@ -19,39 +21,50 @@ use App\Libraries\TicketValues;
  */
 class TicketsApiController extends ApiController
 {
+    /**
+     * GET api/tickets — filtered and paged in SQL, newest first. Filters:
+     * status, priority, type, category (exact, letter case included), open=1,
+     * group_id, agent_id, requester_id, q (subject or code, any letter case).
+     * Paging: page (from 1) and per_page (1-100, default 25).
+     */
     public function index()
     {
-        $rows = $this->scopeTickets($this->db->table('tickets')->orderBy('id', 'DESC')->get()->getResultArray());
+        $get = fn (string $k): string => is_string($v = $this->request->getGet($k)) ? $v : '';
+        $b   = TicketAccess::visibleScope($this->db->table('tickets'), $this->me);
 
-        $status = (string) $this->request->getGet('status');
-        if ($status !== '') {
-            $rows = array_values(array_filter($rows, static fn ($t) => $t['status'] === $status));
-        }
-        if ($this->request->getGet('open') === '1') {
-            $rows = array_values(array_filter($rows, 'th_is_open'));
-        }
-
-        foreach (['priority', 'type', 'category'] as $f) {
-            $v = (string) $this->request->getGet($f);
-            if ($v !== '') {
-                $rows = array_values(array_filter($rows, static fn ($t) => $t[$f] === $v));
+        // Exact, as these filters always were: "resolved" is not "Resolved",
+        // which the case-insensitive collation alone would let through.
+        foreach (['status', 'priority', 'type', 'category'] as $f) {
+            if (($v = $get($f)) !== '') {
+                $b->where('BINARY ' . $f . ' = ' . $this->db->escape($v), null, false);
             }
         }
-        if ($gid = (int) $this->request->getGet('group_id')) {
-            $rows = array_values(array_filter($rows, static fn ($t) => (int) $t['group_id'] === $gid));
-        }
-        if ($aid = (int) $this->request->getGet('agent_id')) {
-            $rows = array_values(array_filter($rows, static fn ($t) => (int) $t['agent_id'] === $aid));
-        }
-        if ($rid = (int) $this->request->getGet('requester_id')) {
-            $rows = array_values(array_filter($rows, static fn ($t) => (int) $t['requester_id'] === $rid));
-        }
-        $q = mb_strtolower(trim((string) $this->request->getGet('q')));
-        if ($q !== '') {
-            $rows = array_values(array_filter($rows, static fn ($t) => str_contains(mb_strtolower($t['subject'] . ' ' . $t['code']), $q)));
+        if ($get('open') === '1') {
+            $b->whereIn('status', TH_OPEN_STATES);
         }
 
-        return $this->paginateArray($rows, [$this, 'shape']);
+        foreach (['group_id', 'agent_id', 'requester_id'] as $f) {
+            if ($id = (int) $get($f)) {
+                $b->where($f, $id);
+            }
+        }
+        // Subject or code, any letter case but otherwise literal (an accent
+        // counts; % and _ are plain characters).
+        $q = mb_strtolower(trim($get('q')));
+        if ($q !== '') {
+            $like = $this->db->escape('%' . str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $q) . '%');
+            $b->where("LOWER(CONCAT(subject, ' ', code)) COLLATE utf8mb4_bin LIKE {$like} ESCAPE '!'", null, false);
+        }
+
+        [$page, $perPage] = $this->paging();
+        $total            = (int) $b->countAllResults(false);
+        $rows             = $b->orderBy('id', 'DESC')->limit($perPage, ($page - 1) * $perPage)->get()->getResultArray();
+
+        return $this->ok([
+            'data' => array_map([$this, 'shape'], $rows),
+            'page' => $page, 'per_page' => $perPage, 'total' => $total,
+            'meta' => ['total' => $total, 'page' => $page, 'per_page' => $perPage],
+        ]);
     }
 
     public function show(string $code)
@@ -177,10 +190,12 @@ class TicketsApiController extends ApiController
             return $this->fail('Nothing to change — send one of: ' . implode(', ', $allowedKeys), 422);
         }
 
-        $now   = date('Y-m-d H:i:s');
-        $upd   = ['updated_at' => $now];
-        $notes = [];
-        $after = [];
+        $now      = date('Y-m-d H:i:s');
+        $upd      = ['updated_at' => $now];
+        $notes    = [];
+        $after    = [];
+        $statusTo = null;
+        $move     = [];
 
         foreach ($changes as $field => $value) {
             switch ($field) {
@@ -188,25 +203,21 @@ class TicketsApiController extends ApiController
                     if (! isset(TH_STATUS[$value])) {
                         return $this->fail('status must be one of ' . implode(', ', array_keys(TH_STATUS)), 422);
                     }
-                    if ($value !== $t['status'] && $this->approvalBlocksStatus((int) $t['id'], $value)) {
-                        return $this->fail('This request is still waiting on an approval; approve or reject it first', 409);
-                    }
-                    if ($value !== $t['status'] && $this->rejectedBlocksStatus($t, $value)) {
-                        return $this->fail('This request was rejected, so it stays closed; raise a new request instead', 409);
-                    }
                     if ($value !== $t['status']) {
-                        $upd['status'] = $value;
-                        if ($value === 'Resolved') {
-                            $upd['resolved_at'] = $now;
-                        } elseif (in_array($value, TH_OPEN_STATES, true)) {
-                            $upd['resolved_at'] = null;
-                        } elseif ($value === 'Closed' && empty($t['resolved_at'])) {
-                            $upd['resolved_at'] = $now;
+                        $why = TicketTransitions::refusal($t, $value);
+                        if ($why === TicketTransitions::AWAITING_APPROVAL) {
+                            return $this->fail('This request is still waiting on an approval; approve or reject it first', 409);
                         }
-                        $notes[] = 'Status changed to ' . $value;
-                        if ($value === 'Resolved') {
-                            $after[] = fn () => $this->notify('Status → Resolved', array_merge($t, $upd));
+                        if ($why === TicketTransitions::REJECTED_REQUEST) {
+                            return $this->fail('This request was rejected, so it stays closed; raise a new request instead', 409);
                         }
+                        // Applied with the rest below; its "Status → Resolved" goes
+                        // out in this place among the other notifications.
+                        $statusTo = $value;
+                        $notes[]  = 'Status changed to ' . $value;
+                        $after[]  = static function () use (&$move) {
+                            TicketTransitions::finish($move);
+                        };
                     }
                     break;
 
@@ -309,8 +320,12 @@ class TicketsApiController extends ApiController
             }
         }
 
-        if (count($upd) > 1 || $notes) {
-            $this->db->table('tickets')->where('id', $t['id'])->update(th_status_change($t, $upd));
+        if ($statusTo !== null || count($upd) > 1 || $notes) {
+            // The status note is among $notes (written in field order below).
+            $move = (new TicketTransitions())->change($t, $statusTo ?? $t['status'], (int) $this->me['id'], [
+                'set'   => $upd, 'now' => $now, 'guard' => false, 'note' => false,
+                'defer' => true, 'automations' => false,
+            ]);
 
             foreach ($notes as $n) {
                 $this->addSystemNote((int) $t['id'], $n);
@@ -351,14 +366,28 @@ class TicketsApiController extends ApiController
             'body'      => $body, 'attachments' => '[]', 'created_at' => $now,
         ]);
 
-        $upd = ['updated_at' => $now];
-        if ($kind === 'reply' && $t['status'] === 'New') {
-            $upd['status'] = 'Open';
-        }
-        $this->db->table('tickets')->where('id', $t['id'])->update(th_status_change($t, $upd));
+        $set = ['updated_at' => $now];
+        $to  = $t['status'];
         if ($kind === 'reply') {
-            TicketIntake::notifyReply(array_merge($t, $upd), (int) $this->me['id'], (string) $this->me['name']);
-            $this->notifyRequesterOfReply(array_merge($t, $upd), $body);
+            if ($this->isAgent()) {
+                // Staff reply: the first response, as from the ticket page or by email.
+                $set += TicketTransitions::firstResponse($t, $now);
+            } elseif ($t['status'] === 'Pending') {
+                // The requester answered what we were waiting on: the clock
+                // resumes, as for a portal or email reply.
+                $to = 'Open';
+            }
+            if ($t['status'] === 'New') {
+                $to = 'Open';
+            }
+        }
+        $fresh = (new TicketTransitions())->change($t, $to, (int) $this->me['id'], [
+            'set'    => $set, 'now' => $now, 'guard' => false, 'note' => false,
+            'notify' => false, 'automations' => false,
+        ])['ticket'];
+        if ($kind === 'reply') {
+            TicketIntake::notifyReply($fresh, (int) $this->me['id'], (string) $this->me['name']);
+            $this->notifyRequesterOfReply($fresh, $body);
         }
         $this->fireUpdated((int) $t['id']);
 

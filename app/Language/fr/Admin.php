@@ -556,7 +556,7 @@ return [
         'matching'          => "La correspondance se fait par courriel\u{a0}; les comptes désactivés restent bloqués.",
     ],
 
-    // ================= plug-in tabs =================
+    // ================= module tabs =================
     // ---- address ----
     'address' => [
         'label' => 'Adresse et HTTPS',

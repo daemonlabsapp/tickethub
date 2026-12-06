@@ -7,7 +7,6 @@ use PhpCsFixer\Finder;
 $finder = Finder::create()
     ->files()
     ->in([__DIR__ . '/app', __DIR__ . '/tests'])
-    ->exclude(['Views'])
-    ->notName('*.tab.php');
+    ->exclude(['Views']);
 
 return Factory::create(new CodeIgniter4(), [], ['finder' => $finder])->forProjects();

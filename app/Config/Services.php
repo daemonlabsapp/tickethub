@@ -2,6 +2,10 @@
 
 namespace Config;
 
+use App\Libraries\GraphMail;
+use App\Libraries\GraphToken;
+use App\Libraries\ImapMail;
+use App\Libraries\Mailer;
 use CodeIgniter\Config\BaseService;
 
 /**
@@ -12,21 +16,61 @@ use CodeIgniter\Config\BaseService;
  * framework to be swapped out easily without affecting the usage within
  * the rest of your application.
  *
- * This file holds any application-specific services, or service overrides
- * that you might need. An example has been included with the general
- * method format you should use for your service methods. For more examples,
- * see the core Services file at system/Config/Services.php.
+ * TicketHub's mail libraries are registered here so code can reach them as
+ * service('mailer'), service('graphToken'), service('graphMail') and
+ * service('imapMail'), and a test can swap one with Services::injectMock().
+ * Their methods are static (called through the instance, e.g.
+ * service('mailer')->send(...)), and their static test seams —
+ * Mailer::$graphSender, GraphToken::$fetcher, ImapMail::$connector — work
+ * whichever way the library is reached.
  */
 class Services extends BaseService
 {
-    /*
-     * public static function example($getShared = true)
-     * {
-     *     if ($getShared) {
-     *         return static::getSharedInstance('example');
-     *     }
-     *
-     *     return new \CodeIgniter\Example();
-     * }
+    /**
+     * Outgoing notification email (SMTP or Microsoft Graph).
      */
+    public static function mailer(bool $getShared = true): Mailer
+    {
+        if ($getShared) {
+            return static::getSharedInstance('mailer');
+        }
+
+        return new Mailer();
+    }
+
+    /**
+     * App-only Microsoft Graph access token (Entra client credentials).
+     */
+    public static function graphToken(bool $getShared = true): GraphToken
+    {
+        if ($getShared) {
+            return static::getSharedInstance('graphToken');
+        }
+
+        return new GraphToken();
+    }
+
+    /**
+     * Microsoft 365 mailbox poller (Graph).
+     */
+    public static function graphMail(bool $getShared = true): GraphMail
+    {
+        if ($getShared) {
+            return static::getSharedInstance('graphMail');
+        }
+
+        return new GraphMail();
+    }
+
+    /**
+     * IMAP mailbox poller.
+     */
+    public static function imapMail(bool $getShared = true): ImapMail
+    {
+        if ($getShared) {
+            return static::getSharedInstance('imapMail');
+        }
+
+        return new ImapMail();
+    }
 }

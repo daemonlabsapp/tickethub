@@ -14,52 +14,6 @@ $tx = static function (string $key, array $html = [], array $args = []): string 
 
     return $tokens ? strtr($out, array_combine($tokens, $html)) : $out;
 };
-$tabs = [
-    ['agents', esc(lang('Admin.tab.agents')), 'users'], ['people', esc(lang('Admin.tab.people')), 'user'], ['groups', esc(lang('Admin.tab.groups')), 'layers'],
-    ['routing', esc(lang('Admin.tab.routing')), 'branch'], ['sla', esc(lang('Admin.tab.sla')), 'clock'], ['hours', esc(lang('Admin.tab.hours')), 'clock'],
-    ['rules', esc(lang('Admin.tab.rules')), 'zap'], ['fields', esc(lang('Admin.tab.fields')), 'note'], ['email', esc(lang('Admin.tab.email')), 'mail'],
-    ['mail', esc(lang('Admin.tab.mail')), 'send'], ['sso', esc(lang('Admin.tab.sso')), 'shield'], ['integrations', esc(lang('Admin.tab.integrations')), 'link'],
-    ['audit', esc(lang('Admin.tab.audit')), 'book'],
-];
-// Plug-in tabs: app/Views/agent/admin/<id>.tab.php returns ['label', 'icon', 'order' (int, tabs above are 10..130)].
-$pluginTabs = [];
-foreach (glob(APPPATH . 'Views/agent/admin/*.tab.php') ?: [] as $tabFile) {
-    $meta = include $tabFile;
-    $pluginTabs[] = [basename($tabFile, '.tab.php'), $meta['label'] ?? basename($tabFile, '.tab.php'), $meta['icon'] ?? 'link', (int) ($meta['order'] ?? 200)];
-}
-if ($pluginTabs) {
-    $i = 0;
-    $tabs = array_map(static function ($t) use (&$i) { $i += 10; return [$t[0], $t[1], $t[2], $i]; }, $tabs);
-    $tabs = array_merge($tabs, $pluginTabs);
-    usort($tabs, static fn ($a, $b) => $a[3] <=> $b[3]);
-}
-// Side-nav sections. A tab not listed here (a new plug-in) lands in the last section.
-$navSections = [
-    lang('Admin.nav.people')   => ['agents', 'people', 'import', 'orgs', 'groups'],
-    lang('Admin.nav.service')  => ['routing', 'sla', 'hours', 'rules'],
-    lang('Admin.nav.setup')    => ['categories', 'templates', 'fields', 'canned'],
-    lang('Admin.nav.email')    => ['email', 'mail'],
-    lang('Admin.nav.platform') => ['branding', 'address', 'sso', 'identity', 'integrations', 'webhooks', 'audit', 'data'],
-];
-$tabsById = [];
-foreach ($tabs as $t) {
-    $tabsById[$t[0]] = $t;
-}
-$navGroups = [];
-foreach ($navSections as $heading => $ids) {
-    foreach ($ids as $id) {
-        if (isset($tabsById[$id])) {
-            $navGroups[$heading][] = $tabsById[$id];
-            unset($tabsById[$id]);
-        }
-    }
-}
-foreach ($tabsById as $t) {
-    $navGroups[lang('Admin.nav.platform')][] = $t;
-}
-// The landing tab (agents) and the tabs that store secrets show the full encryption
-// warning; every other tab gets a one-line version with the fix behind a disclosure.
-$fullAlertTabs = ['agents', 'mail', 'sso', 'identity', 'integrations', 'webhooks'];
 $groupsById = [];
 foreach ($groups as $g) {
     $groupsById[(int) $g['id']] = $g;
@@ -100,9 +54,10 @@ $orgSelect = static function (?int $current) use ($orgs) {
     <h1 class="font-display text-[24px] font-semibold text-ink"><?= lang('Admin.page.title') ?></h1>
     <p class="text-[13px] text-muted mt-1"><?= lang('Admin.page.intro') ?></p>
   </div>
-  <?php if (! \App\Libraries\Settings::encryptionAvailable()): ?>
-  <?php $encFix = esc(lang('Admin.enc.fix', ['{cmd}'])); $encFix = str_replace('{cmd}', '<code class="font-mono text-[12px]">php spark key:generate</code>', $encFix); ?>
-  <?php if (in_array($tab, $fullAlertTabs, true)): ?>
+  <?php if (! $encAvailable): ?>
+  <?php $encFix = esc(lang('Admin.enc.fix', ['{cmd}'])); $encFix = str_replace('{cmd}', '<code class="font-mono text-[12px]">php spark key:generate</code>', $encFix);
+  // $fullEncAlert: the landing tab and the tabs that store secrets show the full warning; the others a one-line version with the fix behind a disclosure. ?>
+  <?php if ($fullEncAlert): ?>
   <div class="mb-4 rounded-xl border border-alert/40 bg-alert/5 px-4 py-3 text-[13px] text-ink flex items-start gap-2.5">
     <span class="text-alert mt-0.5"><?= th_icon('shield', 'w-4 h-4') ?></span>
     <div><b><?= lang('Admin.enc.title') ?></b>
@@ -118,7 +73,7 @@ $orgSelect = static function (?int $current) use ($orgs) {
     <p class="pb-2.5 pl-6 text-muted"><?= lang('Admin.enc.setKey') ?> <?= $encFix ?></p>
   </details>
   <?php endif ?>
-  <?php elseif ($plaintextSecrets = \App\Libraries\Settings::plaintextSecrets()): ?>
+  <?php elseif ($plaintextSecrets): ?>
   <div class="mb-4 rounded-xl border border-line bg-canvas px-4 py-3 text-[13px] text-muted">
     <?= str_replace('{list}', '<span class="font-mono text-[12px]">' . esc(implode(', ', $plaintextSecrets)) . '</span>', esc(lang('Admin.enc.plaintext', ['{list}']))) ?>
   </div>
@@ -129,10 +84,10 @@ $orgSelect = static function (?int $current) use ($orgs) {
     <form method="get" action="<?= site_url('app/admin') ?>" class="lg:hidden flex items-center gap-2">
       <label for="adminSection" class="text-[13px] font-medium text-ink-500 shrink-0"><?= lang('Admin.page.section') ?></label>
       <select id="adminSection" name="tab" data-autosubmit class="flex-1 min-w-0 h-9 px-2.5 rounded-lg border border-line bg-white text-[13px] text-ink">
-        <?php foreach ($navGroups as $heading => $items): ?>
+        <?php foreach ($adminNav as $heading => $items): ?>
         <optgroup label="<?= esc($heading, 'attr') ?>">
           <?php foreach ($items as [$id, $label]): ?>
-          <option value="<?= esc($id, 'attr') ?>" <?= $tab === $id ? 'selected' : '' ?>><?= $label ?></option>
+          <option value="<?= esc($id, 'attr') ?>" <?= $tab === $id ? 'selected' : '' ?>><?= esc($label) ?></option>
           <?php endforeach ?>
         </optgroup>
         <?php endforeach ?>
@@ -142,13 +97,13 @@ $orgSelect = static function (?int $current) use ($orgs) {
 
     <nav aria-label="<?= esc(lang('Admin.page.sections'), 'attr') ?>"class="hidden lg:block lg:sticky lg:top-5 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto bg-white border border-line rounded-xl shadow-card">
       <div class="p-2 space-y-2">
-        <?php foreach ($navGroups as $heading => $items): ?>
+        <?php foreach ($adminNav as $heading => $items): ?>
         <div>
           <div class="px-2.5 pt-1.5 pb-1 text-[11px] font-semibold uppercase tracking-[.09em] text-faint"><?= esc($heading) ?></div>
           <?php foreach ($items as $tabDef): [$id, $label, $ic] = $tabDef; $on = $tab === $id; ?>
           <a href="<?= site_url('app/admin/' . $id) ?>"<?= $on ? ' aria-current="page"' : '' ?> class="w-full flex items-center gap-2.5 h-8 px-2.5 rounded-lg text-[13px] font-medium transition
             <?= $on ? 'bg-emphasis text-on-emphasis' : 'text-muted hover:bg-canvas hover:text-ink' ?>">
-            <span class="shrink-0 <?= $on ? 'text-on-emphasis opacity-70' : 'text-faint' ?>"><?= th_icon($ic, 'w-4 h-4') ?></span><span class="truncate"><?= $label ?></span></a>
+            <span class="shrink-0 <?= $on ? 'text-on-emphasis opacity-70' : 'text-faint' ?>"><?= th_icon($ic, 'w-4 h-4') ?></span><span class="truncate"><?= esc($label) ?></span></a>
           <?php endforeach ?>
         </div>
         <?php endforeach ?>
@@ -689,8 +644,6 @@ $orgSelect = static function (?int $current) use ($orgs) {
 
       <?php elseif ($tab === 'integrations'): ?>
       <?php
-        // Shown exactly once, straight after creation.
-        $freshToken = session()->getFlashdata('new_api_token');
         $tokenRows = '';
         foreach ($apiTokens as $tk) {
             $revoked = (bool) $tk['revoked_at'];
@@ -865,10 +818,10 @@ $orgSelect = static function (?int $current) use ($orgs) {
             . '</div>'
         ) ?>
       </form>
-      <?php elseif (! empty($pluginTab)): ?>
-      <?php // View-local helpers are not part of the view data; hand them to the plug-in explicitly.
+      <?php elseif ($tabView !== null): ?>
+      <?php // View-local helpers are not part of the view data; hand them to the tab partial explicitly.
         $this->setData(['inputCls' => $inputCls, 'groupsById' => $groupsById, 'orgsById' => $orgsById, 'hoursById' => $hoursById]); ?>
-      <?= $this->include('agent/admin/' . $pluginTab) ?>
+      <?= $this->include($tabView) ?>
       <?php endif ?>
     </div>
   </div>

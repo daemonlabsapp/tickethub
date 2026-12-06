@@ -1,5 +1,5 @@
 <?php
-/** @var array $endpoints @var array $deliveries @var bool $webhooksReady @var ?string $freshSecret @var string $inputCls */
+/** @var array $endpoints @var array $deliveries @var bool $webhooksReady @var ?string $freshSecret @var bool $allowPrivate @var string $inputCls */
 use App\Libraries\Webhooks;
 
 $epFields = static function (array $ep = []) use ($inputCls) {
@@ -87,7 +87,6 @@ if (! $dRows) {
 }
 echo '<div class="mt-3">' . th_card(th_card_head(esc(lang('Admin.webhooks.deliveries')), '<span class="text-muted">' . lang('Admin.webhooks.latest', [40]) . '</span>') . $dRows) . '</div>';
 
-$allowPrivate = (\App\Libraries\Settings::get('outbound_allow_private') === '1');
 echo '<form method="post" action="' . site_url('app/admin/webhooks/outbound-policy') . '" class="mt-3">' . csrf_field()
     . th_card('<div class="flex flex-wrap items-center gap-3 p-4">'
         . '<span class="w-8 h-8 rounded-lg bg-canvas border border-line grid place-items-center text-muted">' . th_icon('shield', 'w-4 h-4') . '</span>'
