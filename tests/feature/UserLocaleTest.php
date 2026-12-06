@@ -54,7 +54,7 @@ final class UserLocaleTest extends FeatureTestCase
             ->get('account/security');
 
         $result->assertOK();
-        $body = $result->getBody();
+        $body = $result->response()->getBody();
         $this->assertStringContainsString('<html lang="fr"', $body);
         $this->assertStringContainsString('Authentification à deux facteurs', $body);
     }
@@ -74,7 +74,7 @@ final class UserLocaleTest extends FeatureTestCase
             ->withHeaders(['Accept-Language' => 'en'])
             ->get('account/security');
         $next->assertOK();
-        $this->assertStringContainsString('Two-factor authentication', $next->getBody());
+        $this->assertStringContainsString('Two-factor authentication', $next->response()->getBody());
     }
 
     public function testSignedOutChoiceTouchesNoAccount(): void

@@ -173,8 +173,8 @@ final class CategoriesAdminTest extends FeatureTestCase
 
     public function testCategoriesTabRenders(): void
     {
-        $this->withSession($this->maya())->get('app/admin/categories')
-            ->assertOK()
-            ->assertSee('Types (Incident, Service request) and statuses are fixed');
+        $result = $this->withSession($this->maya())->get('app/admin/categories');
+        $result->assertOK();
+        $result->assertSee('Types (Incident, Service request) and statuses are fixed');
     }
 }

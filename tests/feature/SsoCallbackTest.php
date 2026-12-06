@@ -61,7 +61,7 @@ final class SsoCallbackTest extends FeatureTestCase
 
     private function enableOidc(array $extra = []): void
     {
-        foreach (['oidc_enabled' => '1', 'oidc_issuer' => self::ISSUER, 'oidc_client_id' => self::CLIENT] + $extra as $k => $v) {
+        foreach ($extra + ['oidc_enabled' => '1', 'oidc_issuer' => self::ISSUER, 'oidc_client_id' => self::CLIENT] as $k => $v) {
             Settings::set($k, $v);
         }
         Settings::flush();
@@ -285,11 +285,12 @@ final class SsoCallbackTest extends FeatureTestCase
 
     private function enableEntra(array $extra = []): void
     {
-        foreach ([
+        // $extra first: with +, the left-hand array's keys win.
+        foreach ($extra + [
             'azure_enabled' => '1', 'azure_client_id' => self::ENTRA_APP, 'azure_tenant_id' => self::TENANT,
             'azure_client_secret' => 'entra-secret', 'azure_autoprovision' => '1',
             'sso_admin_group' => self::ADMIN_GROUP, 'sso_agent_group' => self::AGENT_GROUP,
-        ] + $extra as $k => $v) {
+        ] as $k => $v) {
             Settings::set($k, $v);
         }
         Settings::flush();
@@ -484,13 +485,13 @@ final class SsoCallbackTest extends FeatureTestCase
         if (! \App\Libraries\Saml::available()) {
             $this->fail('onelogin/php-saml is a runtime dependency (composer.json "require") and must be installed');
         }
-        foreach ([
+        foreach ($extra + [
             'saml_enabled' => '1', 'saml_idp_entity_id' => 'https://idp.example.test/saml',
             'saml_idp_sso_url' => 'https://idp.example.test/saml/sso',
             // Never used to verify anything in these tests: every case is
             // refused before (or by) signature validation.
             'saml_idp_x509cert' => 'MIIBkTCB+wIJAKHBfpegPjMCMA0GCSqGSIb3DQEBCwUAMBExDzANBgNVBAMMBnRlc3RjYTAeFw0yNjAxMDEwMDAwMDBaFw0zNjAxMDEwMDAwMDBaMBExDzANBgNVBAMMBnRlc3RjYQ==',
-        ] + $extra as $k => $v) {
+        ] as $k => $v) {
             Settings::set($k, $v);
         }
         Settings::flush();

@@ -47,7 +47,7 @@ final class AdminLocaleTest extends FeatureTestCase
         $result = $this->withSession($this->sessionFor(self::ADMIN_ID) + ['locale' => 'fr'])->get('app/admin/' . $tab);
 
         $result->assertOK();
-        $html = $result->getBody();
+        $html = $result->response()->getBody();
         $this->assertStringContainsString('<html lang="fr"', $html);
         $this->assertStringContainsString('<title>Administration', $html);
         foreach ($french as $s) {
@@ -64,7 +64,7 @@ final class AdminLocaleTest extends FeatureTestCase
         $result = $this->withSession($this->sessionFor(self::ADMIN_ID) + ['locale' => 'en'])->get('app/admin/mail');
 
         $result->assertOK();
-        $html = $result->getBody();
+        $html = $result->response()->getBody();
         $this->assertStringContainsString('Outgoing email', $html);
         $this->assertStringContainsString('<title>Admin', $html);
         $this->assertDoesNotMatchRegularExpression('/\bAdmin\.[a-z][A-Za-z0-9_]*\.[A-Za-z0-9_.]+/', $html);

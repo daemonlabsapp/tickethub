@@ -15,7 +15,7 @@ $anySsoOn = ($settings['azure_enabled'] ?? '0') === '1' || $oidcOn || $ldapOn ||
 ?>
 <div class="space-y-4">
 
-  <!-- ============ Require single sign-on ============ -->
+  <!-- ============ SSO enforcement ============ -->
   <form method="post" action="<?= site_url('app/admin/identity/sso-required') ?>">
     <?= csrf_field() ?>
     <section class="bg-white border border-line rounded-xl shadow-card">
