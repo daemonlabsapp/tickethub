@@ -5,7 +5,7 @@ namespace App\Controllers\Api;
 use App\Controllers\BaseController;
 use App\Libraries\Settings;
 use App\Libraries\TicketIntake;
-use Throwable;
+use CodeIgniter\HTTP\Exceptions\HTTPException;
 
 /**
  * Inbound email webhook. It accepts ONE format only: TicketHub's own JSON body,
@@ -66,7 +66,7 @@ class InboundEmailController extends BaseController
 
         try {
             $payload = $this->request->getJSON(true) ?? [];
-        } catch (Throwable $e) {
+        } catch (HTTPException $e) {
             // Malformed JSON (or non-UTF-8 bytes in it) is the sender's error, not ours.
             return $this->response->setStatusCode(400)->setJSON(['error' => 'Invalid JSON body']);
         }

@@ -1,7 +1,7 @@
 <?php
 
 /**
- * Admin area: the page frame and built-in tabs (agent/admin.php), the plug-in tabs
+ * Admin area: the page frame and built-in tabs (agent/admin.php), the module tabs
  * (agent/admin/<id>.php, one section per tab id) and, under 'msg', the toasts and
  * validation messages of AdminController and Admin/*Controller.
  */
@@ -556,7 +556,7 @@ return [
         'matching'          => 'Matching is by email; deactivated accounts stay blocked.',
     ],
 
-    // ================= plug-in tabs =================
+    // ================= module tabs =================
     // ---- address ----
     'address' => [
         'label' => 'Address & HTTPS',

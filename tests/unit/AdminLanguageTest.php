@@ -21,7 +21,7 @@ final class AdminLanguageTest extends CIUnitTestCase
     private function sources(): array
     {
         return array_merge(
-            [APPPATH . 'Views/agent/admin.php', APPPATH . 'Controllers/AdminController.php'],
+            [APPPATH . 'Views/agent/admin.php', APPPATH . 'Controllers/AdminController.php', APPPATH . 'Libraries/AdminTabs.php'],
             glob(APPPATH . 'Views/agent/admin/*.php') ?: [],
             glob(APPPATH . 'Controllers/Admin/*.php') ?: [],
         );

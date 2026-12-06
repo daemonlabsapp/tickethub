@@ -82,8 +82,8 @@ in new files). `composer cs` runs `php-cs-fixer fix --dry-run` and `composer cs:
 applies the fixes.
 
 The rules live in `.php-cs-fixer.dist.php` in the project root: the
-CodeIgniter 4 rule set over `app/` and `tests/`, minus views (`app/Views/`)
-and the admin tab partials (`*.tab.php`), which mix PHP and HTML. CI's
+CodeIgniter 4 rule set over `app/` and `tests/`, minus views (`app/Views/`),
+which mix PHP and HTML. CI's
 **Coding standard** job runs `composer cs` on every push and pull request and
 fails on any difference, so run `composer cs:fix` before you commit. To fix
 only the files you touched:
@@ -163,50 +163,49 @@ permission changes get a feature test; helper changes get a unit test.
 5. Mention the migration under **Unreleased** in `CHANGELOG.md`; operators
    read that before upgrading (see `docs/UPGRADING.md`).
 
-### An admin plug-in tab
+### An admin tab
 
-The Admin area discovers its tabs from the file system, so a feature can add
-its own settings page without touching `AdminController`:
+The Admin area's tabs are listed in one registry, `App\Libraries\AdminTabs`,
+so a feature adds its own settings page with three pieces:
 
 ```
-app/Views/agent/admin/<id>.tab.php           # tab metadata + data provider (see below)
+app/Libraries/AdminTabs.php                  # one entry: section, label, icon, view, data provider
 app/Views/agent/admin/<id>.php               # the tab body (rendered inside the admin layout)
-app/Controllers/Admin/<Name>Controller.php   # POST handlers for that tab
+app/Controllers/Admin/<Name>Controller.php   # tabData() and the POST handlers for that tab
 ```
 
-`<id>.tab.php` returns an array: `label`, `icon`, `order` (position in the tab
-bar) and a `data` closure that receives the request and the current user and
-returns the variables the body view needs:
+The entry goes in the side-nav section where the tab should appear, in
+order. `label` is a language key, `icon` a `th_icon()` name, `view` the body
+partial and `data` the controller whose static `tabData()` receives the
+request and the current user and returns the variables the body view needs:
 
 ```php
-<?php
-// app/Views/agent/admin/webhooks.tab.php
-return [
-    'label' => 'Webhooks',
-    'icon'  => 'zap',
-    'order' => 90,
-    'data'  => static function ($request, $me): array {
-        $rows = db_connect()->table('webhook_endpoints')->orderBy('name')->get()->getResultArray();
+// app/Libraries/AdminTabs.php, in the 'platform' section
+'webhooks' => ['label' => 'Admin.webhooks.label', 'icon' => 'send', 'view' => 'agent/admin/webhooks', 'data' => WebhooksController::class],
 
-        return ['webhookRows' => $rows];
-    },
-];
+// app/Controllers/Admin/WebhooksController.php
+public static function tabData(IncomingRequest $request, ?array $me): array
+{
+    return ['endpoints' => db_connect()->table('webhook_endpoints')->orderBy('id')->get()->getResultArray()];
+}
 ```
 
 - `<id>` is the URL segment (`[a-z][a-z0-9_-]*`): the tab is served at
-  `/app/admin/<id>` by `AdminController::index/$1`, which includes the
-  `.tab.php` metadata, calls its `data` closure and renders `<id>.php` with
-  those variables plus the shared admin ones (`$me`, `$settings`, …).
-- Controllers under `app/Controllers/Admin/` extend `App\Controllers\BaseController`
-  and must sit behind the `adminAuth` filter — register their routes in a
-  module route file (next section) inside
+  `/app/admin/<id>` by `AdminController::index/$1`, which calls the tab's
+  `tabData()` and renders its view with those variables plus the shared
+  admin ones (`$me`, `$settings`, …). Views only render: load data in
+  `tabData()`, not in the view.
+- Controllers under `app/Controllers/Admin/` extend
+  `App\Controllers\Admin\AdminBaseController` (shared helpers such as the
+  invite email) and must sit behind the `adminAuth` filter — register their
+  routes in a module route file (next section) inside
   `$routes->group('app/admin', ['filter' => 'adminAuth'], …)`.
 - Read and write settings through `App\Libraries\Settings::get()/set()`;
   mark secrets so they are encrypted at rest.
 - Use `$this->toast()` for feedback and redirect back to the tab.
 
-Look at an existing tab (for example `app/Views/agent/admin/canned.tab.php`
-with `canned.php` and `app/Controllers/Admin/CannedController.php`) for the
+Look at an existing tab (for example the `canned` entry in `AdminTabs` with
+`app/Views/agent/admin/canned.php` and `app/Controllers/Admin/CannedController.php`) for the
 markup conventions — tables, forms and the confirm-dialog pattern.
 
 ### A module route file

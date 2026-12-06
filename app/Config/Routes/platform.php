@@ -64,8 +64,8 @@ $routes->group('app', ['filter' => 'adminAuth'], static function ($routes) {
     $routes->post('admin/webhooks/(:num)/test', 'Admin\WebhooksController::test/$1');
     $routes->post('admin/webhooks/deliveries/(:num)/retry', 'Admin\WebhooksController::retry/$1');
 
-    $routes->get('admin/people/(:num)/export', 'AdminController::exportPerson/$1');
-    $routes->post('admin/people/(:num)/anonymize', 'AdminController::anonymizePerson/$1');
+    $routes->get('admin/people/(:num)/export', 'Admin\PeopleController::export/$1');
+    $routes->post('admin/people/(:num)/anonymize', 'Admin\PeopleController::anonymize/$1');
 
     $routes->post('admin/data', 'Admin\DataController::save');
 

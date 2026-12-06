@@ -1,5 +1,5 @@
 <?php
-/** Admin → Identity & 2FA tab body. Vars: $settings, $groups, $me, $inputCls, $mfaUsers, $ldapAvailable, $oidcCallback, $samlAvailable, $samlAcsUrl, $samlMetadataUrl, $samlEntityId. */
+/** Admin → Identity & 2FA tab body. Vars: $settings, $groups, $me, $inputCls, $encAvailable, $mfaUsers, $ldapAvailable, $oidcCallback, $samlAvailable, $samlAcsUrl, $samlMetadataUrl, $samlEntityId. */
 helper('i18n'); // th_ui() translates stored role values
 $s = static fn (string $k, string $d = '') => esc($settings[$k] ?? $d, 'attr');
 $mfaPolicy = $settings['mfa_required_roles'] ?? 'none';
@@ -60,7 +60,7 @@ $anySsoOn = ($settings['azure_enabled'] ?? '0') === '1' || $oidcOn || $ldapOn ||
           <p class="<?= $hint ?>"><?= lang('Admin.identity.mfa.hint', ['<code class="font-mono">' . site_url('account/security') . '</code>']) ?></p>
         </div>
         <div class="rounded-lg border border-line bg-canvas p-3 text-[13px] text-ink-500 leading-relaxed">
-          <?= lang('Admin.identity.mfa.codes', [\App\Libraries\Settings::encryptionAvailable() ? lang('Admin.identity.mfa.encrypted') : '<b>' . lang('Admin.identity.mfa.plaintext') . '</b>']) ?>
+          <?= lang('Admin.identity.mfa.codes', [$encAvailable ?lang('Admin.identity.mfa.encrypted') : '<b>' . lang('Admin.identity.mfa.plaintext') . '</b>']) ?>
         </div>
       </div>
       <div class="<?= $footer ?>">

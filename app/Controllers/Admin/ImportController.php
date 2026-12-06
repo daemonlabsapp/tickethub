@@ -2,11 +2,11 @@
 
 namespace App\Controllers\Admin;
 
-use App\Controllers\BaseController;
 use App\Libraries\Audit;
 use App\Libraries\Mailer;
 use App\Libraries\UserImport;
 use App\Libraries\Users;
+use CodeIgniter\HTTP\IncomingRequest;
 use RuntimeException;
 use Throwable;
 
@@ -21,7 +21,7 @@ use Throwable;
  *    between (someone was added, an organization renamed…), nothing is written
  *    and the fresh preview is shown instead.
  */
-class ImportController extends BaseController
+class ImportController extends AdminBaseController
 {
     /**
      * How long a preview stays usable.
@@ -34,6 +34,20 @@ class ImportController extends BaseController
      * After this many failed invite emails in a row, stop trying (the mail server is down).
      */
     private const MAX_MAIL_FAILURES = 3;
+
+    /**
+     * Tab data: this admin's staged preview, the row filter, and whether invites can be emailed.
+     */
+    public static function tabData(IncomingRequest $request, ?array $me): array
+    {
+        $show = (string) $request->getGet('show');
+
+        return [
+            'importStage'  => $me ? self::current((int) $me['id']) : null,
+            'importShow'   => in_array($show, ['create', 'update', 'skip', 'error'], true) ? $show : 'all',
+            'importMailOn' => Mailer::configured(),
+        ];
+    }
 
     // ------------------------------------------------------------ staging
 
@@ -372,15 +386,9 @@ class ImportController extends BaseController
             if ($failures >= self::MAX_MAIL_FAILURES) {
                 break;
             }
-            $temp = rtrim(strtr(base64_encode(random_bytes(12)), '+/', 'Aa'), '=');
+            $temp = $this->randomPassword();
             $this->db->table('users')->where('id', $u['id'])->update(['password_hash' => password_hash($temp, PASSWORD_DEFAULT)]);
-            $sent = Mailer::send(
-                $u['email'],
-                'Your TicketHub account',
-                'Hi ' . explode(' ', $u['name'])[0] . ",\n\nAn account has been created for you.\n\n"
-                . 'Sign in at: ' . site_url('login') . "\nEmail: " . $u['email'] . "\nTemporary password: " . $temp
-                . "\n\nYou will be asked to choose your own password straight away.\n\n— TicketHub",
-            );
+            $sent = $this->sendInvite($u['name'], $u['email'], $temp);
             // On failure the password is simply lost with this request: nobody saw it.
             if ($sent) {
                 $mailed++;

@@ -19,6 +19,7 @@ class Audit
                 'created_at' => date('Y-m-d H:i:s'),
             ]);
         } catch (Throwable $e) {
+            // Deliberately broad: failing to write the trail must not fail the action being audited.
             log_message('error', 'Audit log failed: {msg}', ['msg' => $e->getMessage()]);
         }
     }

@@ -9,7 +9,7 @@ use Tests\Support\FeatureTestCase;
 
 /**
  * The Admin area renders in French when the session's locale is fr: built-in
- * tabs, plug-in tabs and the side-nav are translated, the page title follows,
+ * tabs, module tabs and the side-nav are translated, the page title follows,
  * and no raw language key ("Admin.mail.title") leaks into the HTML.
  *
  * @internal

@@ -2,20 +2,54 @@
 
 namespace App\Controllers\Admin;
 
-use App\Controllers\BaseController;
 use App\Libraries\Audit;
 use App\Libraries\Categories;
 use App\Libraries\Settings;
 use App\Libraries\TicketValues;
+use CodeIgniter\HTTP\IncomingRequest;
 
 /**
  * Admin → Ticket setup → Categories: add, rename, reorder, (de)activate,
  * choose the default, and delete a category nothing uses. Admin-only through
  * the route filter (app/Config/Routes/categories.php).
  */
-class CategoriesController extends BaseController
+class CategoriesController extends AdminBaseController
 {
     private const BACK = '/app/admin/categories';
+
+    /**
+     * Tab data: the categories and, per category, how many tickets, routing
+     * rules and ticket templates use it.
+     */
+    public static function tabData(IncomingRequest $request, ?array $me): array
+    {
+        if (! Categories::ready()) {
+            return ['catRows' => [], 'catReady' => false, 'catDefault' => '', 'catTickets' => [], 'catRoutes' => [], 'catTemplates' => []];
+        }
+        $db = db_connect();
+        Categories::flush();
+
+        // Counts keyed by lower-cased name: the column collation is case-insensitive.
+        $count = static function (string $sql) use ($db): array {
+            $out = [];
+
+            foreach ($db->query($sql)->getResultArray() as $r) {
+                $k       = mb_strtolower((string) $r['k']);
+                $out[$k] = ($out[$k] ?? 0) + (int) $r['n'];
+            }
+
+            return $out;
+        };
+
+        return [
+            'catRows'      => Categories::rows(),
+            'catReady'     => true,
+            'catDefault'   => TicketValues::defaultCategory(),
+            'catTickets'   => $count('SELECT category AS k, COUNT(*) AS n FROM tickets GROUP BY category'),
+            'catRoutes'    => $count("SELECT match_value AS k, COUNT(*) AS n FROM routing_rules WHERE match_type = 'Category' GROUP BY match_value"),
+            'catTemplates' => $db->tableExists('ticket_templates') ? $count('SELECT category AS k, COUNT(*) AS n FROM ticket_templates GROUP BY category') : [],
+        ];
+    }
 
     private function back()
     {

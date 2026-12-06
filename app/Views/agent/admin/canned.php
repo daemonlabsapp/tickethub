@@ -1,5 +1,5 @@
 <?php
-/* Admin → Canned responses. Vars from canned.tab.php: cannedRows, cannedScoped, cannedOwners; plus groups, me. */
+/* Admin → Canned responses. Vars from CannedController::tabData(): cannedRows, cannedScoped, cannedOwners; plus groups, me. */
 $groupsById = [];
 foreach ($groups as $g) {
     $groupsById[(int) $g['id']] = $g['name'];

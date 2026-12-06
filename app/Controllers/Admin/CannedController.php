@@ -2,16 +2,33 @@
 
 namespace App\Controllers\Admin;
 
-use App\Controllers\BaseController;
 use App\Libraries\Audit;
+use CodeIgniter\HTTP\IncomingRequest;
 
 /**
  * Admin → Canned responses: global and per-group responses. Personal ones are
  * owned by agents (TicketsController::cannedCreate/cannedDelete); here they
  * can only be removed.
  */
-class CannedController extends BaseController
+class CannedController extends AdminBaseController
 {
+    /**
+     * Tab data: every canned response (global, group, then personal) and the owners' names.
+     */
+    public static function tabData(IncomingRequest $request, ?array $me): array
+    {
+        $db     = db_connect();
+        $scoped = $db->fieldExists('scope', 'canned_responses');
+        $rows   = $db->table('canned_responses')->orderBy($scoped ? "FIELD(scope,'global','group','personal')" : 'title', '', false)->orderBy('title')->get()->getResultArray();
+        $owners = [];
+
+        foreach ($db->table('users')->select('id, name')->get()->getResultArray() as $u) {
+            $owners[(int) $u['id']] = $u['name'];
+        }
+
+        return ['cannedRows' => $rows, 'cannedScoped' => $scoped, 'cannedOwners' => $owners];
+    }
+
     private function payload(): ?array
     {
         $p     = $this->request->getPost();

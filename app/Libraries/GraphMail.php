@@ -19,7 +19,7 @@ class GraphMail
     {
         return Settings::get('graph_inbound_enabled') === '1'
             && Settings::get('graph_mailbox') !== ''
-            && GraphToken::credentialsPresent();
+            && service('graphToken')->credentialsPresent();
     }
 
     private static function htmlToText(string $html): string
@@ -76,6 +76,7 @@ class GraphMail
                 }
             }
         } catch (Throwable $e) {
+            // Deliberately broad: a broken attachment must not stop the message itself being filed.
             log_message('error', 'GraphMail attachment fetch failed: {msg}', ['msg' => $e->getMessage()]);
         }
 
@@ -94,25 +95,12 @@ class GraphMail
         if (! self::configured()) {
             return ['Graph mailbox polling is not configured.'];
         }
-        $lockPath = WRITEPATH . 'cache/graph-poll.lock';
-        if (! is_dir(dirname($lockPath))) {
-            @mkdir(dirname($lockPath), 0775, true);
-        }
-        $lock = @fopen($lockPath, 'cb');
-        if ($lock && ! flock($lock, LOCK_EX | LOCK_NB)) {
-            fclose($lock);
 
-            return ['A mailbox poll is already running — skipped this one.'];
-        }
-
-        try {
-            return self::pollLocked($limit);
-        } finally {
-            if ($lock) {
-                flock($lock, LOCK_UN);
-                fclose($lock);
-            }
-        }
+        return FileLock::run(
+            'graph-poll',
+            static fn (): array => self::pollLocked($limit),
+            static fn (): array => ['A mailbox poll is already running — skipped this one.'],
+        );
     }
 
     /**
@@ -160,10 +148,13 @@ class GraphMail
 
     private static function pollLocked(int $limit): array
     {
-        $token = GraphToken::get();
+        $graphToken = service('graphToken');
+        $token      = $graphToken->get();
         if (! $token) {
+            $why = $graphToken->lastError();
+
             return ['Could not get a Graph token — check the tenant/client/secret under Single sign-on and the Mail.ReadWrite application permission.'
-                . (GraphToken::lastError() ? ' (' . GraphToken::lastError() . ')' : '')];
+                . ($why ? ' (' . $why . ')' : '')];
         }
 
         $mailbox = rawurlencode(Settings::get('graph_mailbox'));

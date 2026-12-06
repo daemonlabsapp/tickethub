@@ -3,6 +3,7 @@
 namespace App\Controllers;
 
 use App\Libraries\Audit;
+use App\Libraries\TicketTransitions;
 use App\Libraries\TicketValues;
 
 class CatalogController extends BaseController
@@ -261,7 +262,9 @@ class CatalogController extends BaseController
         if ($item['approval'] !== 'None') {
             // Pending here means "waiting on an approver", which stops the clock
             // exactly like waiting on a requester does.
-            $this->db->table('tickets')->where('id', $t['id'])->update(th_status_change($t, ['status' => 'Pending']));
+            (new TicketTransitions())->change($t, 'Pending', (int) $this->me['id'], [
+                'guard' => false, 'note' => false, 'notify' => false, 'automations' => false,
+            ]);
             // requested_by: whoever raised it can't approve it (App\Libraries\Approvals).
             $this->db->table('ticket_approvals')->insert([
                 'ticket_id' => $t['id'], 'required_of' => $item['approval'],

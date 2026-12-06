@@ -3,10 +3,10 @@
 namespace App\Filters;
 
 use App\Libraries\Settings;
+use CodeIgniter\Database\Exceptions\DatabaseException;
 use CodeIgniter\Filters\FilterInterface;
 use CodeIgniter\HTTP\RequestInterface;
 use CodeIgniter\HTTP\ResponseInterface;
-use Throwable;
 
 /**
  * Picks the locale for this request, in order of preference:
@@ -171,7 +171,7 @@ class Locale implements FilterInterface
 
         try {
             $row = db_connect()->table('users')->select('locale')->where('id', $userId)->get()->getRowArray();
-        } catch (Throwable) {
+        } catch (DatabaseException) {
             return null;
         }
         $locale = $row['locale'] ?? null;
@@ -191,7 +191,7 @@ class Locale implements FilterInterface
 
         try {
             db_connect()->table('users')->where('id', $userId)->update(['locale' => $locale]);
-        } catch (Throwable) {
+        } catch (DatabaseException) {
             // The session choice still applies for this browser.
         }
     }
@@ -200,7 +200,7 @@ class Locale implements FilterInterface
     {
         try {
             $value = Settings::get('app_locale', '');
-        } catch (Throwable) {
+        } catch (DatabaseException) {
             return null;
         }
 

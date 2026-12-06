@@ -8,6 +8,7 @@ use App\Libraries\ReplyGuard;
 use App\Libraries\SlaPolicy;
 use App\Libraries\TicketCc;
 use App\Libraries\TicketIntake;
+use App\Libraries\TicketTransitions;
 use App\Libraries\TicketValues;
 use DateTimeImmutable;
 use Throwable;
@@ -520,40 +521,37 @@ class TicketsController extends BaseController
             $row['format'] = 'markdown';
         }
         $this->db->table('ticket_messages')->insert($row);
-        $upd = ['updated_at' => $now];
+        $set = ['updated_at' => $now];
 
         if (! $t['agent_id']) {
-            $upd['agent_id'] = $this->me['id'];
+            $set['agent_id'] = $this->me['id'];
             $this->addSystemNote((int) $t['id'], 'Assigned to ' . $this->me['name']);
         }
+        // A public reply is the first response, and takes a new ticket to Open.
+        $to = $t['status'];
         if ($kind === 'reply') {
-            if (! $t['responded_at']) {
-                $upd['responded_at'] = $now;
-            }
-            if ($t['status'] === 'New') {
-                $upd['status'] = 'Open';
-            }
+            $set += TicketTransitions::firstResponse($t, $now);
+            $to = $t['status'] === 'New' ? 'Open' : $to;
         }
-        $heldOpen = false;
-        if ($this->request->getPost('resolve_on_send') && $this->approvalBlocksStatus((int) $t['id'], 'Resolved')) {
-            $heldOpen = true;
-        } elseif ($this->request->getPost('resolve_on_send')) {
-            $upd['status']      = 'Resolved';
-            $upd['resolved_at'] = $now;
-            $this->addSystemNote((int) $t['id'], 'Status changed to Resolved');
+        $heldOpen  = false;
+        $resolving = false;
+        if ($this->request->getPost('resolve_on_send')) {
+            $heldOpen  = TicketTransitions::approvalBlocks((int) $t['id'], 'Resolved');
+            $resolving = ! $heldOpen;
+            $to        = $resolving ? 'Resolved' : $to;
         }
-        $upd = th_status_change($t, $upd);
-        $this->db->table('tickets')->where('id', $t['id'])->update($upd);
+        $move = (new TicketTransitions())->change($t, $to, (int) $this->me['id'], [
+            'set'  => $set, 'now' => $now, 'guard' => false, 'defer' => true, 'automations' => false,
+            'note' => $resolving ? null : false, // only resolving is said on the timeline
+        ]);
         $this->db->transComplete();
 
-        $fresh = array_merge($t, $upd);
+        $fresh = $move['ticket'];
         if ($kind === 'reply') {
             $this->notify('Public reply sent', $fresh, ['message' => $body, 'format' => $row['format'] ?? 'text']);
             TicketIntake::notifyReply($fresh, (int) $this->me['id'], $this->me['name']);
         }
-        if (($upd['status'] ?? '') === 'Resolved') {
-            $this->notify('Status → Resolved', $fresh);
-        }
+        TicketTransitions::finish($move); // "Status → Resolved", when it was
         $this->fireUpdated((int) $t['id']);
         if ($heldOpen) {
             $this->toast(lang('Tickets.toast.replyHeldOpen'), 'warn');
@@ -651,26 +649,6 @@ class TicketsController extends BaseController
         return $this->response->setJSON(['others' => $others, 'ttl' => ReplyGuard::TTL]);
     }
 
-    /**
-     * resolved_at follows the status: set when resolving, kept when closing a
-     * resolved ticket (closing is not a second resolution), cleared only when
-     * the ticket goes back to an open state.
-     */
-    private function resolvedAtFor(array $t, string $status, string $now): array
-    {
-        if ($status === 'Resolved') {
-            return ['resolved_at' => $now];
-        }
-        if (in_array($status, TH_OPEN_STATES, true)) {
-            return ['resolved_at' => null];
-        }
-        if ($status === 'Closed' && empty($t['resolved_at'])) {
-            return ['resolved_at' => $now]; // closed straight from open: this is the resolution
-        }
-
-        return [];
-    }
-
     public function update(string $code)
     {
         $t = $this->ticketScoped($code);
@@ -722,22 +700,21 @@ class TicketsController extends BaseController
                 break;
 
             case 'status':
-                if (! isset(TH_STATUS[$value])) {
-                    return $fail(lang('Tickets.toast.invalid.status'));
+                $move = (new TicketTransitions())->change($t, $value, (int) $this->me['id'], ['now' => $now, 'defer' => true, 'automations' => false]);
+
+                switch ($move['result']) {
+                    case TicketTransitions::INVALID:
+                        return $fail(lang('Tickets.toast.invalid.status'));
+
+                    case TicketTransitions::AWAITING_APPROVAL:
+                        return $fail(lang('Tickets.toast.awaitingApproval'));
+
+                    case TicketTransitions::REJECTED_REQUEST:
+                        return $fail(lang('Tickets.toast.rejectedStaysClosed'));
                 }
-                if ($this->approvalBlocksStatus((int) $t['id'], $value)) {
-                    return $fail(lang('Tickets.toast.awaitingApproval'));
-                }
-                if ($this->rejectedBlocksStatus($t, $value)) {
-                    return $fail(lang('Tickets.toast.rejectedStaysClosed'));
-                }
-                $upd['status'] = $value;
-                $upd += $this->resolvedAtFor($t, $value, $now);
-                $upd     = th_status_change($t, $upd);
-                $notes[] = 'Status changed to ' . $value;
-                if ($value === 'Resolved') {
-                    $after[] = fn () => $this->notify('Status → Resolved', array_merge($t, $upd));
-                }
+                // Written (with its note) by the transition; nothing left for below.
+                $upd     = [];
+                $after[] = static fn () => TicketTransitions::finish($move);
                 break;
 
             case 'priority':
@@ -799,7 +776,9 @@ class TicketsController extends BaseController
                 return $back;
         }
 
-        $this->db->table('tickets')->where('id', $t['id'])->update($upd);
+        if ($upd !== []) {
+            $this->db->table('tickets')->where('id', $t['id'])->update($upd);
+        }
 
         foreach ($notes as $n) {
             $this->addSystemNote((int) $t['id'], $n);
@@ -835,21 +814,17 @@ class TicketsController extends BaseController
     public function resolve(string $code)
     {
         $t = $this->ticketScoped($code);
-        if ($t && $this->approvalBlocksStatus((int) $t['id'], 'Resolved')) {
-            $this->toast(lang('Tickets.toast.awaitingApproval'), 'warn');
-
-            return redirect()->to('/app/tickets/' . $t['code']);
-        }
         if ($t) {
             $this->db->transStart();
-            $t = $this->lockTicket((int) $t['id']) ?? $t;
-            $this->db->table('tickets')->where('id', $t['id'])->update(th_status_change($t, [
-                'status' => 'Resolved', 'resolved_at' => date('Y-m-d H:i:s'), 'updated_at' => date('Y-m-d H:i:s'),
-            ]));
-            $this->addSystemNote((int) $t['id'], 'Status changed to Resolved');
+            $t    = $this->lockTicket((int) $t['id']) ?? $t;
+            $move = (new TicketTransitions())->change($t, 'Resolved', (int) $this->me['id'], ['defer' => true]);
             $this->db->transComplete();
-            $this->notify('Status → Resolved', array_merge($t, ['status' => 'Resolved']));
-            $this->fireUpdated((int) $t['id']);
+            if ($move['result'] === TicketTransitions::AWAITING_APPROVAL) {
+                $this->toast(lang('Tickets.toast.awaitingApproval'), 'warn');
+
+                return redirect()->to('/app/tickets/' . $t['code']);
+            }
+            TicketTransitions::finish($move);
             $this->toast(lang('Tickets.toast.resolved', ['code' => $t['code']]));
         }
 
@@ -859,18 +834,17 @@ class TicketsController extends BaseController
     public function reopen(string $code)
     {
         $t = $this->ticketScoped($code);
-        if ($t && $this->rejectedBlocksStatus($t, 'Open')) {
-            $this->toast(lang('Tickets.toast.rejectedStaysClosed'), 'warn');
-
-            return redirect()->back();
-        }
         if ($t) {
             $this->db->transStart();
-            $t = $this->lockTicket((int) $t['id']) ?? $t;
-            $this->db->table('tickets')->where('id', $t['id'])->update(th_status_change($t, ['status' => 'Open', 'resolved_at' => null, 'updated_at' => date('Y-m-d H:i:s')]));
-            $this->addSystemNote((int) $t['id'], 'Ticket reopened');
+            $t    = $this->lockTicket((int) $t['id']) ?? $t;
+            $move = (new TicketTransitions())->change($t, 'Open', (int) $this->me['id'], ['note' => 'Ticket reopened', 'defer' => true]);
             $this->db->transComplete();
-            $this->fireUpdated((int) $t['id']);
+            if ($move['result'] === TicketTransitions::REJECTED_REQUEST) {
+                $this->toast(lang('Tickets.toast.rejectedStaysClosed'), 'warn');
+
+                return redirect()->back();
+            }
+            TicketTransitions::finish($move);
             $this->toast(lang('Tickets.toast.reopened', ['code' => $t['code']]));
         }
 
@@ -1190,34 +1164,39 @@ class TicketsController extends BaseController
             'note'   => $note, 'decided_at' => $now,
         ]);
 
+        // The decision note links to the approval row (ticket_messages.approval_id):
+        // that, not its wording, is what marks it as a decision.
+        $context = [
+            'now'          => $now, 'defer' => true, 'automations' => false, 'guard' => false,
+            'note_columns' => ['approval_id' => (int) $ap['id']],
+            'notify'       => [$decision === 'Approved' ? 'Request approved' : 'Request rejected', ['message' => $note ? 'Note from the approver: ' . $note : '']],
+        ];
         if ($decision === 'Approved') {
             // The clock restarts here: a request should not burn its turnaround
             // sitting in a queue waiting for a signature it never had.
             [$fr, $res] = th_sla_targets($t['priority']);
-            $this->db->table('tickets')->where('id', $t['id'])->update([
-                'status'  => 'Open',
-                'fr_due'  => date('Y-m-d H:i:s', th_due_at(time(), $fr, (int) $t['group_id'])),
-                'res_due' => date('Y-m-d H:i:s', th_due_at(time(), $res, (int) $t['group_id'])),
-                // Targets are recomputed from this moment, so the wait for the
-                // approver is already accounted for — close the pause outright
-                // rather than letting it keep accruing against a fresh deadline.
-                'paused_at'      => null,
-                'paused_seconds' => 0,
-                'updated_at'     => $now,
-            ]);
-            $this->addSystemNote((int) $t['id'], 'Approved by ' . $this->me['name']
-                . ($note ? ' — ' . $note : '') . '; SLA clock started');
+            $move       = (new TicketTransitions())->change($t, 'Open', (int) $this->me['id'], [
+                'set' => [
+                    'fr_due'  => date('Y-m-d H:i:s', th_due_at(time(), $fr, (int) $t['group_id'])),
+                    'res_due' => date('Y-m-d H:i:s', th_due_at(time(), $res, (int) $t['group_id'])),
+                    // Targets are recomputed from this moment, so the wait for the
+                    // approver is already accounted for — close the pause outright
+                    // rather than letting it keep accruing against a fresh deadline.
+                    'paused_at'      => null,
+                    'paused_seconds' => 0,
+                ],
+                'note' => 'Approved by ' . $this->me['name'] . ($note ? ' — ' . $note : '') . '; SLA clock started',
+            ] + $context);
         } else {
-            $this->db->table('tickets')->where('id', $t['id'])->update(th_status_change($t, [
-                'status' => 'Closed', 'resolved_at' => $now, 'updated_at' => $now,
-            ]));
-            $this->addSystemNote((int) $t['id'], 'Rejected by ' . $this->me['name'] . ($note ? ' — ' . $note : ''));
+            $move = (new TicketTransitions())->change($t, 'Closed', (int) $this->me['id'], [
+                'set'  => ['resolved_at' => $now],
+                'note' => 'Rejected by ' . $this->me['name'] . ($note ? ' — ' . $note : ''),
+            ] + $context);
         }
         $this->db->transComplete();
 
         Audit::log('request.' . strtolower($decision), $code . ' — ' . $ap['required_of']);
-        $fresh = array_merge($t, ['status' => $decision === 'Approved' ? 'Open' : 'Closed']);
-        $this->notify($decision === 'Approved' ? 'Request approved' : 'Request rejected', $fresh, ['message' => $note ? 'Note from the approver: ' . $note : '']);
+        TicketTransitions::finish($move); // "Request approved" / "Request rejected"
 
         // Mark read any "needs approval" bell entries for this ticket.
         try {
@@ -1698,29 +1677,26 @@ class TicketsController extends BaseController
                 }
                 $this->db->transStart();
                 $statusRows = $this->db->query('SELECT * FROM tickets WHERE id IN ? FOR UPDATE', [$ids])->getResultArray();
-                $resolved   = [];
+                $moves      = [];
                 // Per row rather than one bulk statement: the reopen counter, the
                 // stop-the-clock accounting and resolved_at all depend on where
                 // each ticket was.
-                $heldBack = 0;
+                $heldBack    = 0;
+                $transitions = new TicketTransitions();
 
                 foreach ($statusRows as $row) {
-                    if ($this->approvalBlocksStatus((int) $row['id'], $value) || $this->rejectedBlocksStatus($row, $value)) {
+                    $move = $transitions->change($row, $value, (int) $this->me['id'], ['now' => $now, 'defer' => true, 'automations' => false]);
+                    if (in_array($move['result'], [TicketTransitions::AWAITING_APPROVAL, TicketTransitions::REJECTED_REQUEST], true)) {
                         $heldBack++;
 
                         continue;
                     }
-                    $upd = ['status' => $value, 'updated_at' => $now] + $this->resolvedAtFor($row, $value, $now);
-                    $this->db->table('tickets')->where('id', $row['id'])->update(th_status_change($row, $upd));
-                    $this->addSystemNote((int) $row['id'], 'Status changed to ' . $value);
-                    if ($value === 'Resolved') {
-                        $resolved[] = array_merge($row, $upd);
-                    }
+                    $moves[] = $move;
                 }
                 $this->db->transComplete();
 
-                foreach ($resolved as $row) {
-                    $this->notify('Status → Resolved', $row);
+                foreach ($moves as $move) {
+                    TicketTransitions::finish($move);
                 }
                 $this->fireUpdated($ids);
                 $this->toast($heldBack

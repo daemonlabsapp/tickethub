@@ -2,16 +2,39 @@
 
 namespace App\Controllers\Admin;
 
-use App\Controllers\BaseController;
 use App\Libraries\Audit;
 use App\Libraries\Settings;
 use App\Libraries\Webhooks;
+use CodeIgniter\HTTP\IncomingRequest;
 
 /**
  * Admin → Webhooks: endpoints, event subscriptions, test sends and the delivery log.
  */
-class WebhooksController extends BaseController
+class WebhooksController extends AdminBaseController
 {
+    /**
+     * Tab data: the endpoints, the latest deliveries, a secret just generated
+     * (shown once) and the private-address policy.
+     */
+    public static function tabData(IncomingRequest $request, ?array $me): array
+    {
+        $db           = db_connect();
+        $allowPrivate = Settings::get('outbound_allow_private') === '1';
+        if (! $db->tableExists('webhook_endpoints')) {
+            return ['endpoints' => [], 'deliveries' => [], 'webhooksReady' => false, 'freshSecret' => null, 'allowPrivate' => $allowPrivate];
+        }
+
+        return [
+            'webhooksReady' => true,
+            'endpoints'     => $db->table('webhook_endpoints')->orderBy('id')->get()->getResultArray(),
+            'deliveries'    => $db->query(
+                'SELECT d.*, e.name AS endpoint_name FROM webhook_deliveries d JOIN webhook_endpoints e ON e.id = d.endpoint_id ORDER BY d.id DESC LIMIT 40',
+            )->getResultArray(),
+            'freshSecret'  => session()->getFlashdata('new_webhook_secret'),
+            'allowPrivate' => $allowPrivate,
+        ];
+    }
+
     private function payload(): ?array
     {
         $p    = $this->request->getPost();

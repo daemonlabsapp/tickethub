@@ -2,7 +2,7 @@
 
 namespace App\Commands;
 
-use App\Controllers\BaseController;
+use App\Libraries\PasswordPolicy;
 use App\Libraries\SiteAddress;
 use App\Libraries\Users;
 use CodeIgniter\CLI\BaseCommand;
@@ -77,7 +77,7 @@ class Setup extends BaseCommand
         if ($password === '') {
             $password  = $this->randomPassword();
             $generated = true;
-        } elseif ($problem = BaseController::passwordProblem($password, $email)) {
+        } elseif ($problem = PasswordPolicy::problem($password, $email)) {
             CLI::error('Password rejected: ' . $problem);
 
             return EXIT_USER_INPUT;

@@ -5,6 +5,7 @@ namespace App\Controllers;
 use App\Libraries\TicketAccess;
 use App\Libraries\TicketCc;
 use App\Libraries\TicketIntake;
+use App\Libraries\TicketTransitions;
 use App\Libraries\TicketValues;
 use Throwable;
 
@@ -251,17 +252,15 @@ class PortalController extends CatalogController
             $row['format'] = 'markdown';
         }
         $this->db->table('ticket_messages')->insert($row);
-        $upd = ['updated_at' => $now];
-        if ($t['status'] === 'Pending') {
-            $upd['status'] = 'Open';
-        }
-        if (! th_is_open($t)) {
-            $upd['status']      = 'Open';
-            $upd['resolved_at'] = null;
-        }
-        $this->db->table('tickets')->where('id', $t['id'])->update(th_status_change($t, $upd));
+        // A reply answers what we were waiting on (Pending), or reopens a
+        // finished ticket (allowed above); either way it is Open again.
+        $to    = $t['status'] === 'Pending' || ! th_is_open($t) ? 'Open' : $t['status'];
+        $fresh = (new TicketTransitions())->change($t, $to, (int) $this->me['id'], [
+            'set'    => ['updated_at' => $now], 'now' => $now, 'guard' => false, 'note' => false,
+            'notify' => false, 'automations' => false,
+        ])['ticket'];
         if ($this->viewingAsColleague($t)) {
-            $this->notifyRequesterOfReply(array_merge($t, $upd), $body);
+            $this->notifyRequesterOfReply($fresh, $body);
         }
         $this->fireUpdated((int) $t['id']);
         $this->toast(lang('Portal.toast.replySent'));

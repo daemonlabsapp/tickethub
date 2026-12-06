@@ -1,5 +1,5 @@
 <?php
-/* Admin → Ticket templates. Vars from templates.tab.php: tplRows, recurringRows, tplReady, tplRequesters;
+/* Admin → Ticket templates. Vars from TemplatesController::tabData(): tplRows, recurringRows, tplReady, tplRequesters;
    plus groups, agents, settings, me from admin.php. */
 helper('i18n'); // th_ui() translates stored type/priority values
 $inputCls = 'w-full h-9 px-2.5 rounded-lg border border-line bg-white text-[13px] placeholder:text-faint focus:border-brand';

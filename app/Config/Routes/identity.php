@@ -34,7 +34,7 @@ $routes->group('', ['filter' => 'portalAuth'], static function ($routes) {
     $routes->post('account/notifications', 'AccountController::saveNotifications');
 });
 
-// Admin → Identity tab (the GET is served by AdminController::index/identity as a plug-in tab).
+// Admin → Identity tab (the GET is served by AdminController::index/identity; see App\Libraries\AdminTabs).
 $routes->group('app', ['filter' => 'adminAuth'], static function ($routes) {
     $routes->post('admin/identity/mfa', 'Admin\IdentityController::saveMfa');
     $routes->post('admin/identity/sso-required', 'Admin\IdentityController::saveSsoPolicy');

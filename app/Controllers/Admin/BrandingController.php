@@ -2,20 +2,41 @@
 
 namespace App\Controllers\Admin;
 
-use App\Controllers\BaseController;
 use App\Libraries\Audit;
 use App\Libraries\Branding;
 use App\Libraries\Settings;
 use CodeIgniter\HTTP\Files\UploadedFile;
+use CodeIgniter\HTTP\IncomingRequest;
 
 /**
  * Admin → Branding: service name and wording, logo, favicon and brand colour.
  * Admin-only through the route group filter. Everything is validated before
  * anything is saved, so a refused colour or image leaves the old branding intact.
  */
-class BrandingController extends BaseController
+class BrandingController extends AdminBaseController
 {
     private const BACK = '/app/admin/branding';
+
+    /**
+     * Tab data: the stored branding values and what they resolve to.
+     */
+    public static function tabData(IncomingRequest $request, ?array $me): array
+    {
+        $stored = [];
+
+        foreach (Branding::KEYS as $k) {
+            $stored[$k] = Settings::get($k);
+        }
+        $color = Branding::color();
+
+        return [
+            'brand'        => $stored,
+            'brandColor'   => $color,
+            'brandPalette' => Branding::palette($color ?? Branding::DEFAULT_COLOR),
+            'brandLogo'    => Branding::logoUrl(),
+            'brandFavicon' => Branding::faviconName() ? Branding::faviconUrl() : null,
+        ];
+    }
 
     public function save()
     {

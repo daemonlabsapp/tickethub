@@ -4,7 +4,7 @@ use CodeIgniter\Router\RouteCollection;
 
 /**
  * Admin → Ticket setup → Categories (the GET is served by AdminController as
- * the `categories` plug-in tab).
+ * the `categories` admin tab).
  *
  * @var RouteCollection $routes
  */

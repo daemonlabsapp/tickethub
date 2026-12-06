@@ -2,14 +2,31 @@
 
 namespace App\Controllers\Admin;
 
-use App\Controllers\BaseController;
 use App\Libraries\SiteAddress;
+use CodeIgniter\HTTP\IncomingRequest;
 
 /**
- * Admin → Address & HTTPS actions (the tab itself is agent/admin/address.tab.php).
+ * Admin → Address & HTTPS: the tab's data and the root certificate download.
  */
-class AddressController extends BaseController
+class AddressController extends AdminBaseController
 {
+    /**
+     * Tab data: what the server answers to, its certificate and anything to fix.
+     */
+    public static function tabData(IncomingRequest $request, ?array $me): array
+    {
+        $state = SiteAddress::gather($request);
+        $cert  = SiteAddress::certificate($request->getGet('recheck') === null);
+
+        return [
+            'addrState'  => $state,
+            'addrCert'   => $cert,
+            'addrIssues' => SiteAddress::check($state, $cert),
+            'addrLinks'  => SiteAddress::callbacks(),
+            'addrRootCa' => is_file(SiteAddress::ROOT_CA_PATH),
+        ];
+    }
+
     /**
      * The internal CA's root certificate (TICKETHUB_TLS=internal), so an admin
      * can push it to client PCs. Public by nature — it is a CA certificate, the
