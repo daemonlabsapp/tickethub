@@ -1,5 +1,8 @@
 <?php
 
+declare(strict_types=1);
+
+use App\Enums\TicketStatus;
 use App\Libraries\Categories;
 use App\Libraries\Settings;
 use App\Libraries\SlaPolicy;
@@ -15,15 +18,16 @@ const TH_PRIORITY = [
     'Low'    => ['dot' => 'bg-dot-low', 'text' => 'text-muted', 'bg' => 'bg-chip', 'rank' => 3],
 ];
 
+// Status => badge classes, one per App\Enums\TicketStatus case in its order.
 const TH_STATUS = [
-    'New'      => 'bg-info-50 text-info border-info-100',
-    'Open'     => 'bg-white text-ink-500 border-line',
-    'Pending'  => 'bg-violet-50 text-violet border-[#DCD8F0]',
-    'Resolved' => 'bg-brand-50 text-brand border-brand-100',
-    'Closed'   => 'bg-chip text-muted border-line',
+    TicketStatus::New->value      => 'bg-info-50 text-info border-info-100',
+    TicketStatus::Open->value     => 'bg-white text-ink-500 border-line',
+    TicketStatus::Pending->value  => 'bg-violet-50 text-violet border-[#DCD8F0]',
+    TicketStatus::Resolved->value => 'bg-brand-50 text-brand border-brand-100',
+    TicketStatus::Closed->value   => 'bg-chip text-muted border-line',
 ];
 
-const TH_OPEN_STATES = ['New', 'Open', 'Pending'];
+const TH_OPEN_STATES = TicketStatus::OPEN_STATES;
 
 const TH_SLA_COLOR = ['ok' => 'rgb(var(--th-brand))', 'warn' => 'rgb(var(--th-signal))', 'breached' => 'rgb(var(--th-alert))', 'met' => 'rgb(var(--th-brand))', 'missed' => 'rgb(var(--th-alert))'];
 
@@ -226,7 +230,7 @@ function th_ui(string $key, string $fallback, array $args = []): string
 
 function th_status_chip(string $s): string
 {
-    $cls = TH_STATUS[$s] ?? TH_STATUS['Closed'];
+    $cls = TH_STATUS[$s] ?? TH_STATUS[TicketStatus::Closed->value];
 
     return '<span class="inline-flex items-center h-[22px] px-2 rounded-md border text-[11px] font-semibold tracking-wide ' . $cls . '">' . esc(th_ui('Common.status.' . $s, $s)) . '</span>';
 }
@@ -482,8 +486,8 @@ function th_status_change(array $before, array $upd): array
 
     $upd = th_bump_reopen($before, $upd);
 
-    $wasPaused = ($before['status'] ?? '') === 'Pending';
-    $nowPaused = $new === 'Pending';
+    $wasPaused = ($before['status'] ?? '') === TicketStatus::Pending->value;
+    $nowPaused = $new === TicketStatus::Pending->value;
     if ($wasPaused === $nowPaused) {
         return $upd;
     }
@@ -1482,11 +1486,9 @@ function th_select(string $name, string $value, array $opts, string $extra = '',
  */
 function th_is_reopen(array $before, ?string $newStatus): bool
 {
-    $closed = ['Resolved', 'Closed'];
-
     return $newStatus !== null
-        && in_array($before['status'] ?? '', $closed, true)
-        && ! in_array($newStatus, $closed, true);
+        && in_array($before['status'] ?? '', TicketStatus::FINISHED_STATES, true)
+        && ! TicketStatus::isFinished($newStatus);
 }
 
 /**

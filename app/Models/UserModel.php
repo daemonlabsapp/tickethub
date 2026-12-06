@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Enums\Role;
 use CodeIgniter\Model;
 
 /**
@@ -22,7 +23,7 @@ use CodeIgniter\Model;
  */
 class UserModel extends Model
 {
-    public const ROLES = ['Administrator', 'Supervisor', 'Agent', 'Requester'];
+    public const ROLES = [Role::Administrator->value, Role::Supervisor->value, Role::Agent->value, Role::Requester->value];
 
     /**
      * Values of users.auth_provider: how the account last signed in.

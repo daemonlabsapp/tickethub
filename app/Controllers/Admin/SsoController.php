@@ -1,9 +1,12 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Controllers\Admin;
 
 use App\Libraries\Audit;
 use App\Libraries\Settings;
+use CodeIgniter\HTTP\RedirectResponse;
 
 /**
  * Admin → Single sign-on: Microsoft Entra ID (Azure AD). Generic OIDC, LDAP
@@ -11,7 +14,7 @@ use App\Libraries\Settings;
  */
 class SsoController extends AdminBaseController
 {
-    public function save()
+    public function save(): RedirectResponse
     {
         $p      = $this->request->getPost();
         $tenant = strtolower(trim((string) ($p['azure_tenant_id'] ?? '')));

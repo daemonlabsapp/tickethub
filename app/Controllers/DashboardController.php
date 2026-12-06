@@ -1,13 +1,16 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Controllers;
 
+use App\Enums\Role;
 use App\Libraries\TicketStats;
 use DateTime;
 
 class DashboardController extends BaseController
 {
-    public function index()
+    public function index(): string
     {
         $tz = th_tz();
 
@@ -22,7 +25,7 @@ class DashboardController extends BaseController
             'title'         => 'Dashboard', 'nav' => 'dashboard',
             'users'         => $this->users(),
             'localHour'     => (int) (new DateTime('now', $tz))->format('G'),
-            'canPost'       => in_array($this->me['role'] ?? '', ['Administrator', 'Supervisor'], true),
+            'canPost'       => Role::isManager($this->me['role'] ?? ''),
             'announcements' => $announcements,
         ]);
     }

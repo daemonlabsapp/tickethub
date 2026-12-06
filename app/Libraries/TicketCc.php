@@ -1,7 +1,10 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Libraries;
 
+use App\Enums\Role;
 use Throwable;
 
 /**
@@ -28,7 +31,7 @@ class TicketCc
      */
     public const MAX = 10;
 
-    public const STAFF_ROLES = ['Administrator', 'Supervisor', 'Agent'];
+    public const STAFF_ROLES = Role::STAFF;
 
     // ---------------------------------------------------------- pure helpers
 

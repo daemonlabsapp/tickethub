@@ -1,8 +1,11 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Controllers\Api;
 
 use App\Libraries\Audit;
+use CodeIgniter\HTTP\ResponseInterface;
 
 /**
  * Change records. Agents read and raise; approving/rejecting mirrors
@@ -13,7 +16,7 @@ class ChangesApiController extends ApiController
 {
     private const STATES = ['Awaiting approval', 'Scheduled', 'In progress', 'Completed', 'Rejected', 'Cancelled'];
 
-    public function index()
+    public function index(): ResponseInterface
     {
         if (! $this->isAgent()) {
             return $this->fail('Only agents can list changes', 403);
@@ -35,7 +38,7 @@ class ChangesApiController extends ApiController
         return $this->paginate($b, [$this, 'shape'], 'window_at', 'DESC');
     }
 
-    public function show(int $id)
+    public function show(int $id): ResponseInterface
     {
         if (! $this->isAgent()) {
             return $this->fail('Only agents can view changes', 403);
@@ -52,7 +55,7 @@ class ChangesApiController extends ApiController
         ]);
     }
 
-    public function create()
+    public function create(): ResponseInterface
     {
         if (! $this->isAgent()) {
             return $this->fail('Only agents can raise changes', 403);
@@ -94,17 +97,17 @@ class ChangesApiController extends ApiController
         return $this->ok($this->shape($this->db->table('changes')->where('id', $id)->get()->getRowArray()), 201);
     }
 
-    public function approve(int $id)
+    public function approve(int $id): ResponseInterface
     {
         return $this->decide($id, 'Approved', 'Scheduled');
     }
 
-    public function reject(int $id)
+    public function reject(int $id): ResponseInterface
     {
         return $this->decide($id, 'Rejected', 'Rejected');
     }
 
-    private function decide(int $id, string $approvalStatus, string $state)
+    private function decide(int $id, string $approvalStatus, string $state): ResponseInterface
     {
         if (! $this->canManage()) {
             return $this->fail('Only supervisors and administrators can approve or reject changes', 403);

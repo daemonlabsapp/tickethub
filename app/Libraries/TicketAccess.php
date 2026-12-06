@@ -1,6 +1,11 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Libraries;
+
+use App\Enums\Role;
+use CodeIgniter\Database\BaseBuilder;
 
 /**
  * Which tickets a person in the requester's seat may see.
@@ -27,7 +32,7 @@ namespace App\Libraries;
  */
 final class TicketAccess
 {
-    public const AGENT_ROLES = ['Administrator', 'Supervisor', 'Agent'];
+    public const AGENT_ROLES = Role::STAFF;
 
     /**
      * scope(): only the person's own tickets.
@@ -66,7 +71,7 @@ final class TicketAccess
      */
     public static function staffCanSee(array $user, array $ticket): bool
     {
-        if (($user['role'] ?? '') === 'Administrator') {
+        if (($user['role'] ?? '') === Role::Administrator->value) {
             return true;
         }
         $group = (int) ($user['group_id'] ?? 0);
@@ -78,12 +83,10 @@ final class TicketAccess
     /**
      * The staff rule as a WHERE clause on a tickets query builder. $alias is
      * the table alias, if any.
-     *
-     * @param mixed $builder
      */
-    public static function staffScope($builder, array $user, string $alias = '')
+    public static function staffScope(BaseBuilder $builder, array $user, string $alias = ''): BaseBuilder
     {
-        if (($user['role'] ?? '') === 'Administrator') {
+        if (($user['role'] ?? '') === Role::Administrator->value) {
             return $builder;
         }
         $p     = $alias !== '' ? $alias . '.' : '';
@@ -99,10 +102,8 @@ final class TicketAccess
     /**
      * canSee() as a WHERE clause: the staff scope or the requester scope,
      * whichever applies to this person. Nobody signed in matches nothing.
-     *
-     * @param mixed $builder
      */
-    public static function visibleScope($builder, ?array $user, string $alias = '')
+    public static function visibleScope(BaseBuilder $builder, ?array $user, string $alias = ''): BaseBuilder
     {
         if ($user === null || (int) ($user['id'] ?? 0) <= 0) {
             return $builder->where('1 = 0', null, false);
@@ -213,10 +214,8 @@ final class TicketAccess
     /**
      * The same rule as a WHERE clause on a tickets query builder. $which is
      * self::MINE (own tickets only) or self::ALL. $alias is the table alias, if any.
-     *
-     * @param mixed $builder
      */
-    public static function scope($builder, array $user, string $alias = '', string $which = self::ALL)
+    public static function scope(BaseBuilder $builder, array $user, string $alias = '', string $which = self::ALL): BaseBuilder
     {
         $p   = $alias !== '' ? $alias . '.' : '';
         $uid = (int) ($user['id'] ?? 0);

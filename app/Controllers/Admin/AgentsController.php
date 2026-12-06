@@ -1,12 +1,16 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Controllers\Admin;
 
+use App\Enums\Role;
 use App\Libraries\Audit;
 use App\Libraries\Groups;
 use App\Libraries\Users;
 use App\Models\UserModel;
 use CodeIgniter\HTTP\IncomingRequest;
+use CodeIgniter\HTTP\RedirectResponse;
 
 /**
  * Admin → Agents & roles: invite and edit staff accounts. Switching an
@@ -29,7 +33,7 @@ class AgentsController extends AdminBaseController
         return ['openByAgent' => $openByAgent];
     }
 
-    public function create()
+    public function create(): RedirectResponse
     {
         $p = $this->request->getPost();
         if (! $this->newUserAcceptable($p)) {
@@ -40,7 +44,7 @@ class AgentsController extends AdminBaseController
         $ok    = $model->insert(UserModel::fit([
             'name'          => $p['name'], 'email' => Users::normalize($p['email']),
             'password_hash' => password_hash($temp, PASSWORD_DEFAULT),
-            'role'          => in_array($p['role'] ?? '', ['Agent', 'Supervisor', 'Administrator'], true) ? $p['role'] : 'Agent',
+            'role'          => Role::isStaff($p['role'] ?? '') ? $p['role'] : Role::Agent->value,
             'title'         => ($p['title'] ?? '') ?: 'Support Analyst', 'group_id' => Groups::existing((int) ($p['group_id'] ?? 0)) ?? Groups::defaultId(),
             'color'         => 'violet', 'active' => 1, 'must_change_password' => 1,
         ]));
@@ -55,16 +59,16 @@ class AgentsController extends AdminBaseController
         return redirect()->to('/app/admin/agents');
     }
 
-    public function update(int $id)
+    public function update(int $id): RedirectResponse
     {
-        $u = $this->db->table('users')->where('id', $id)->whereIn('role', ['Administrator', 'Supervisor', 'Agent'])->get()->getRowArray();
+        $u = $this->db->table('users')->where('id', $id)->whereIn('role', Role::STAFF)->get()->getRowArray();
         $p = $this->request->getPost();
         if (! $u || empty($p['name'])) {
             $this->toast(lang('Admin.msg.agents.notFound'), 'warn');
 
             return redirect()->to('/app/admin/agents');
         }
-        if ((int) $u['id'] === (int) $this->me['id'] && ($p['role'] ?? '') !== 'Administrator') {
+        if ((int) $u['id'] === (int) $this->me['id'] && ($p['role'] ?? '') !== Role::Administrator->value) {
             $this->toast(lang('Admin.msg.agents.noSelfDemote'), 'warn');
 
             return redirect()->to('/app/admin/agents');
@@ -72,7 +76,7 @@ class AgentsController extends AdminBaseController
         $model = new UserModel();
         if (! $model->update($id, UserModel::fit([
             'name'     => $p['name'], 'title' => ($p['title'] ?? '') ?: $u['title'],
-            'role'     => in_array($p['role'] ?? '', ['Agent', 'Supervisor', 'Administrator'], true) ? $p['role'] : $u['role'],
+            'role'     => Role::isStaff($p['role'] ?? '') ? $p['role'] : $u['role'],
             'group_id' => Groups::existing((int) ($p['group_id'] ?? 0)) ?? $u['group_id'],
         ]))) {
             $this->toast($model->firstError(), 'warn');

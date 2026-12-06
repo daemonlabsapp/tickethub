@@ -2,7 +2,7 @@
 helper('i18n');
 $s = th_sla($t);
 // "Needs your reply" only on the viewer's own requests, not a colleague's.
-$waiting = $t['status'] === 'Pending' && (empty($showRequester) || (int) $t['requester_id'] === (int) ($meId ?? 0));
+$waiting = $t['status'] === \App\Enums\TicketStatus::Pending->value && (empty($showRequester) || (int) $t['requester_id'] === (int) ($meId ?? 0));
 $agent = $t['agent_id'] ? ($users[(int) $t['agent_id']] ?? null) : null;
 $statusCls = TH_STATUS[$t['status']] ?? TH_STATUS['Closed'];
 // Organization view: say whose request each row is.

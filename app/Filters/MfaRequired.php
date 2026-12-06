@@ -1,7 +1,10 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Filters;
 
+use App\Enums\Role;
 use App\Libraries\Settings;
 use CodeIgniter\Database\Exceptions\DatabaseException;
 use CodeIgniter\Filters\FilterInterface;
@@ -44,7 +47,7 @@ class MfaRequired implements FilterInterface
         if (! $user || ! empty($user['totp_enabled_at'])) {
             return null;
         }
-        $agent = in_array($user['role'], ['Administrator', 'Supervisor', 'Agent'], true);
+        $agent = Role::isStaff($user['role']);
         if ($policy === 'agents' && ! $agent) {
             return null;
         }

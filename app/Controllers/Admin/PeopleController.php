@@ -1,10 +1,15 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Controllers\Admin;
 
+use App\Enums\Role;
 use App\Libraries\Audit;
 use App\Libraries\Users;
 use App\Models\UserModel;
+use CodeIgniter\HTTP\RedirectResponse;
+use CodeIgniter\HTTP\ResponseInterface;
 
 /**
  * Admin → People: requester accounts, plus the data-lifecycle actions on one
@@ -13,7 +18,7 @@ use App\Models\UserModel;
  */
 class PeopleController extends AdminBaseController
 {
-    public function create()
+    public function create(): RedirectResponse
     {
         $p = $this->request->getPost();
         if (! $this->newUserAcceptable($p)) {
@@ -24,7 +29,7 @@ class PeopleController extends AdminBaseController
         $ok    = $model->insert(UserModel::fit([
             'name'          => $p['name'], 'email' => Users::normalize($p['email']),
             'password_hash' => password_hash($temp, PASSWORD_DEFAULT),
-            'role'          => 'Requester', 'title' => ($p['title'] ?? '') ?: 'Employee',
+            'role'          => Role::Requester->value, 'title' => ($p['title'] ?? '') ?: 'Employee',
             'dept'          => ($p['dept'] ?? '') ?: null, 'site' => ($p['site'] ?? '') ?: null, 'phone' => ($p['phone'] ?? '') ?: null,
             'color'         => Users::randomColor(),
             'active'        => 1, 'must_change_password' => 1,
@@ -40,9 +45,9 @@ class PeopleController extends AdminBaseController
         return redirect()->to('/app/admin/people');
     }
 
-    public function update(int $id)
+    public function update(int $id): RedirectResponse
     {
-        $u = $this->db->table('users')->where('id', $id)->where('role', 'Requester')->get()->getRowArray();
+        $u = $this->db->table('users')->where('id', $id)->where('role', Role::Requester->value)->get()->getRowArray();
         $p = $this->request->getPost();
         if (! $u || empty($p['name'])) {
             $this->toast(lang('Admin.msg.people.notFoundOrName'), 'warn');
@@ -83,7 +88,7 @@ class PeopleController extends AdminBaseController
     /**
      * Everything held about one person, as a JSON download (subject access / portability).
      */
-    public function export(int $id)
+    public function export(int $id): ResponseInterface
     {
         $u = $this->db->table('users')->where('id', $id)->get()->getRowArray();
         if (! $u) {
@@ -150,7 +155,7 @@ class PeopleController extends AdminBaseController
      * placeholders, contact details and credentials are cleared, the account
      * is deactivated. Irreversible by design.
      */
-    public function anonymize(int $id)
+    public function anonymize(int $id): RedirectResponse
     {
         $u = $this->db->table('users')->where('id', $id)->get()->getRowArray();
         if (! $u) {

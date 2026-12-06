@@ -1,13 +1,17 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Controllers\Api;
+
+use CodeIgniter\HTTP\ResponseInterface;
 
 /**
  * GET api/me — who this token acts as.
  */
 class MeApiController extends ApiController
 {
-    public function show()
+    public function show(): ResponseInterface
     {
         $token = $this->db->table('api_tokens')->select('id, name, created_at, expires_at, last_used_at')
             ->where('id', (int) $this->session->get('api_token'))->get()->getRowArray();

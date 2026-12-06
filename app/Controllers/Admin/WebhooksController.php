@@ -1,11 +1,14 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Controllers\Admin;
 
 use App\Libraries\Audit;
 use App\Libraries\Settings;
 use App\Libraries\Webhooks;
 use CodeIgniter\HTTP\IncomingRequest;
+use CodeIgniter\HTTP\RedirectResponse;
 
 /**
  * Admin → Webhooks: endpoints, event subscriptions, test sends and the delivery log.
@@ -63,7 +66,7 @@ class WebhooksController extends AdminBaseController
         ];
     }
 
-    public function create()
+    public function create(): RedirectResponse
     {
         if (! $data = $this->payload()) {
             return redirect()->to('/app/admin/webhooks');
@@ -81,7 +84,7 @@ class WebhooksController extends AdminBaseController
         return redirect()->to('/app/admin/webhooks');
     }
 
-    public function update(int $id)
+    public function update(int $id): RedirectResponse
     {
         $ep = $this->db->table('webhook_endpoints')->where('id', $id)->get()->getRowArray();
         if (! $ep) {
@@ -109,7 +112,7 @@ class WebhooksController extends AdminBaseController
     /**
      * outbound_allow_private: whether integrations may call private-network addresses (see th_outbound_resolve).
      */
-    public function savePolicy()
+    public function savePolicy(): RedirectResponse
     {
         $on = $this->request->getPost('outbound_allow_private') ? '1' : '0';
         Settings::set('outbound_allow_private', $on);
@@ -119,7 +122,7 @@ class WebhooksController extends AdminBaseController
         return redirect()->to('/app/admin/webhooks');
     }
 
-    public function toggle(int $id)
+    public function toggle(int $id): RedirectResponse
     {
         $ep = $this->db->table('webhook_endpoints')->where('id', $id)->get()->getRowArray();
         if ($ep) {
@@ -132,7 +135,7 @@ class WebhooksController extends AdminBaseController
         return redirect()->to('/app/admin/webhooks');
     }
 
-    public function delete(int $id)
+    public function delete(int $id): RedirectResponse
     {
         $ep = $this->db->table('webhook_endpoints')->where('id', $id)->get()->getRowArray();
         if ($ep) {
@@ -148,7 +151,7 @@ class WebhooksController extends AdminBaseController
     /**
      * Send a webhook.test event to this endpoint only (regardless of its subscriptions).
      */
-    public function test(int $id)
+    public function test(int $id): RedirectResponse
     {
         $ep = $this->db->table('webhook_endpoints')->where('id', $id)->get()->getRowArray();
         if (! $ep) {
@@ -177,7 +180,7 @@ class WebhooksController extends AdminBaseController
         return redirect()->to('/app/admin/webhooks');
     }
 
-    public function retry(int $deliveryId)
+    public function retry(int $deliveryId): RedirectResponse
     {
         $ok = Webhooks::retryNow($deliveryId);
         $this->toast($ok ? lang('Admin.msg.webhooks.delivered') : lang('Admin.msg.webhooks.stillFailing'), $ok ? 'ok' : 'bad');

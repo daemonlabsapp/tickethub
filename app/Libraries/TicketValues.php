@@ -1,7 +1,10 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Libraries;
 
+use App\Enums\TicketStatus;
 use CodeIgniter\Database\Exceptions\DatabaseException;
 
 /**
@@ -52,7 +55,7 @@ final class TicketValues
         helper('tickethub');
 
         return match ($field) {
-            'status'        => array_keys(TH_STATUS),
+            'status'        => TicketStatus::values(),
             'priority'      => array_keys(TH_PRIORITY),
             'type'          => self::TYPES,
             'category'      => th_categories(),

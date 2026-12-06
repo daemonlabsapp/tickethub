@@ -1,9 +1,12 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Controllers\Admin;
 
 use App\Libraries\SiteAddress;
 use CodeIgniter\HTTP\IncomingRequest;
+use CodeIgniter\HTTP\ResponseInterface;
 
 /**
  * Admin → Address & HTTPS: the tab's data and the root certificate download.
@@ -32,7 +35,7 @@ class AddressController extends AdminBaseController
      * can push it to client PCs. Public by nature — it is a CA certificate, the
      * private key never leaves Caddy's volume.
      */
-    public function rootCa()
+    public function rootCa(): ResponseInterface
     {
         $pem = is_file(SiteAddress::ROOT_CA_PATH) ? (string) file_get_contents(SiteAddress::ROOT_CA_PATH) : '';
         if (! str_contains($pem, 'BEGIN CERTIFICATE')) {

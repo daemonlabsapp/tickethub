@@ -1,10 +1,13 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Controllers\Admin;
 
 use App\Libraries\Audit;
 use App\Libraries\AutomationEngine;
 use CodeIgniter\HTTP\IncomingRequest;
+use CodeIgniter\HTTP\RedirectResponse;
 
 /**
  * Admin → Automations: condition/action rules run by AutomationEngine, a
@@ -97,7 +100,7 @@ class RulesController extends AdminBaseController
         ];
     }
 
-    public function create()
+    public function create(): RedirectResponse
     {
         if ($data = $this->payload()) {
             $data += ['runs' => 0, 'active' => 1];
@@ -109,7 +112,7 @@ class RulesController extends AdminBaseController
         return redirect()->to('/app/admin/rules');
     }
 
-    public function update(int $id)
+    public function update(int $id): RedirectResponse
     {
         if ($data = $this->payload()) {
             $this->db->table('automations')->where('id', $id)->update($data);
@@ -122,7 +125,7 @@ class RulesController extends AdminBaseController
         return redirect()->to('/app/admin/rules');
     }
 
-    public function delete(int $id)
+    public function delete(int $id): RedirectResponse
     {
         $r = $this->db->table('automations')->where('id', $id)->get()->getRowArray();
         $this->db->table('automations')->where('id', $id)->delete();
@@ -132,7 +135,7 @@ class RulesController extends AdminBaseController
         return redirect()->to('/app/admin/rules');
     }
 
-    public function run()
+    public function run(): RedirectResponse
     {
         $actions = (new AutomationEngine())->run();
         Audit::log('admin.rules_run', count($actions) . ' action(s)');

@@ -84,7 +84,7 @@
       </div>
     </div>
     <div role="menu" aria-label="<?= esc(lang('Nav.menu.account'), 'attr') ?>" class="border-t border-line pt-1.5">
-      <?php if (in_array($me['role'], ['Administrator', 'Supervisor', 'Agent'], true)): ?>
+      <?php if (\App\Enums\Role::isStaff($me['role'])): ?>
       <a role="menuitem" href="<?= site_url('app/dashboard') ?>" class="<?= $menuItem ?>"><span class="text-faint" aria-hidden="true"><?= th_icon('grid', 'w-4 h-4') ?></span><?= lang('Nav.menu.backToWorkspace') ?></a>
       <div class="my-1.5 border-t border-line" role="separator"></div>
       <?php endif ?>

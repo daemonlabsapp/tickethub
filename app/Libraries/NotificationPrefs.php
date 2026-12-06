@@ -1,7 +1,10 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Libraries;
 
+use CodeIgniter\Database\BaseBuilder;
 use CodeIgniter\Database\Exceptions\DatabaseException;
 
 /**
@@ -117,10 +120,8 @@ class NotificationPrefs
      * Narrow a query on the notifications table to the kinds this user still
      * wants in-app. The bell badge and the panel both go through this so they
      * count the same rows.
-     *
-     * @param mixed $builder
      */
-    public static function excludeMuted($builder, int $userId)
+    public static function excludeMuted(BaseBuilder $builder, int $userId): BaseBuilder
     {
         $muted = self::mutedKinds(self::load($userId));
 

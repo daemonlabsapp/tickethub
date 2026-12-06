@@ -1,10 +1,14 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Controllers;
 
+use App\Enums\Role;
 use App\Libraries\AdminTabs;
 use App\Libraries\Mailer;
 use App\Libraries\Settings;
+use CodeIgniter\HTTP\RedirectResponse;
 
 /**
  * The Admin page: one layout with a side nav and the current tab's body.
@@ -14,7 +18,7 @@ use App\Libraries\Settings;
  */
 class AdminController extends BaseController
 {
-    public function index(string $tab = AdminTabs::DEFAULT)
+    public function index(string $tab = AdminTabs::DEFAULT): RedirectResponse|string
     {
         // The small-screen "Section" picker is a plain GET form (?tab=…); send it to the tab's own URL.
         $picked = (string) $this->request->getGet('tab');
@@ -58,7 +62,7 @@ class AdminController extends BaseController
         $members = [];
 
         foreach ($this->users() as $u) {
-            if ($u['group_id'] && (int) $u['active'] === 1 && in_array($u['role'], ['Administrator', 'Supervisor', 'Agent'], true)) {
+            if ($u['group_id'] && (int) $u['active'] === 1 && Role::isStaff($u['role'])) {
                 $members[(int) $u['group_id']][] = $u;
             }
         }

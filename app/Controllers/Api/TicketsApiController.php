@@ -1,13 +1,18 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Controllers\Api;
 
+use App\Enums\Role;
+use App\Enums\TicketStatus;
 use App\Libraries\Audit;
 use App\Libraries\TicketAccess;
 use App\Libraries\TicketCc;
 use App\Libraries\TicketIntake;
 use App\Libraries\TicketTransitions;
 use App\Libraries\TicketValues;
+use CodeIgniter\HTTP\ResponseInterface;
 
 /**
  * JSON API for tickets.
@@ -27,7 +32,7 @@ class TicketsApiController extends ApiController
      * group_id, agent_id, requester_id, q (subject or code, any letter case).
      * Paging: page (from 1) and per_page (1-100, default 25).
      */
-    public function index()
+    public function index(): ResponseInterface
     {
         $get = fn (string $k): string => is_string($v = $this->request->getGet($k)) ? $v : '';
         $b   = TicketAccess::visibleScope($this->db->table('tickets'), $this->me);
@@ -67,7 +72,7 @@ class TicketsApiController extends ApiController
         ]);
     }
 
-    public function show(string $code)
+    public function show(string $code): ResponseInterface
     {
         $t = $this->ticketScoped($code);
         if (! $t) {
@@ -80,7 +85,7 @@ class TicketsApiController extends ApiController
     /**
      * GET api/tickets/{code}/messages — the conversation only.
      */
-    public function messages(string $code)
+    public function messages(string $code): ResponseInterface
     {
         $t = $this->ticketScoped($code);
         if (! $t) {
@@ -95,7 +100,7 @@ class TicketsApiController extends ApiController
         ]);
     }
 
-    public function create()
+    public function create(): ResponseInterface
     {
         $in = $this->json();
         if ($in === null) {
@@ -171,7 +176,7 @@ class TicketsApiController extends ApiController
      * Same authorisation as the ticket page:
      * canAssignTo() / canUseGroup() decide who may hand work where.
      */
-    public function update(string $code)
+    public function update(string $code): ResponseInterface
     {
         $t = $this->ticketScoped($code);
         if (! $t) {
@@ -246,7 +251,7 @@ class TicketsApiController extends ApiController
 
                 case 'agent_id':
                     $agentId = $value === null || $value === '' ? null : (int) $value;
-                    if ($agentId && ! $this->db->table('users')->where('id', $agentId)->where('active', 1)->whereIn('role', ['Administrator', 'Supervisor', 'Agent'])->countAllResults()) {
+                    if ($agentId && ! $this->db->table('users')->where('id', $agentId)->where('active', 1)->whereIn('role', Role::STAFF)->countAllResults()) {
                         return $this->fail('agent_id does not match an active agent', 422);
                     }
                     if (! $this->canAssignTo($agentId)) {
@@ -338,7 +343,7 @@ class TicketsApiController extends ApiController
         return $this->ok($this->shape($this->ticketByCode($code) ?? $t));
     }
 
-    public function reply(string $code)
+    public function reply(string $code): ResponseInterface
     {
         $t = $this->ticketScoped($code);
         if (! $t) {
@@ -369,13 +374,13 @@ class TicketsApiController extends ApiController
             if ($this->isAgent()) {
                 // Staff reply: the first response, as from the ticket page or by email.
                 $set += TicketTransitions::firstResponse($t, $now);
-            } elseif ($t['status'] === 'Pending') {
+            } elseif ($t['status'] === TicketStatus::Pending->value) {
                 // The requester answered what we were waiting on: the clock
                 // resumes, as for a portal or email reply.
-                $to = 'Open';
+                $to = TicketStatus::Open->value;
             }
-            if ($t['status'] === 'New') {
-                $to = 'Open';
+            if ($t['status'] === TicketStatus::New->value) {
+                $to = TicketStatus::Open->value;
             }
         }
         $fresh = (new TicketTransitions())->change($t, $to, (int) $this->me['id'], [

@@ -1,7 +1,10 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Controllers;
 
+use App\Enums\Role;
 use App\Libraries\Audit;
 use App\Libraries\Branding;
 use App\Libraries\Ldap;
@@ -14,6 +17,8 @@ use App\Libraries\Totp;
 use App\Libraries\Users;
 use CodeIgniter\Exceptions\PageNotFoundException;
 use CodeIgniter\HTTP\Exceptions\HTTPException;
+use CodeIgniter\HTTP\RedirectResponse;
+use CodeIgniter\HTTP\ResponseInterface;
 use Exception;
 use OneLogin\Saml2\Error as SamlError;
 use RuntimeException;
@@ -41,7 +46,7 @@ class AuthController extends BaseController
         return false;
     }
 
-    public function index()
+    public function index(): RedirectResponse
     {
         if ($this->me) {
             // withCookies(): see login().
@@ -51,7 +56,7 @@ class AuthController extends BaseController
         return redirect()->to('/login');
     }
 
-    public function login()
+    public function login(): RedirectResponse|string
     {
         if ($this->me) {
             // withCookies(): a remembered-device sign-in has just rotated the
@@ -113,16 +118,16 @@ class AuthController extends BaseController
         }
         $groups = array_map('strtolower', array_map('strval', $claims['groups']));
         if ($adminGroup !== '' && in_array($adminGroup, $groups, true)) {
-            return 'Administrator';
+            return Role::Administrator->value;
         }
         if ($agentGroup !== '' && in_array($agentGroup, $groups, true)) {
-            return 'Agent';
+            return Role::Agent->value;
         }
 
-        return 'Requester';
+        return Role::Requester->value;
     }
 
-    public function azure()
+    public function azure(): RedirectResponse
     {
         $tenant = $this->azureTenant();
         if (Settings::get('azure_enabled') !== '1' || Settings::get('azure_client_id') === '' || $tenant === null) {
@@ -161,7 +166,7 @@ class AuthController extends BaseController
         return $json ? (json_decode($json, true) ?: []) : [];
     }
 
-    public function azureCallback()
+    public function azureCallback(): RedirectResponse
     {
         $state = (string) $this->request->getGet('state');
         $code  = (string) $this->request->getGet('code');
@@ -281,7 +286,7 @@ class AuthController extends BaseController
      * @param array{user: ?array, refused: ?string, error: string} $result
      * @param array<string, string>                                $messages refusal reason => flash message
      */
-    private function signInProvisioned(array $result, string $provider, array $messages)
+    private function signInProvisioned(array $result, string $provider, array $messages): RedirectResponse
     {
         $messages += [
             Users::REFUSED_ADMIN_LINK => 'That email belongs to a local administrator account. Sign in with its email and password instead.',
@@ -301,7 +306,7 @@ class AuthController extends BaseController
         return $this->beginLogin($user, false, $provider);
     }
 
-    public function attempt()
+    public function attempt(): RedirectResponse
     {
         $email    = Users::normalize((string) $this->request->getPost('email'));
         $password = (string) $this->request->getPost('password');
@@ -421,7 +426,7 @@ class AuthController extends BaseController
      * Credentials have been verified. Either finish the login, or — when the
      * account has TOTP enabled — park it in the session and ask for a code.
      */
-    private function beginLogin(array $user, bool $remember, string $provider)
+    private function beginLogin(array $user, bool $remember, string $provider): RedirectResponse
     {
         if (! empty($user['totp_enabled_at'])) {
             $this->session->regenerate();
@@ -443,7 +448,7 @@ class AuthController extends BaseController
     /**
      * The one place a session is minted: session_epoch, remember cookie, audit, landing page.
      */
-    private function finishLogin(array $user, bool $remember, string $provider)
+    private function finishLogin(array $user, bool $remember, string $provider): RedirectResponse
     {
         $this->session->regenerate();
         $this->session->remove('pending_2fa');
@@ -461,7 +466,7 @@ class AuthController extends BaseController
         }
         Audit::log('login.success', $user['email'] . ' via ' . $provider, (int) $user['id']);
 
-        $agent = in_array($user['role'], ['Administrator', 'Supervisor', 'Agent'], true);
+        $agent = Role::isStaff($user['role']);
         $this->toast(lang('Auth.toast.welcome', [explode(' ', $user['name'])[0]]));
 
         // withCookies(): a RedirectResponse does not inherit cookies set on the
@@ -490,7 +495,7 @@ class AuthController extends BaseController
         return $user;
     }
 
-    public function twoFactor()
+    public function twoFactor(): RedirectResponse|string
     {
         if ($this->me) {
             return redirect()->to($this->isAgentRole() ? '/app/dashboard' : '/portal');
@@ -502,7 +507,7 @@ class AuthController extends BaseController
         return view('auth/two_factor', ['error' => $this->session->getFlashdata('error')]);
     }
 
-    public function twoFactorVerify()
+    public function twoFactorVerify(): RedirectResponse
     {
         $user = $this->pendingTwoFactorUser();
         if (! $user) {
@@ -630,7 +635,7 @@ class AuthController extends BaseController
 
     // ---------- generic OpenID Connect (Google, Okta, Keycloak, …) ----------
 
-    public function oidc()
+    public function oidc(): RedirectResponse
     {
         if (! Oidc::enabled()) {
             $this->session->setFlashdata('error', 'Single sign-on is not enabled or not fully configured.');
@@ -656,7 +661,7 @@ class AuthController extends BaseController
         }
     }
 
-    public function oidcCallback()
+    public function oidcCallback(): RedirectResponse
     {
         $label = Oidc::buttonLabel();
         if (($err = $this->request->getGet('error')) !== null && $err !== '') {
@@ -729,7 +734,7 @@ class AuthController extends BaseController
      * - $canLinkExisting=false (the provider did not confirm the email)
      *   neither attaches to an existing account nor creates one.
      */
-    private function ssoSignIn(string $provider, string $subject, string $email, string $name, ?string $mappedRole, string $label, bool $canLinkExisting = true)
+    private function ssoSignIn(string $provider, string $subject, string $email, string $name, ?string $mappedRole, string $label, bool $canLinkExisting = true): RedirectResponse
     {
         $email   = Users::normalize($email);
         $allowed = array_values(array_filter(array_map(
@@ -766,7 +771,7 @@ class AuthController extends BaseController
 
     // ---------- SAML 2.0 ----------
 
-    public function saml()
+    public function saml(): RedirectResponse
     {
         if (! Saml::enabled()) {
             $this->session->setFlashdata('error', 'Single sign-on is not enabled or not fully configured.');
@@ -801,7 +806,7 @@ class AuthController extends BaseController
     /**
      * Assertion Consumer Service — the IdP POSTs the signed response here.
      */
-    public function samlAcs()
+    public function samlAcs(): RedirectResponse
     {
         $label = Saml::buttonLabel();
         if (! Saml::enabled()) {
@@ -840,7 +845,7 @@ class AuthController extends BaseController
     /**
      * SP metadata for the IdP to import — public, no session, no secrets.
      */
-    public function samlMetadata()
+    public function samlMetadata(): ResponseInterface
     {
         if (! Saml::available()) {
             throw PageNotFoundException::forPageNotFound();
@@ -863,7 +868,7 @@ class AuthController extends BaseController
      * that immediately POSTs the real logout. Stops third-party pages from
      * signing people out with an <img src="/logout">.
      */
-    public function logoutConfirm()
+    public function logoutConfirm(): RedirectResponse|string
     {
         if (! $this->me) {
             return redirect()->to('/login');
@@ -872,7 +877,7 @@ class AuthController extends BaseController
         return view('auth/logout');
     }
 
-    public function logout()
+    public function logout(): RedirectResponse
     {
         $this->clearRememberCookie();
         $this->session->destroy();
@@ -882,7 +887,7 @@ class AuthController extends BaseController
 
     // ---------- forgot / reset password ----------
 
-    public function forgot()
+    public function forgot(): string
     {
         return view('auth/forgot', [
             'sent'  => $this->session->getFlashdata('sent'),
@@ -890,7 +895,7 @@ class AuthController extends BaseController
         ]);
     }
 
-    public function sendReset()
+    public function sendReset(): RedirectResponse
     {
         $email = Users::normalize((string) $this->request->getPost('email'));
 
@@ -959,7 +964,7 @@ class AuthController extends BaseController
         return $row;
     }
 
-    public function reset(string $token)
+    public function reset(string $token): RedirectResponse|string
     {
         if (! $this->resetRow($token)) {
             $this->session->setFlashdata('error', 'That reset link is invalid or has expired. Request a new one.');
@@ -970,7 +975,7 @@ class AuthController extends BaseController
         return view('auth/reset', ['token' => $token, 'error' => $this->session->getFlashdata('error')]);
     }
 
-    public function doReset(string $token)
+    public function doReset(string $token): RedirectResponse
     {
         $row = $this->resetRow($token);
         if (! $row) {

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Libraries\Mail;
 
 /**
@@ -12,6 +14,9 @@ final class SocketTransport implements ImapTransport
      */
     private $stream;
 
+    /**
+     * @param resource $stream
+     */
     private function __construct($stream)
     {
         $this->stream = $stream;

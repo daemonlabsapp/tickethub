@@ -1,8 +1,12 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Controllers;
 
+use App\Enums\Role;
 use App\Libraries\Audit;
+use CodeIgniter\HTTP\RedirectResponse;
 use DateTime;
 use DateTimeZone;
 use Throwable;
@@ -14,7 +18,7 @@ class AnnouncementsController extends BaseController
      */
     private function canPost(): bool
     {
-        return in_array($this->me['role'] ?? '', ['Administrator', 'Supervisor'], true);
+        return Role::isManager($this->me['role'] ?? '');
     }
 
     /**
@@ -65,7 +69,7 @@ class AnnouncementsController extends BaseController
         ];
     }
 
-    public function create()
+    public function create(): RedirectResponse
     {
         if (! $this->canPost()) {
             $this->toast('Only supervisors and administrators can post announcements', 'warn');
@@ -85,7 +89,7 @@ class AnnouncementsController extends BaseController
         return redirect()->back();
     }
 
-    public function update(int $id)
+    public function update(int $id): RedirectResponse
     {
         if (! $this->canPost()) {
             $this->toast('Only supervisors and administrators can edit announcements', 'warn');
@@ -108,7 +112,7 @@ class AnnouncementsController extends BaseController
         return redirect()->back();
     }
 
-    public function delete(int $id)
+    public function delete(int $id): RedirectResponse
     {
         if (! $this->canPost()) {
             $this->toast('Only supervisors and administrators can remove announcements', 'warn');

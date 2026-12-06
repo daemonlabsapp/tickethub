@@ -1,7 +1,10 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Filters;
 
+use App\Enums\Role;
 use CodeIgniter\Filters\FilterInterface;
 use CodeIgniter\HTTP\RequestInterface;
 use CodeIgniter\HTTP\ResponseInterface;
@@ -14,7 +17,7 @@ class AgentAuth implements FilterInterface
         if (! $user) {
             return redirect()->to('/login');
         }
-        if (! in_array($user['role'], ['Administrator', 'Supervisor', 'Agent'], true)) {
+        if (! Role::isStaff($user['role'])) {
             return redirect()->to('/portal');
         }
 

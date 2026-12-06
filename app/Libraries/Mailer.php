@@ -1,7 +1,11 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Libraries;
 
+use App\Enums\Role;
+use App\Enums\TicketStatus;
 use Closure;
 use CodeIgniter\Database\Exceptions\DatabaseException;
 use Config\Services;
@@ -373,7 +377,7 @@ class Mailer
      */
     public static function csatToken(array &$ticket): ?string
     {
-        if (empty($ticket['id']) || ! in_array($ticket['status'] ?? '', ['Resolved', 'Closed'], true)) {
+        if (empty($ticket['id']) || ! in_array($ticket['status'] ?? '', TicketStatus::FINISHED_STATES, true)) {
             return null;
         }
         $db  = db_connect();
@@ -408,7 +412,7 @@ class Mailer
                 : array_column(db_connect()->table('users')
                     ->where('group_id', (int) ($ticket['group_id'] ?? 0))
                     ->where('active', 1)
-                    ->whereIn('role', ['Administrator', 'Supervisor', 'Agent'])
+                    ->whereIn('role', Role::STAFF)
                     ->get()->getResultArray(), 'email'),
             default => [$requester['email'] ?? null],
         };

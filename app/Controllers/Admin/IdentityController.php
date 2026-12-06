@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Controllers\Admin;
 
 use App\Libraries\Audit;
@@ -9,6 +11,7 @@ use App\Libraries\Saml;
 use App\Libraries\Settings;
 use App\Libraries\Users;
 use CodeIgniter\HTTP\IncomingRequest;
+use CodeIgniter\HTTP\RedirectResponse;
 use Throwable;
 
 /**
@@ -41,7 +44,7 @@ class IdentityController extends AdminBaseController
         ];
     }
 
-    public function saveMfa()
+    public function saveMfa(): RedirectResponse
     {
         $policy = (string) $this->request->getPost('mfa_required_roles');
         if (! in_array($policy, ['none', 'agents', 'all'], true)) {
@@ -61,7 +64,7 @@ class IdentityController extends AdminBaseController
      * exempt, whatever the policy says, so a broken IdP can never lock
      * everyone out of their own instance; see AuthController::localLoginBlocked().
      */
-    public function saveSsoPolicy()
+    public function saveSsoPolicy(): RedirectResponse
     {
         $policy = (string) $this->request->getPost('sso_required_roles');
         if (! in_array($policy, ['none', 'agents', 'all'], true)) {
@@ -74,7 +77,7 @@ class IdentityController extends AdminBaseController
         return redirect()->to(self::TAB);
     }
 
-    public function resetTwoFactor(int $id)
+    public function resetTwoFactor(int $id): RedirectResponse
     {
         $u = $this->db->table('users')->where('id', $id)->get()->getRowArray();
         if (! $u) {
@@ -94,7 +97,7 @@ class IdentityController extends AdminBaseController
         return redirect()->to(self::TAB);
     }
 
-    public function saveOidc()
+    public function saveOidc(): RedirectResponse
     {
         $p      = $this->request->getPost();
         $issuer = rtrim(trim((string) ($p['oidc_issuer'] ?? '')), '/');
@@ -130,7 +133,7 @@ class IdentityController extends AdminBaseController
     /**
      * Fetch the discovery document for the saved issuer and report what it offers.
      */
-    public function testOidc()
+    public function testOidc(): RedirectResponse
     {
         try {
             $doc  = Oidc::discovery(null, true);
@@ -150,7 +153,7 @@ class IdentityController extends AdminBaseController
         return redirect()->to(self::TAB);
     }
 
-    public function saveLdap()
+    public function saveLdap(): RedirectResponse
     {
         $p   = $this->request->getPost();
         $enc = (string) ($p['ldap_encryption'] ?? 'none');
@@ -189,7 +192,7 @@ class IdentityController extends AdminBaseController
         return redirect()->to(self::TAB);
     }
 
-    public function testLdap()
+    public function testLdap(): RedirectResponse
     {
         $r = Ldap::test();
         $this->toast($r['ok'] ? lang('Admin.msg.identity.ldapOk', [$r['message']]) : lang('Admin.msg.identity.ldapFailed', [$r['message']]), $r['ok'] ? 'ok' : 'warn');
@@ -197,7 +200,7 @@ class IdentityController extends AdminBaseController
         return redirect()->to(self::TAB);
     }
 
-    public function saveSaml()
+    public function saveSaml(): RedirectResponse
     {
         if (! Saml::available()) {
             $this->toast(lang('Admin.msg.identity.samlNoPackage'), 'warn');
@@ -231,7 +234,7 @@ class IdentityController extends AdminBaseController
     /**
      * Import entity ID, SSO URL and signing cert from the IdP's own metadata document.
      */
-    public function fetchSamlMetadata()
+    public function fetchSamlMetadata(): RedirectResponse
     {
         $url = trim((string) $this->request->getPost('saml_metadata_url'));
         if ($url === '') {

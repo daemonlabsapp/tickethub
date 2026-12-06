@@ -19,7 +19,7 @@
         ['kb', lang('Nav.agent.kb'), 'book', null],
         ['reports', lang('Nav.agent.reports'), 'chart', null],
     ];
-    if (($me['role'] ?? '') === 'Administrator') {
+    if (($me['role'] ?? '') === \App\Enums\Role::Administrator->value) {
         $navItems[] = ['admin', lang('Nav.agent.admin'), 'cog', null];
     }
     $cur = $nav ?? 'dashboard';
@@ -100,7 +100,7 @@
       // Administrators only: a one-line warning when the address or HTTPS setup is
       // wrong. Cheap checks plus the certificate result cached by the Address tab —
       // never a network call on an ordinary page.
-      if (($me['role'] ?? '') === 'Administrator' && ($tab ?? '') !== 'address') {
+      if (($me['role'] ?? '') === \App\Enums\Role::Administrator->value && ($tab ?? '') !== 'address') {
           $addrProblems = array_values(array_filter(
               \App\Libraries\SiteAddress::check(\App\Libraries\SiteAddress::gather(service('request')), \App\Libraries\SiteAddress::cachedCertificate()),
               static fn ($i) => $i['level'] !== 'info'

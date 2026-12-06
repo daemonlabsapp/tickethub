@@ -106,7 +106,7 @@ $raisedBy = $users[(int) $t['requester_id']] ?? null;
   <div class="mt-4 space-y-3">
     <?php foreach ($messages as $m):
       $by = $users[(int) $m['user_id']] ?? null;
-      $isAgent = $by && in_array($by['role'], ['Administrator', 'Supervisor', 'Agent'], true);
+      $isAgent = $by && \App\Enums\Role::isStaff($by['role']);
       if ($m['kind'] === 'system'): ?>
       <div class="flex items-center gap-3 py-1.5"><span class="h-px flex-1 bg-line"></span>
         <span class="text-[12px] text-faint"><?= esc($m['body']) ?> · <?= th_rel($m['created_at']) ?></span><span class="h-px flex-1 bg-line"></span></div>

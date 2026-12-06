@@ -191,7 +191,7 @@ $sysEvent = static function (string $body): ?array {
       <div class="space-y-3">
         <?php foreach ($messages as $m):
           $by = $users[(int) $m['user_id']] ?? null;
-          $isAgent = $by && in_array($by['role'], ['Administrator', 'Supervisor', 'Agent'], true);
+          $isAgent = $by && \App\Enums\Role::isStaff($by['role']);
           if ($m['kind'] === 'system'): $ev = $sysEvent((string) $m['body']); ?>
           <?php if ($ev): ?>
           <div class="flex items-start gap-3 py-1.5"><span class="h-px flex-1 bg-line mt-2.5"></span>

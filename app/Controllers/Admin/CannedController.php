@@ -1,9 +1,12 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Controllers\Admin;
 
 use App\Libraries\Audit;
 use CodeIgniter\HTTP\IncomingRequest;
+use CodeIgniter\HTTP\RedirectResponse;
 
 /**
  * Admin → Canned responses: global and per-group responses. Personal ones are
@@ -56,7 +59,7 @@ class CannedController extends AdminBaseController
         ];
     }
 
-    public function create()
+    public function create(): RedirectResponse
     {
         $row = $this->payload();
         if ($row) {
@@ -69,7 +72,7 @@ class CannedController extends AdminBaseController
         return redirect()->to('/app/admin/canned');
     }
 
-    public function update(int $id)
+    public function update(int $id): RedirectResponse
     {
         $existing = $this->db->table('canned_responses')->where('id', $id)->get()->getRowArray();
         if (! $existing || ($existing['scope'] ?? 'global') === 'personal') {
@@ -87,7 +90,7 @@ class CannedController extends AdminBaseController
         return redirect()->to('/app/admin/canned');
     }
 
-    public function delete(int $id)
+    public function delete(int $id): RedirectResponse
     {
         $existing = $this->db->table('canned_responses')->where('id', $id)->get()->getRowArray();
         if ($existing) {

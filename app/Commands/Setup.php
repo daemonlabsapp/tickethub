@@ -1,7 +1,10 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Commands;
 
+use App\Enums\Role;
 use App\Libraries\PasswordPolicy;
 use App\Libraries\SiteAddress;
 use App\Libraries\Users;
@@ -61,7 +64,7 @@ class Setup extends BaseCommand
         }
 
         $force  = array_key_exists('force', $params) || CLI::getOption('force') !== null;
-        $admins = $db->table('users')->where('role', 'Administrator')->where('active', 1)->countAllResults();
+        $admins = $db->table('users')->where('role', Role::Administrator->value)->where('active', 1)->countAllResults();
         if ($admins > 0 && ! $force) {
             CLI::error('An active Administrator already exists (' . $admins . ' found). Nothing changed.');
             CLI::write('Re-run with --force to create/update the account for ' . $email . ' anyway.', 'yellow');
@@ -110,7 +113,7 @@ class Setup extends BaseCommand
         $existing = Users::byEmail($email);
         if ($existing) {
             $ok = $model->update((int) $existing['id'], UserModel::fit([
-                'name'                 => $name, 'password_hash' => $hash, 'role' => 'Administrator', 'active' => 1,
+                'name'                 => $name, 'password_hash' => $hash, 'role' => Role::Administrator->value, 'active' => 1,
                 'must_change_password' => 1,
             ]));
             if ($ok) {
@@ -121,7 +124,7 @@ class Setup extends BaseCommand
         } else {
             $ok = $model->insert(UserModel::fit([
                 'name'  => $name, 'email' => $email, 'password_hash' => $hash,
-                'role'  => 'Administrator', 'title' => 'Administrator', 'group_id' => null,
+                'role'  => Role::Administrator->value, 'title' => 'Administrator', 'group_id' => null,
                 'color' => 'brand', 'active' => 1, 'must_change_password' => 1,
             ])) !== false;
             $verb = 'Created';

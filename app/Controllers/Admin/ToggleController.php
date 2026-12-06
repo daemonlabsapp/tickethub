@@ -1,9 +1,12 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Controllers\Admin;
 
 use App\Libraries\Audit;
 use App\Libraries\Users;
+use CodeIgniter\HTTP\RedirectResponse;
 
 /**
  * The on/off switch shown on several Admin tabs: agents and people, SLA
@@ -11,7 +14,7 @@ use App\Libraries\Users;
  */
 class ToggleController extends AdminBaseController
 {
-    public function toggle(string $kind, int $id)
+    public function toggle(string $kind, int $id): RedirectResponse
     {
         [$table, $label] = match ($kind) {
             'agent'    => ['users', 'name'],

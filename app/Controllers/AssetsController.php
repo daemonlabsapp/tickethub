@@ -1,12 +1,17 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Controllers;
 
+use App\Enums\Role;
 use App\Libraries\Audit;
 use App\Libraries\PdqConnect;
 use App\Libraries\Settings;
 use App\Libraries\TicketValues;
 use App\Models\AssetModel;
+use CodeIgniter\HTTP\RedirectResponse;
+use CodeIgniter\HTTP\ResponseInterface;
 
 class AssetsController extends BaseController
 {
@@ -15,10 +20,10 @@ class AssetsController extends BaseController
      */
     private function canManage(): bool
     {
-        return in_array($this->me['role'] ?? '', ['Administrator', 'Supervisor'], true);
+        return Role::isManager($this->me['role'] ?? '');
     }
 
-    public function index()
+    public function index(): string
     {
         $q    = mb_strtolower(trim((string) $this->request->getGet('q')));
         $type = (string) $this->request->getGet('type');
@@ -66,7 +71,7 @@ class AssetsController extends BaseController
     /**
      * GET assets/import — the list with the import dialog open.
      */
-    public function importForm()
+    public function importForm(): RedirectResponse|string
     {
         if (! $this->canManage()) {
             return $this->denyManage();
@@ -75,7 +80,7 @@ class AssetsController extends BaseController
         return $this->index();
     }
 
-    private function denyManage()
+    private function denyManage(): RedirectResponse
     {
         $this->toast(lang('Assets.toast.forbidden'), 'warn');
 
@@ -87,7 +92,7 @@ class AssetsController extends BaseController
      * Rows are matched on a real serial first, then on name; matches are updated,
      * the rest created. Nothing is deleted.
      */
-    public function import()
+    public function import(): RedirectResponse
     {
         if (! $this->canManage()) {
             return $this->denyManage();
@@ -131,7 +136,7 @@ class AssetsController extends BaseController
         return redirect()->to('/app/assets');
     }
 
-    public function create()
+    public function create(): RedirectResponse
     {
         $p = $this->request->getPost();
         if (empty($p['name'])) {
@@ -175,7 +180,7 @@ class AssetsController extends BaseController
     /**
      * The canonical asset record. The modal is a preview of this.
      */
-    public function show(int $id)
+    public function show(int $id): RedirectResponse|string
     {
         $a = $this->db->table('assets')->where('id', $id)->get()->getRowArray();
         if (! $a) {
@@ -194,7 +199,7 @@ class AssetsController extends BaseController
     /**
      * Server-rendered modal fragment for the asset detail.
      */
-    public function modal(int $id)
+    public function modal(int $id): ResponseInterface|string
     {
         $a = $this->db->table('assets')->where('id', $id)->get()->getRowArray();
         if (! $a) {
@@ -220,7 +225,7 @@ class AssetsController extends BaseController
     /**
      * Server-rendered edit-form modal fragment.
      */
-    public function editModal(int $id)
+    public function editModal(int $id): ResponseInterface|string
     {
         $a = $this->db->table('assets')->where('id', $id)->get()->getRowArray();
         if (! $a) {
@@ -235,7 +240,7 @@ class AssetsController extends BaseController
         ]);
     }
 
-    public function update(int $id)
+    public function update(int $id): RedirectResponse
     {
         $a = $this->db->table('assets')->where('id', $id)->get()->getRowArray();
         $p = $this->request->getPost();
@@ -273,7 +278,7 @@ class AssetsController extends BaseController
         return redirect()->back();
     }
 
-    public function delete(int $id)
+    public function delete(int $id): RedirectResponse
     {
         if (! $this->canManage()) {
             $this->toast(lang('Assets.toast.deleteForbidden'), 'warn');
@@ -295,7 +300,7 @@ class AssetsController extends BaseController
      * People this asset can be handed to. Everyone active is eligible — agents
      * hold laptops too — ranked so the likely candidates surface first.
      */
-    public function assignSearch(int $id)
+    public function assignSearch(int $id): ResponseInterface|string
     {
         $a = $this->db->table('assets')->where('id', $id)->get()->getRowArray();
         if (! $a) {
@@ -349,7 +354,7 @@ class AssetsController extends BaseController
         ]);
     }
 
-    public function assign(int $id)
+    public function assign(int $id): RedirectResponse
     {
         $a = $this->db->table('assets')->where('id', $id)->get()->getRowArray();
         if (! $a) {
@@ -390,7 +395,7 @@ class AssetsController extends BaseController
     /**
      * Raise a ticket pre-linked to this asset.
      */
-    public function raiseTicket(int $id)
+    public function raiseTicket(int $id): RedirectResponse
     {
         $a = $this->db->table('assets')->where('id', $id)->get()->getRowArray();
         if (! $a) {

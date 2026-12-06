@@ -2,7 +2,7 @@ includes:
     - vendor/codeigniter/phpstan-codeigniter/extension.neon
 
 parameters:
-    level: 5
+    level: 6
     paths:
         - app
     excludePaths:
@@ -21,6 +21,14 @@ parameters:
     codeigniter:
         schemaCacheDirectory: %currentWorkingDirectory%/writable/cache/phpstan-schema
     ignoreErrors:
+        # Level 6 asks for the value types of every array and the type
+        # parameters of every generic class. Rows, settings and JSON payloads
+        # are plain arrays throughout; the docblocks that matter say what they
+        # hold (array<string,string>, list<int>, ...), the rest stay `array`.
+        -
+            identifier: missingType.iterableValue
+        -
+            identifier: missingType.generics
         # The extension infers the schema by replaying the migrations on SQLite;
         # ours use MariaDB SQL (ENUM, ALTER ... MODIFY, foreign keys), so the
         # replay fails. Queries are covered by the MariaDB feature tests instead.

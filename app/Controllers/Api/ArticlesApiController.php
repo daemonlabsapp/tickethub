@@ -1,15 +1,18 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Controllers\Api;
 
 use App\Libraries\Audit;
+use CodeIgniter\HTTP\ResponseInterface;
 
 /**
  * Knowledge base. Non-agent tokens only ever see published articles; agents write.
  */
 class ArticlesApiController extends ApiController
 {
-    public function index()
+    public function index(): ResponseInterface
     {
         $b      = $this->db->table('articles');
         $status = (string) $this->request->getGet('status');
@@ -29,7 +32,7 @@ class ArticlesApiController extends ApiController
         return $this->paginate($b, fn ($a) => $this->shape($a, false), 'updated_at', 'DESC');
     }
 
-    public function show(int $id)
+    public function show(int $id): ResponseInterface
     {
         $a = $this->db->table('articles')->where('id', $id)->get()->getRowArray();
         if (! $a || (! $this->isAgent() && $a['status'] !== 'Published')) {
@@ -39,7 +42,7 @@ class ArticlesApiController extends ApiController
         return $this->ok($this->shape($a, true));
     }
 
-    public function create()
+    public function create(): ResponseInterface
     {
         if (! $this->isAgent()) {
             return $this->fail('Only agents can write articles', 403);
@@ -67,7 +70,7 @@ class ArticlesApiController extends ApiController
         return $this->ok($this->shape($this->db->table('articles')->where('id', $id)->get()->getRowArray(), true), 201);
     }
 
-    public function update(int $id)
+    public function update(int $id): ResponseInterface
     {
         if (! $this->isAgent()) {
             return $this->fail('Only agents can edit articles', 403);
@@ -127,7 +130,7 @@ class ArticlesApiController extends ApiController
             : '<p>' . str_replace("\n", '</p><p>', esc($body)) . '</p>';
     }
 
-    private function tags($raw): array
+    private function tags(mixed $raw): array
     {
         $list = is_array($raw) ? $raw : preg_split('/[,\n]+/', (string) $raw);
         $tags = [];

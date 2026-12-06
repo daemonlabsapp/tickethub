@@ -1,7 +1,10 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Controllers;
 
+use App\Enums\Role;
 use App\Filters\SessionUser;
 use App\Libraries\ArticleVotes;
 use App\Libraries\Attachments;
@@ -14,12 +17,14 @@ use App\Libraries\TicketAccess;
 use App\Libraries\TicketIntake;
 use App\Libraries\UserDirectory;
 use CodeIgniter\Controller;
+use CodeIgniter\Database\BaseBuilder;
 use CodeIgniter\Database\BaseConnection;
 use CodeIgniter\Database\Exceptions\DatabaseException;
 use CodeIgniter\HTTP\CLIRequest;
 use CodeIgniter\HTTP\IncomingRequest;
 use CodeIgniter\HTTP\RequestInterface;
 use CodeIgniter\HTTP\ResponseInterface;
+use CodeIgniter\Session\Session;
 use Psr\Log\LoggerInterface;
 use Throwable;
 
@@ -42,7 +47,7 @@ abstract class BaseController extends Controller
 
     protected $helpers = ['tickethub', 'form', 'url'];
     protected BaseConnection $db;
-    protected $session;
+    protected Session $session;
     protected ?array $me = null;
 
     /**
@@ -145,7 +150,7 @@ abstract class BaseController extends Controller
     /**
      * JSON for an editor AJAX call, carrying the rotated CSRF token in a header.
      */
-    protected function editorJson(array $payload, int $status = 200)
+    protected function editorJson(array $payload, int $status = 200): ResponseInterface
     {
         return $this->response->setStatusCode($status)->setHeader('X-CSRF-TOKEN', csrf_hash())->setJSON($payload);
     }
@@ -153,7 +158,7 @@ abstract class BaseController extends Controller
     /**
      * Rendered Markdown for the editor's Preview tab.
      */
-    protected function markdownPreview()
+    protected function markdownPreview(): ResponseInterface
     {
         return $this->response->setHeader('X-CSRF-TOKEN', csrf_hash())
             ->setBody(MarkdownPreview::html((string) ($this->request->getPost('body') ?? '')));
@@ -170,7 +175,7 @@ abstract class BaseController extends Controller
 
     protected function isAdmin(): bool
     {
-        return ($this->me['role'] ?? '') === 'Administrator';
+        return ($this->me['role'] ?? '') === Role::Administrator->value;
     }
 
     /**
@@ -196,10 +201,8 @@ abstract class BaseController extends Controller
      * The same visibility rule as canSeeTicket(), as a WHERE clause on a tickets
      * query builder, so lists and counts can be done in SQL instead of loading
      * every ticket and filtering in PHP. $alias is the table alias if any.
-     *
-     * @param mixed $builder
      */
-    protected function scopeWhere($builder, string $alias = '')
+    protected function scopeWhere(BaseBuilder $builder, string $alias = ''): BaseBuilder
     {
         return TicketAccess::visibleScope($builder, $this->me, $alias);
     }
@@ -502,7 +505,7 @@ abstract class BaseController extends Controller
     /**
      * Render the KB deflection panel for a query, or nothing when no match.
      */
-    protected function kbSuggestions(string $q, string $base)
+    protected function kbSuggestions(string $q, string $base): ResponseInterface|string
     {
         $results = th_kb_suggest(
             $this->db->table('articles')->where('status', 'Published')->get()->getResultArray(),

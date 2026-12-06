@@ -1,9 +1,12 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Controllers;
 
 use App\Libraries\Branding;
 use CodeIgniter\Controller;
+use CodeIgniter\HTTP\ResponseInterface;
 
 /**
  * Serves the uploaded logo and favicon (Admin → Branding). Public: the sign-in
@@ -18,7 +21,7 @@ use CodeIgniter\Controller;
  */
 class BrandAssetController extends Controller
 {
-    public function show(string $name = '')
+    public function show(string $name = ''): ResponseInterface
     {
         $path = Branding::servablePath($name);
         if ($path === null) {

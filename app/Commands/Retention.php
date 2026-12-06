@@ -1,7 +1,10 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Commands;
 
+use App\Enums\TicketStatus;
 use App\Libraries\Audit;
 use App\Libraries\Settings;
 use CodeIgniter\CLI\BaseCommand;
@@ -107,7 +110,7 @@ class Retention extends BaseCommand
 
         if ($s['closed_days'] > 0) {
             $ids = array_map('intval', array_column(
-                $db->table('tickets')->select('id')->where('status', 'Closed')->where('updated_at <', $cutoff($s['closed_days']))->get()->getResultArray(),
+                $db->table('tickets')->select('id')->where('status', TicketStatus::Closed->value)->where('updated_at <', $cutoff($s['closed_days']))->get()->getResultArray(),
                 'id',
             ));
             $plan['ticket_ids'] = $ids;

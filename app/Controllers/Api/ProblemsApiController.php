@@ -1,16 +1,19 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Controllers\Api;
 
 use App\Controllers\ProblemsController;
 use App\Libraries\Audit;
+use CodeIgniter\HTTP\ResponseInterface;
 
 /**
  * Problem records. Agents only, mirroring ProblemsController.
  */
 class ProblemsApiController extends ApiController
 {
-    public function index()
+    public function index(): ResponseInterface
     {
         if (! $this->isAgent()) {
             return $this->fail('Only agents can list problems', 403);
@@ -29,7 +32,7 @@ class ProblemsApiController extends ApiController
         return $this->paginate($b, [$this, 'shape'], 'opened_at', 'DESC');
     }
 
-    public function show(int $id)
+    public function show(int $id): ResponseInterface
     {
         if (! $this->isAgent()) {
             return $this->fail('Only agents can view problems', 403);
@@ -47,7 +50,7 @@ class ProblemsApiController extends ApiController
         ]);
     }
 
-    public function create()
+    public function create(): ResponseInterface
     {
         if (! $this->isAgent()) {
             return $this->fail('Only agents can raise problems', 403);

@@ -1,7 +1,12 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Libraries;
 
+use App\Enums\Role;
+use CodeIgniter\Database\BaseBuilder;
+use CodeIgniter\Database\BaseConnection;
 use DateTime;
 use DateTimeZone;
 
@@ -21,9 +26,7 @@ use DateTimeZone;
  */
 final class TicketStats
 {
-    private const STAFF_ROLES = "'Administrator','Supervisor','Agent'";
-
-    private $db;
+    private BaseConnection $db;
 
     public function __construct(private array $viewer)
     {
@@ -34,7 +37,7 @@ final class TicketStats
     /**
      * A tickets query (alias t) limited to what the viewer may see.
      */
-    private function tickets()
+    private function tickets(): BaseBuilder
     {
         return TicketAccess::visibleScope($this->db->table('tickets t'), $this->viewer, 't');
     }
@@ -141,7 +144,7 @@ final class TicketStats
     {
         $inner = $this->tickets()->select(
             "t.id, (SELECT COUNT(*) FROM ticket_messages m JOIN users u ON u.id = m.user_id
-                    WHERE m.ticket_id = t.id AND m.kind = 'reply' AND u.role IN (" . self::STAFF_ROLES . ')) AS replies',
+                    WHERE m.ticket_id = t.id AND m.kind = 'reply' AND u.role IN ('" . implode("','", Role::STAFF) . "')) AS replies",
             false,
         )->where('t.resolved_at IS NOT NULL', null, false)->getCompiledSelect();
         $row = $this->db->query('SELECT COUNT(*) AS n, COALESCE(SUM(x.replies = 1), 0) AS single FROM (' . $inner . ') x')->getRowArray();

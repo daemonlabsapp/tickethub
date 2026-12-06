@@ -1,11 +1,14 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Controllers\Api;
 
 use App\Controllers\BaseController;
 use App\Libraries\Settings;
 use App\Libraries\TicketIntake;
 use CodeIgniter\HTTP\Exceptions\HTTPException;
+use CodeIgniter\HTTP\ResponseInterface;
 
 /**
  * Inbound email webhook. It accepts ONE format only: TicketHub's own JSON body,
@@ -45,7 +48,7 @@ use CodeIgniter\HTTP\Exceptions\HTTPException;
  */
 class InboundEmailController extends BaseController
 {
-    public function receive()
+    public function receive(): ResponseInterface
     {
         if (Settings::get('inbound_email_enabled') !== '1') {
             return $this->response->setStatusCode(403)->setJSON(['error' => 'inbound email is disabled']);

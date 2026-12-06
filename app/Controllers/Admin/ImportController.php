@@ -1,7 +1,10 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Controllers\Admin;
 
+use App\Enums\Role;
 use App\Libraries\Audit;
 use App\Libraries\Mailer;
 use App\Libraries\UserImport;
@@ -9,6 +12,8 @@ use App\Libraries\Users;
 use App\Models\OrganizationModel;
 use App\Models\UserModel;
 use CodeIgniter\HTTP\IncomingRequest;
+use CodeIgniter\HTTP\RedirectResponse;
+use CodeIgniter\HTTP\ResponseInterface;
 use RuntimeException;
 use Throwable;
 
@@ -156,7 +161,7 @@ class ImportController extends AdminBaseController
     /**
      * GET app/admin/import/template — header row plus one example line.
      */
-    public function template()
+    public function template(): ResponseInterface
     {
         return $this->response
             ->setHeader('Content-Type', 'text/csv; charset=UTF-8')
@@ -168,7 +173,7 @@ class ImportController extends AdminBaseController
     /**
      * POST app/admin/import/preview — step 1: parse, validate, plan; store; show.
      */
-    public function preview()
+    public function preview(): RedirectResponse
     {
         $back = redirect()->to('/app/admin/import');
         $file = $this->request->getFile('csv');
@@ -251,7 +256,7 @@ class ImportController extends AdminBaseController
     /**
      * POST app/admin/import/cancel — throw the preview away.
      */
-    public function cancel()
+    public function cancel(): RedirectResponse
     {
         self::discard();
 
@@ -261,7 +266,7 @@ class ImportController extends AdminBaseController
     /**
      * POST app/admin/import/run — step 2: apply exactly what the preview showed.
      */
-    public function run()
+    public function run(): RedirectResponse
     {
         $stage = self::current((int) $this->me['id']);
         if ($stage === null) {
@@ -317,7 +322,7 @@ class ImportController extends AdminBaseController
                 if ($p['action'] === 'create') {
                     $id = $users->insert($p['set'] + [
                         'password_hash' => $sealed,
-                        'color'         => $p['set']['role'] === 'Requester' ? Users::randomColor() : 'violet',
+                        'color'         => $p['set']['role'] === Role::Requester->value ? Users::randomColor() : 'violet',
                         'active'        => 1, 'must_change_password' => 1,
                     ] + $org($p['org']));
                     if ($id === false) {

@@ -1,17 +1,20 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Controllers\Api;
 
 use App\Controllers\Admin\OrgsController;
 use App\Libraries\Audit;
 use App\Models\OrganizationModel;
+use CodeIgniter\HTTP\ResponseInterface;
 
 /**
  * Organizations: agents read, Administrators write (same rules as Admin → Organizations).
  */
 class OrganizationsApiController extends ApiController
 {
-    public function index()
+    public function index(): ResponseInterface
     {
         if (! $this->isAgent()) {
             return $this->fail('Only agents can list organizations', 403);
@@ -25,7 +28,7 @@ class OrganizationsApiController extends ApiController
         return $this->paginate($b, [$this, 'shape'], 'name', 'ASC');
     }
 
-    public function show(int $id)
+    public function show(int $id): ResponseInterface
     {
         $o = $this->db->table('organizations')->where('id', $id)->get()->getRowArray();
         if (! $o || (! $this->isAgent() && (int) ($this->me['org_id'] ?? 0) !== $id)) {
@@ -35,7 +38,7 @@ class OrganizationsApiController extends ApiController
         return $this->ok($this->shape($o));
     }
 
-    public function create()
+    public function create(): ResponseInterface
     {
         if (! $this->isAdmin()) {
             return $this->fail('Only an Administrator token can create organizations', 403);
@@ -60,7 +63,7 @@ class OrganizationsApiController extends ApiController
         return $this->ok($this->shape($this->db->table('organizations')->where('id', $id)->get()->getRowArray()) + ['auto_assigned' => $n], 201);
     }
 
-    public function update(int $id)
+    public function update(int $id): ResponseInterface
     {
         if (! $this->isAdmin()) {
             return $this->fail('Only an Administrator token can update organizations', 403);
@@ -90,7 +93,7 @@ class OrganizationsApiController extends ApiController
     /**
      * Validated row, or an error response.
      */
-    private function validated(array $in, ?int $selfId)
+    private function validated(array $in, ?int $selfId): array|ResponseInterface
     {
         $name   = trim((string) ($in['name'] ?? ''));
         $domain = ltrim(strtolower(trim((string) ($in['domain'] ?? ''))), '@');

@@ -1,8 +1,12 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Controllers;
 
+use App\Enums\Role;
 use App\Libraries\Audit;
+use CodeIgniter\HTTP\RedirectResponse;
 
 class ChangesController extends BaseController
 {
@@ -23,17 +27,17 @@ class ChangesController extends BaseController
      */
     private function canManage(): bool
     {
-        return in_array($this->me['role'] ?? '', ['Administrator', 'Supervisor'], true);
+        return Role::isManager($this->me['role'] ?? '');
     }
 
-    private function denyManage()
+    private function denyManage(): RedirectResponse
     {
         $this->toast(lang('Changes.toast.manageForbidden'), 'warn');
 
         return redirect()->to('/app/changes');
     }
 
-    public function index()
+    public function index(): string
     {
         return view('agent/changes', $this->agentShared() + [
             'title'     => lang('Changes.list.title'), 'nav' => 'changes',
@@ -46,7 +50,7 @@ class ChangesController extends BaseController
     /**
      * The canonical change record — plan, backout and approvals in full.
      */
-    public function show(int $id)
+    public function show(int $id): RedirectResponse|string
     {
         $c = $this->db->table('changes')->where('id', $id)->get()->getRowArray();
         if (! $c) {
@@ -67,7 +71,7 @@ class ChangesController extends BaseController
         ]);
     }
 
-    public function create()
+    public function create(): RedirectResponse
     {
         $p = $this->request->getPost();
         if (empty($p['title'])) {
@@ -96,12 +100,12 @@ class ChangesController extends BaseController
         return redirect()->to('/app/changes');
     }
 
-    public function approve(int $id)
+    public function approve(int $id): RedirectResponse
     {
         return $this->decide($id, 'Approved', 'Scheduled');
     }
 
-    public function reject(int $id)
+    public function reject(int $id): RedirectResponse
     {
         return $this->decide($id, 'Rejected', 'Rejected');
     }
@@ -109,7 +113,7 @@ class ChangesController extends BaseController
     /**
      * Scheduled → In progress → Completed, plus resubmit and cancel.
      */
-    public function state(int $id)
+    public function state(int $id): RedirectResponse
     {
         if (! $this->canManage()) {
             return $this->denyManage();
@@ -133,7 +137,7 @@ class ChangesController extends BaseController
         return redirect()->back();
     }
 
-    public function update(int $id)
+    public function update(int $id): RedirectResponse
     {
         if (! $this->canManage()) {
             return $this->denyManage();
@@ -169,7 +173,7 @@ class ChangesController extends BaseController
         return redirect()->back();
     }
 
-    public function delete(int $id)
+    public function delete(int $id): RedirectResponse
     {
         if (! $this->canManage()) {
             return $this->denyManage();
@@ -188,7 +192,7 @@ class ChangesController extends BaseController
     /**
      * Tie a ticket to this change by code.
      */
-    public function link(int $id)
+    public function link(int $id): RedirectResponse
     {
         $c = $this->db->table('changes')->where('id', $id)->get()->getRowArray();
         if (! $c) {
@@ -211,7 +215,7 @@ class ChangesController extends BaseController
         return redirect()->to('/app/changes/' . $id);
     }
 
-    public function unlink(int $id, int $ticketId)
+    public function unlink(int $id, int $ticketId): RedirectResponse
     {
         $t = $this->db->table('tickets')->where('id', $ticketId)->where('change_id', $id)->get()->getRowArray();
         if ($t && ! $this->canSeeTicket($t)) {
@@ -225,7 +229,7 @@ class ChangesController extends BaseController
         return redirect()->to('/app/changes/' . $id);
     }
 
-    private function decide(int $id, string $approvalStatus, string $state)
+    private function decide(int $id, string $approvalStatus, string $state): RedirectResponse
     {
         if (! $this->canManage()) {
             return $this->denyManage();

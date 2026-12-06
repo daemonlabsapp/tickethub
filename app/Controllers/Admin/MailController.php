@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Controllers\Admin;
 
 use App\Libraries\Audit;
@@ -8,6 +10,7 @@ use App\Libraries\ImapMail;
 use App\Libraries\Mail\ImapClient;
 use App\Libraries\Mailer;
 use App\Libraries\Settings;
+use CodeIgniter\HTTP\RedirectResponse;
 
 /**
  * Admin → Email settings (the `mail` tab): outgoing mail (SMTP or Microsoft
@@ -18,7 +21,7 @@ class MailController extends AdminBaseController
 {
     // ---------- outgoing ----------
 
-    public function save()
+    public function save(): RedirectResponse
     {
         $p   = $this->request->getPost();
         $str = static fn (string $k): string => is_string($p[$k] ?? null) ? trim($p[$k]) : '';
@@ -55,7 +58,7 @@ class MailController extends AdminBaseController
         return redirect()->to('/app/admin/mail');
     }
 
-    public function test()
+    public function test(): RedirectResponse
     {
         $graph = Mailer::transport() === 'graph';
         if (! Mailer::configured()) {
@@ -86,7 +89,7 @@ class MailController extends AdminBaseController
 
     // ---------- inbound webhook ----------
 
-    public function saveInbound()
+    public function saveInbound(): RedirectResponse
     {
         $p = $this->request->getPost();
         Settings::set('inbound_email_enabled', isset($p['inbound_email_enabled']) ? '1' : '0');
@@ -106,7 +109,7 @@ class MailController extends AdminBaseController
 
     // ---------- Microsoft 365 mailbox (Graph) ----------
 
-    public function saveGraph()
+    public function saveGraph(): RedirectResponse
     {
         $p = $this->request->getPost();
         Settings::saveMany([
@@ -119,7 +122,7 @@ class MailController extends AdminBaseController
         return redirect()->to('/app/admin/mail');
     }
 
-    public function fetchGraph()
+    public function fetchGraph(): RedirectResponse
     {
         if (! GraphMail::configured()) {
             $this->toast(lang('Admin.msg.mail.graphNotConfigured'), 'warn');
@@ -135,7 +138,7 @@ class MailController extends AdminBaseController
 
     // ---------- IMAP mailbox ----------
 
-    public function saveImap()
+    public function saveImap(): RedirectResponse
     {
         $p          = $this->request->getPost();
         $host       = strtolower(trim((string) ($p['imap_host'] ?? '')));
@@ -172,7 +175,7 @@ class MailController extends AdminBaseController
         return redirect()->to('/app/admin/mail');
     }
 
-    public function testImap()
+    public function testImap(): RedirectResponse
     {
         $result = ImapMail::test();
         $this->toast($result, str_starts_with($result, 'Connected') ? 'ok' : 'warn');
@@ -180,7 +183,7 @@ class MailController extends AdminBaseController
         return redirect()->to('/app/admin/mail');
     }
 
-    public function fetchImap()
+    public function fetchImap(): RedirectResponse
     {
         if (! ImapMail::configured()) {
             $this->toast(lang('Admin.msg.mail.imapNotConfigured'), 'warn');

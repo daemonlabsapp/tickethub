@@ -1,13 +1,18 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Controllers;
 
+use App\Enums\TicketStatus;
 use App\Libraries\TicketAccess;
 use App\Libraries\TicketCc;
 use App\Libraries\TicketIntake;
 use App\Libraries\TicketTransitions;
 use App\Libraries\TicketValues;
 use CodeIgniter\Database\Exceptions\DatabaseException;
+use CodeIgniter\HTTP\RedirectResponse;
+use CodeIgniter\HTTP\ResponseInterface;
 
 class PortalController extends CatalogController
 {
@@ -50,7 +55,7 @@ class PortalController extends CatalogController
         return ! TicketAccess::isRequester($this->me, $t) && ! $this->isAgentRole();
     }
 
-    public function home()
+    public function home(): string
     {
         $mine = $this->db->table('tickets')->where('requester_id', $this->me['id'])
             ->whereIn('status', TH_OPEN_STATES)->orderBy('updated_at', 'DESC')->get()->getResultArray();
@@ -66,7 +71,7 @@ class PortalController extends CatalogController
         ]);
     }
 
-    public function catalog()
+    public function catalog(): string
     {
         return view('portal/catalog', $this->portalShared() + [
             'title' => lang('Portal.catalog.title'), 'pnav' => 'catalog',
@@ -75,7 +80,7 @@ class PortalController extends CatalogController
         ]);
     }
 
-    public function requestItem(int $id)
+    public function requestItem(int $id): RedirectResponse
     {
         $item = $this->db->table('catalog_items')->where('id', $id)->get()->getRowArray();
         if (! $item) {
@@ -90,7 +95,7 @@ class PortalController extends CatalogController
         return redirect()->to('/portal/tickets/' . $t['code']);
     }
 
-    public function kb()
+    public function kb(): string
     {
         return view('portal/kb', $this->portalShared() + [
             'title'    => lang('Portal.kb.title'), 'pnav' => 'kb',
@@ -99,7 +104,7 @@ class PortalController extends CatalogController
         ]);
     }
 
-    public function article(int $id)
+    public function article(int $id): RedirectResponse|string
     {
         $a = $this->db->table('articles')->where('id', $id)->where('status', 'Published')->get()->getRowArray();
         if (! $a) {
@@ -114,7 +119,7 @@ class PortalController extends CatalogController
         ]);
     }
 
-    public function vote(int $id)
+    public function vote(int $id): RedirectResponse
     {
         // Portal users may only vote on published articles — otherwise the
         // differing toast confirms which draft ids exist.
@@ -129,7 +134,7 @@ class PortalController extends CatalogController
         return redirect()->back();
     }
 
-    public function newTicket()
+    public function newTicket(): string
     {
         return view('portal/new', $this->portalShared() + [
             // 'new' is not a nav section, so no portal tab is highlighted on this page.
@@ -142,7 +147,7 @@ class PortalController extends CatalogController
         ]);
     }
 
-    public function submitTicket()
+    public function submitTicket(): RedirectResponse
     {
         $p = $this->request->getPost();
         if (empty($p['subject']) || empty($p['body'])) {
@@ -174,7 +179,7 @@ class PortalController extends CatalogController
         return redirect()->to('/portal/tickets/' . $t['code']);
     }
 
-    public function myTickets()
+    public function myTickets(): string
     {
         // "My organization" is offered only while the organization shares
         // tickets; asking for it otherwise quietly falls back to "Mine".
@@ -193,7 +198,7 @@ class PortalController extends CatalogController
         ]);
     }
 
-    public function ticket(string $code)
+    public function ticket(string $code): RedirectResponse|string
     {
         $t = $this->myTicketByCode($code);
         if (! $t) {
@@ -218,7 +223,7 @@ class PortalController extends CatalogController
         ]);
     }
 
-    public function reply(string $code)
+    public function reply(string $code): RedirectResponse
     {
         $t    = $this->myTicketByCode($code);
         $body = trim((string) $this->request->getPost('body'));
@@ -252,7 +257,7 @@ class PortalController extends CatalogController
         $this->db->table('ticket_messages')->insert($row);
         // A reply answers what we were waiting on (Pending), or reopens a
         // finished ticket (allowed above); either way it is Open again.
-        $to    = $t['status'] === 'Pending' || ! th_is_open($t) ? 'Open' : $t['status'];
+        $to    = $t['status'] === TicketStatus::Pending->value || ! th_is_open($t) ? TicketStatus::Open->value : $t['status'];
         $fresh = (new TicketTransitions())->change($t, $to, (int) $this->me['id'], [
             'set'    => ['updated_at' => $now], 'now' => $now, 'guard' => false, 'note' => false,
             'notify' => false, 'automations' => false,
@@ -266,7 +271,7 @@ class PortalController extends CatalogController
         return redirect()->to('/portal/tickets/' . $code);
     }
 
-    public function rate(string $code)
+    public function rate(string $code): RedirectResponse
     {
         $t       = $this->myTicketByCode($code);
         $score   = (int) $this->request->getPost('score');
@@ -301,7 +306,7 @@ class PortalController extends CatalogController
     /**
      * Article suggestions while a requester types — same scorer, portal links.
      */
-    public function kbSuggest()
+    public function kbSuggest(): ResponseInterface|string
     {
         return $this->kbSuggestions((string) $this->request->getGet('q'), 'portal/kb/');
     }
@@ -309,7 +314,7 @@ class PortalController extends CatalogController
     /**
      * HTML fragment for the portal home live search.
      */
-    public function search()
+    public function search(): ResponseInterface|string
     {
         $raw  = trim((string) $this->request->getGet('q'));
         $q    = mb_strtolower($raw);
@@ -345,12 +350,12 @@ class PortalController extends CatalogController
 
     // ---------- Markdown editor (portal reply box) ----------
 
-    public function preview()
+    public function preview(): ResponseInterface
     {
         return $this->markdownPreview();
     }
 
-    public function inlineImage(string $code)
+    public function inlineImage(string $code): ResponseInterface
     {
         $t = $this->myTicketByCode($code);
         if (! $t) {
@@ -381,7 +386,7 @@ class PortalController extends CatalogController
     /**
      * Render the standalone rating page.
      */
-    private function ratePage(array $vars)
+    private function ratePage(array $vars): string
     {
         if (($vars['state'] ?? '') === 'invalid') {
             $this->response->setStatusCode(404);
@@ -396,7 +401,7 @@ class PortalController extends CatalogController
      * Mimecast, …) open every link in a message, so a GET that saved a score
      * would let the scanner "vote" before the person ever saw the email.
      */
-    public function rateByToken(string $token, int $score)
+    public function rateByToken(string $token, int $score): string
     {
         $t = $this->ticketByCsatToken($token);
         if (! $t) {
@@ -415,7 +420,7 @@ class PortalController extends CatalogController
     /**
      * POST from the picker: the one place a score is actually recorded.
      */
-    public function rateSubmit(string $token)
+    public function rateSubmit(string $token): string
     {
         $score = (int) $this->request->getPost('score');
         $t     = $this->ticketByCsatToken($token);
@@ -471,7 +476,7 @@ class PortalController extends CatalogController
     /**
      * POST portal/rate/(token) — the optional comment after a rating.
      */
-    public function rateComment(string $token)
+    public function rateComment(string $token): string
     {
         $t = $this->ticketByCsatToken($token);
         if (! $t || $t['csat_score'] === null) {

@@ -68,7 +68,7 @@ jobs:
       - name: php-cs-fixer (dry run)
         run: composer cs
 
-      # phpstan.neon.dist: level 5 with the CodeIgniter extension, no baseline.
+      # phpstan.neon.dist: level 6 with the CodeIgniter extension, no baseline.
       - name: PHPStan
         run: composer analyse
 

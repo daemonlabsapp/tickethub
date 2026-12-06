@@ -1,7 +1,10 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Libraries;
 
+use App\Enums\Role;
 use App\Models\UserModel;
 
 /**
@@ -89,7 +92,7 @@ class Users
      */
     public static function localPasswordBlocked(array $user): bool
     {
-        if (($user['role'] ?? '') === 'Administrator') {
+        if (($user['role'] ?? '') === Role::Administrator->value) {
             return false;
         }
         $policy = Settings::get('sso_required_roles', 'none');
@@ -97,7 +100,7 @@ class Users
             return true;
         }
 
-        return $policy === 'agents' && in_array($user['role'] ?? '', ['Supervisor', 'Agent'], true);
+        return $policy === 'agents' && in_array($user['role'] ?? '', [Role::Supervisor->value, Role::Agent->value], true);
     }
 
     /**
@@ -201,7 +204,7 @@ class Users
                 }
                 // Linked already: bound to this id, or (LDAP) owned by the directory.
                 $linked = $column !== null ? $bound !== '' : ($user['auth_provider'] ?? null) === 'ldap';
-                if (! $linked && ($user['role'] ?? '') === 'Administrator' && ($user['auth_provider'] ?? null) !== $provider) {
+                if (! $linked && ($user['role'] ?? '') === Role::Administrator->value && ($user['auth_provider'] ?? null) !== $provider) {
                     Audit::log($audit . '.admin_link_refused', $email, (int) $user['id']);
 
                     return self::refused(self::REFUSED_ADMIN_LINK);
@@ -231,14 +234,14 @@ class Users
 
                 return self::refused(self::REFUSED_CREATE_OFF);
             }
-            $role = $mappedRole ?? 'Requester';
+            $role = $mappedRole ?? Role::Requester->value;
             $row  = UserModel::fit(array_merge([
                 'name'          => $name !== '' ? $name : $email,
                 'email'         => $email,
                 'password_hash' => self::sealedPassword(),
                 'role'          => $role,
-                'title'         => $role === 'Requester' ? 'Employee' : 'Support Analyst',
-                'group_id'      => $role === 'Requester' ? null : Groups::defaultId(),
+                'title'         => $role === Role::Requester->value ? 'Employee' : 'Support Analyst',
+                'group_id'      => $role === Role::Requester->value ? null : Groups::defaultId(),
                 'color'         => self::randomColor(),
                 'active'        => 1,
                 'auth_provider' => $provider,
@@ -288,17 +291,17 @@ class Users
         if ($user === null || $mappedRole === null || $mappedRole === $user['role']) {
             return [];
         }
-        if ($user['role'] === 'Supervisor' && $mappedRole === 'Agent') {
+        if ($user['role'] === Role::Supervisor->value && $mappedRole === Role::Agent->value) {
             return [];
         }
-        if ($user['role'] === 'Administrator'
-            && db_connect()->table('users')->where('role', 'Administrator')->where('active', 1)->countAllResults() <= 1) {
+        if ($user['role'] === Role::Administrator->value
+            && db_connect()->table('users')->where('role', Role::Administrator->value)->where('active', 1)->countAllResults() <= 1) {
             log_message('warning', '{src}: refusing to demote the last active Administrator ({email}) via group mapping.', ['src' => self::LOG_LABEL[$provider] ?? $provider, 'email' => $user['email']]);
 
             return [];
         }
         $update = ['role' => $mappedRole];
-        if ($mappedRole !== 'Requester' && empty($user['group_id'])) {
+        if ($mappedRole !== Role::Requester->value && empty($user['group_id'])) {
             $update['group_id'] = Groups::defaultId();
         }
         Audit::log((self::AUDIT_PREFIX[$provider] ?? $provider) . '.role_mapped', $user['email'] . ' ' . $user['role'] . ' → ' . $mappedRole, (int) $user['id']);

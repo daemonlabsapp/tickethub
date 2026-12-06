@@ -1,10 +1,13 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Controllers\Api;
 
 use App\Controllers\AssetsController;
 use App\Libraries\Audit;
 use App\Models\AssetModel;
+use CodeIgniter\HTTP\ResponseInterface;
 
 /**
  * Assets. Agents see and edit everything; a requester token sees only assets assigned to it.
@@ -12,7 +15,7 @@ use App\Models\AssetModel;
  */
 class AssetsApiController extends ApiController
 {
-    public function index()
+    public function index(): ResponseInterface
     {
         $b = $this->db->table('assets');
         if (! $this->isAgent()) {
@@ -35,7 +38,7 @@ class AssetsApiController extends ApiController
         return $this->paginate($b, [$this, 'shape'], 'id', 'DESC');
     }
 
-    public function show(int $id)
+    public function show(int $id): ResponseInterface
     {
         $a = $this->db->table('assets')->where('id', $id)->get()->getRowArray();
         if (! $a || (! $this->isAgent() && (int) $a['user_id'] !== (int) $this->me['id'])) {
@@ -45,7 +48,7 @@ class AssetsApiController extends ApiController
         return $this->ok($this->shape($a));
     }
 
-    public function create()
+    public function create(): ResponseInterface
     {
         if (! $this->isAgent()) {
             return $this->fail('Only agents can create assets', 403);
@@ -79,7 +82,7 @@ class AssetsApiController extends ApiController
         return $this->ok($this->shape($this->db->table('assets')->where('id', (int) $id)->get()->getRowArray()), 201);
     }
 
-    public function update(int $id)
+    public function update(int $id): ResponseInterface
     {
         if (! $this->isAgent()) {
             return $this->fail('Only agents can edit assets', 403);
@@ -111,7 +114,7 @@ class AssetsApiController extends ApiController
     /**
      * Validated writable fields present in $in; error response on a bad value.
      */
-    private function fields(array $in, array $current)
+    private function fields(array $in, array $current): array|ResponseInterface
     {
         $out = [];
 

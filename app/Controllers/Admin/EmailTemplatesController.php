@@ -1,8 +1,11 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Controllers\Admin;
 
 use App\Libraries\Audit;
+use CodeIgniter\HTTP\RedirectResponse;
 
 /**
  * Admin → Email templates (the `email` tab): the notification emails'
@@ -10,7 +13,7 @@ use App\Libraries\Audit;
  */
 class EmailTemplatesController extends AdminBaseController
 {
-    public function update(int $id)
+    public function update(int $id): RedirectResponse
     {
         $tpl = $this->db->table('email_templates')->where('id', $id)->get()->getRowArray();
         $p   = $this->request->getPost();
