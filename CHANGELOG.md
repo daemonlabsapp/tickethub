@@ -73,6 +73,44 @@ Upgrade notes for operators live in [docs/UPGRADING.md](docs/UPGRADING.md).
 
 ### Changed
 
+- **The database enforces its own relationships.** 55 foreign keys tie
+  tickets to their messages, tasks, watchers, Cc, time and approvals (deleted
+  together), and optional links (assignee, problem, KB article) to the rows
+  they point at (cleared when those go). The upgrade first tidies rows that
+  point at nothing; it may add an "Unknown user" account or a "Service Desk"
+  group to hold them. Missing indexes were added for the queue, SLA sorting,
+  remember-me sign-in, password resets and webhook de-duplication.
+- **One collation everywhere.** Tables and the connection use
+  `utf8mb4_unicode_ci` (Docker already did); deliberate binary columns keep
+  theirs. If two category or organization names only differ in a way the new
+  collation treats as equal, the second is renamed; any other clash stops the
+  migration and lists the rows to fix. Priority is the same ENUM in every
+  table. **These migrations rebuild every table: allow time on a large
+  database, and back up first.**
+- **Fonts are self-hosted.** IBM Plex Sans, IBM Plex Mono and Archivo ship in
+  `public/assets/fonts` (SIL Open Font License); pages make no requests to
+  Google, and the Content-Security-Policy no longer allows its domains.
+- **Accessibility.** Skip links and a `<main>` landmark on every page;
+  `aria-current` in the navigation; the phone menu can be followed by screen
+  readers and the keyboard; dialogs keep focus inside, return it to the button
+  that opened them, and don't throw away a half-filled form on Escape; admin
+  and queue lists are announced as tables; priority dots carry text; toasts are
+  announced, and error toasts stay until dismissed.
+- **French covers the scripts too.** Buttons, menus, confirm dialogs, toasts,
+  the Markdown editor, toggles, pickers and address errors that were still
+  English in a French interface are translated.
+- **Commands report failure.** Every `spark` command exits non-zero when it
+  fails; `tickets:cron` no longer exits 0 when it can't take its lock or a step
+  fails.
+- **Logs are pruned.** `tickethub:retention` deletes daily logs older than 30
+  days (setting `retention_log_days`, or `--log-days`) and starts a new
+  `cron.log` after 5 MB; the Docker scheduler caps it too.
+- **Docker:** MariaDB is pinned to the 11.8 LTS line with automatic system
+  table upgrades, `.env.example` pins `TICKETHUB_VERSION=1.2`, the cache is
+  cleared after migrations, and code changes no longer re-run the Composer
+  install when the image is built.
+- **Coding standard.** The code follows the CodeIgniter coding standard, and
+  CI checks it.
 - **Outgoing mail checks every address.** Each To and Cc must be one plain
   address, and saving Admin → Email settings refuses an invalid From
   address instead of storing it.
@@ -147,6 +185,26 @@ Upgrade notes for operators live in [docs/UPGRADING.md](docs/UPGRADING.md).
 
 ### Fixed
 
+- **New installs send their core emails.** "Ticket received", "Agent
+  replied", "Resolution confirmed" (with the rating links), "Assignment notice"
+  and "SLA breach warning" only existed in the demo data, so a real install
+  never sent them. A migration now creates them, with bodies, and fills in
+  empty bodies without touching ones you edited.
+- **Creating or deleting a ticket is all-or-nothing.** A failure part-way
+  used to leave a ticket without its description, or delete the ticket while
+  leaving some of its rows behind. Email, webhooks and automations run only
+  once the ticket is stored.
+- **Deleting a team that is still in use is refused**, with a list of what
+  uses it (routing rules, catalog items, canned responses, templates, the
+  fallback team). Deleting a KB article also removes its votes and its links
+  from problems.
+- **Ticket search finds subjects with an apostrophe.**
+- **Formatted replies are readable in dark mode** (inline code, links and
+  quotes used light-mode colours).
+- **Confirming a delete from inside an edit dialog works** (it submitted a
+  detached form).
+- **Live search, the command palette and pop-ups say when a request fails**
+  or the session has expired, instead of doing nothing.
 - **Webhooks send every event Admin offers.** `ticket.approved`,
   `ticket.rejected`, `ticket.sla_warning` and `ticket.time_reached` were
   listed under Admin → Webhooks but never sent, and time-based automations
@@ -192,6 +250,8 @@ Upgrade notes for operators live in [docs/UPGRADING.md](docs/UPGRADING.md).
 
 ### Security
 
+- **Anonymising a person scrubs every record that names them.** Audit-log
+  and webhook entries containing an address with `_` in it were missed.
 - **Outbound URLs can't reach loopback or cloud metadata through other
   IPv6 spellings.** With "allow private networks" on, a webhook or
   automation URL such as `http://[::ffff:7f00:1]/` or `http://[0:0:0:0:0:0:0:1]/`

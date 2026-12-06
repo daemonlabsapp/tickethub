@@ -1,10 +1,11 @@
-<?php $brandName = \App\Libraries\Branding::name(); ?>
+<?php helper('i18n'); $brandName = \App\Libraries\Branding::name(); ?>
 <!DOCTYPE html>
 <html lang="<?= esc(service('request')->getLocale(), 'attr') ?>" class="h-full">
 <head>
 <?= view('partials/head', ['title' => lang('Auth.login.title') . ' · ' . $brandName]) ?>
 </head>
 <body class="h-full">
+<?= th_skip_link() ?>
 <div class="min-h-full grid lg:grid-cols-2">
   <section class="th-inverse hidden lg:flex flex-col bg-ink text-white p-10">
     <div class="flex items-center gap-2.5">
@@ -30,7 +31,7 @@
     <p class="text-[12px] text-inverse-faint"><?= esc(lang('Auth.login.copyright', ['year' => date('Y'), 'name' => $brandName])) ?> · <?= esc(\App\Libraries\Branding::versionLabel()) ?></p>
   </section>
 
-  <section class="flex items-center justify-center p-6">
+  <main id="view" tabindex="-1" class="flex items-center justify-center p-6 focus:outline-none">
     <div class="w-full max-w-[380px]">
       <div class="lg:hidden flex items-center gap-2.5 mb-8">
         <?= \App\Libraries\Branding::mark(32) ?>
@@ -120,7 +121,7 @@
       </div>
       <?php endif ?>
     </div>
-  </section>
+  </main>
 </div>
 </body>
 </html>

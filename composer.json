@@ -1,13 +1,15 @@
 {
-    "name": "codeigniter4/framework",
-    "description": "The CodeIgniter framework v4",
+    "name": "iamtherealtim/tickethub",
+    "description": "Self-hosted, open-source IT service desk: tickets, SLAs, self-service portal, knowledge base, problems, changes and assets. Built on CodeIgniter 4.",
     "license": "MIT",
     "type": "project",
-    "homepage": "https://codeigniter.com",
+    "keywords": ["help desk", "service desk", "itsm", "ticketing", "codeigniter4"],
+    "homepage": "https://github.com/iamtherealtim/tickethub",
     "support": {
-        "forum": "https://forum.codeigniter.com/",
-        "source": "https://github.com/codeigniter4/CodeIgniter4",
-        "slack": "https://codeigniterchat.slack.com"
+        "issues": "https://github.com/iamtherealtim/tickethub/issues",
+        "source": "https://github.com/iamtherealtim/tickethub",
+        "docs": "https://github.com/iamtherealtim/tickethub#readme",
+        "security": "https://github.com/iamtherealtim/tickethub/blob/main/SECURITY.md"
     },
     "require": {
         "php": "^8.3",
@@ -58,6 +60,11 @@
         "exclude-from-classmap": [
             "**/Database/Migrations/**"
         ]
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Tests\\Support\\": "tests/_support/"
+        }
     },
     "config": {
         "optimize-autoloader": true,

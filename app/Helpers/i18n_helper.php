@@ -99,3 +99,41 @@ if (! function_exists('th_theme_picker')) {
         return $html . '</div>';
     }
 }
+
+if (! function_exists('th_js_i18n')) {
+    /**
+     * Every string the browser scripts need, for TH.i18n in the agent and portal
+     * layouts: the groups of app/Language/<locale>/Js.php plus the theme labels
+     * theme.js reads. Embed with th_js() inside the nonce'd TH script.
+     *
+     * @return array<string, mixed>
+     */
+    function th_js_i18n(): array
+    {
+        $out = [];
+
+        foreach (array_keys(require APPPATH . 'Language/en/Js.php') as $group) {
+            $out[$group] = lang('Js.' . $group);
+        }
+        $out['theme'] = [
+            'system' => lang('Common.theme.system'),
+            'light'  => lang('Common.theme.light'),
+            'dark'   => lang('Common.theme.dark'),
+            'toggle' => lang('Common.theme.toggle', ['{0}']),
+        ];
+
+        return $out;
+    }
+}
+
+if (! function_exists('th_skip_link')) {
+    /**
+     * "Skip to main content" link: the first focusable thing on the page,
+     * visible only while it has focus. $target is the id of the <main>.
+     */
+    function th_skip_link(string $target = 'view'): string
+    {
+        return '<a href="#' . esc($target, 'attr') . '" class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-100 focus:px-4 focus:py-2.5 focus:rounded-lg focus:bg-white focus:text-ink focus:text-[13px] focus:font-semibold focus:shadow-pop">'
+            . esc(lang('Nav.skipToContent')) . '</a>';
+    }
+}

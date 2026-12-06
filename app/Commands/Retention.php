@@ -18,18 +18,24 @@ use CodeIgniter\CLI\CLI;
  *   retention_audit_days             purge audit_log rows older than N days (0 = keep)
  *   retention_webhook_delivery_days  purge webhook_deliveries older than N days (0 = keep)
  *   retention_notification_days      purge READ notifications older than N days (0 = keep)
+ *   retention_log_days               delete the daily logs (writable/logs/log-*.log) older
+ *                                    than N days (default 30, 0 = keep); --log-days=N
+ *                                    overrides it for one run
  * Plus an orphan sweep: files in writable/uploads/tickets that no message
- * references and that are older than 7 days.
+ * references and that are older than 7 days, and the scheduler's log
+ * (writable/logs/cron.log) moved to cron.log.1 once it passes 5 MB.
  *
  * plan() is shared with the admin tab so "what would be purged" and "what is
  * purged" can never disagree.
  */
 class Retention extends BaseCommand
 {
-    public const ORPHAN_DAYS  = 7;
-    public const SETTING_KEYS = [
+    public const ORPHAN_DAYS      = 7;
+    public const LOG_DAYS_DEFAULT = 30;
+    public const CRON_LOG_MAX     = 5 * 1024 * 1024;
+    public const SETTING_KEYS     = [
         'retention_closed_days', 'retention_purge_attachments', 'retention_audit_days',
-        'retention_webhook_delivery_days', 'retention_notification_days',
+        'retention_webhook_delivery_days', 'retention_notification_days', 'retention_log_days',
     ];
 
     /**
@@ -44,9 +50,20 @@ class Retention extends BaseCommand
 
     protected $group       = 'TicketHub';
     protected $name        = 'tickethub:retention';
-    protected $description = 'Purges closed tickets, audit rows, webhook deliveries, read notifications and orphaned uploads per the retention settings.';
-    protected $usage       = 'tickethub:retention [--dry-run]';
-    protected $options     = ['--dry-run' => 'Report what would be removed without deleting anything.'];
+    protected $description = 'Purges closed tickets, audit rows, webhook deliveries, read notifications and orphaned uploads per the retention settings, and old log files.';
+    protected $usage       = 'tickethub:retention [--dry-run] [--log-days=<days>]';
+    protected $options     = [
+        '--dry-run'  => 'Report what would be removed without deleting anything.',
+        '--log-days' => 'Keep the daily log files this many days (overrides the retention_log_days setting, default 30; 0 = keep).',
+    ];
+
+    /**
+     * writable/ as seen by this command. Tests point it at a scratch directory
+     * so a run never touches the real uploads and logs.
+     *
+     * @internal
+     */
+    public static ?string $writablePath = null;
 
     /**
      * Current settings as ints.
@@ -59,23 +76,33 @@ class Retention extends BaseCommand
             'audit_days'        => max(0, (int) Settings::get('retention_audit_days', '0')),
             'webhook_days'      => max(0, (int) Settings::get('retention_webhook_delivery_days', '0')),
             'notification_days' => max(0, (int) Settings::get('retention_notification_days', '0')),
+            'log_days'          => max(0, (int) Settings::get('retention_log_days', (string) self::LOG_DAYS_DEFAULT)),
         ];
+    }
+
+    private static function writable(string $sub): string
+    {
+        return rtrim(self::$writablePath ?? WRITEPATH, '\\/') . DIRECTORY_SEPARATOR . $sub;
     }
 
     /**
      * What a run would remove right now. Returns counts plus the ticket ids and
      * orphan file names so run() can act on exactly what was reported.
      */
-    public static function plan(): array
+    public static function plan(?int $logDays = null): array
     {
-        $db     = db_connect();
-        $s      = self::settings();
+        $db = db_connect();
+        $s  = self::settings();
+        if ($logDays !== null) {
+            $s['log_days'] = max(0, $logDays);
+        }
         $cutoff = static fn (int $days) => date('Y-m-d H:i:s', time() - $days * 86400);
         $plan   = [
             'settings'     => $s,
             'tickets'      => 0, 'ticket_ids' => [], 'messages' => 0, 'attachment_files' => 0, 'attachment_bytes' => 0,
             'audit_rows'   => 0, 'webhook_deliveries' => 0, 'notifications' => 0,
             'orphan_files' => [], 'orphan_bytes' => 0,
+            'log_files'    => [], 'log_bytes' => 0, 'cron_log_bytes' => 0,
         ];
 
         if ($s['closed_days'] > 0) {
@@ -110,7 +137,7 @@ class Retention extends BaseCommand
         }
 
         // Orphan sweep: on-disk files nothing references, older than a week.
-        $dir = WRITEPATH . 'uploads/tickets';
+        $dir = self::writable('uploads/tickets');
         if (is_dir($dir)) {
             $referenced = [];
 
@@ -135,22 +162,52 @@ class Retention extends BaseCommand
             }
         }
 
+        // Daily framework logs (log-YYYY-MM-DD.log): dated by name, which a
+        // copy or restore cannot change; the file time only when unnamed.
+        $logs = self::writable('logs');
+        if ($s['log_days'] > 0 && is_dir($logs)) {
+            $limit = strtotime('today') - $s['log_days'] * 86400;
+
+            foreach (glob($logs . DIRECTORY_SEPARATOR . 'log-*.log') ?: [] as $path) {
+                $f    = basename($path);
+                $when = preg_match('/^log-(\d{4}-\d{2}-\d{2})\.log$/', $f, $m) ? strtotime($m[1]) : false;
+                if ($when === false) {
+                    $when = (int) filemtime($path);
+                }
+                if (is_file($path) && $when < $limit) {
+                    $plan['log_files'][] = $f;
+                    $plan['log_bytes'] += (int) filesize($path);
+                }
+            }
+            sort($plan['log_files']);
+        }
+        $cron = $logs . DIRECTORY_SEPARATOR . 'cron.log';
+        if (is_file($cron) && filesize($cron) > self::CRON_LOG_MAX) {
+            $plan['cron_log_bytes'] = (int) filesize($cron);
+        }
+
         return $plan;
     }
 
     public function run(array $params)
     {
         helper('tickethub');
-        $dry = array_key_exists('dry-run', $params) || CLI::getOption('dry-run') !== null;
-        $db  = db_connect();
-        $p   = self::plan();
-        $s   = $p['settings'];
+        $dry     = array_key_exists('dry-run', $params) || CLI::getOption('dry-run') !== null;
+        $logDays = SiteUrl::option('log-days', $params);
+        if ($logDays !== null && ! ctype_digit($logDays)) {
+            CLI::error('--log-days must be a whole number of days (0 = keep the logs).');
+
+            return EXIT_USER_INPUT;
+        }
+        $db = db_connect();
+        $p  = self::plan($logDays === null ? null : (int) $logDays);
+        $s  = $p['settings'];
 
         $d = static fn (int $days) => $days ? $days . 'd' : 'keep';
         CLI::write(($dry ? '[dry run] ' : '') . 'Retention settings: closed tickets ' . $d($s['closed_days'])
             . ($s['closed_days'] ? ($s['purge_attachments'] ? ' (+attachments)' : ' (attachments kept)') : '')
             . ', audit ' . $d($s['audit_days']) . ', webhook deliveries ' . $d($s['webhook_days'])
-            . ', read notifications ' . $d($s['notification_days']), 'yellow');
+            . ', read notifications ' . $d($s['notification_days']) . ', logs ' . $d($s['log_days']), 'yellow');
 
         $done   = [];
         $now    = date('Y-m-d H:i:s');
@@ -185,7 +242,7 @@ class Retention extends BaseCommand
                 $removed = 0;
 
                 foreach (array_unique($files) as $f) {
-                    $path = WRITEPATH . 'uploads/tickets/' . $f;
+                    $path = self::writable('uploads/tickets/' . $f);
                     if (is_file($path) && @unlink($path)) {
                         $removed++;
                     }
@@ -226,17 +283,46 @@ class Retention extends BaseCommand
             $n = 0;
 
             foreach ($p['orphan_files'] as $f) {
-                if ($dry || @unlink(WRITEPATH . 'uploads/tickets/' . $f)) {
+                if ($dry || @unlink(self::writable('uploads/tickets/' . $f))) {
                     $n++;
                 }
             }
             $done[] = $n . ' orphaned upload(s) older than ' . self::ORPHAN_DAYS . ' days (' . number_format($p['orphan_bytes'] / 1024, 1) . ' KB)';
         }
 
-        if (! $done) {
-            CLI::write('Nothing to purge.', 'green');
+        // 6. Old daily logs, and the scheduler's log once it gets large. A file
+        // that cannot be removed is an error: the disk would keep filling up.
+        $failed = [];
+        if ($p['log_files']) {
+            $n = 0;
 
-            return;
+            foreach ($p['log_files'] as $f) {
+                if ($dry || @unlink(self::writable('logs/' . $f))) {
+                    $n++;
+                } else {
+                    $failed[] = 'logs/' . $f;
+                }
+            }
+            $done[] = $n . ' log file(s) older than ' . $s['log_days'] . ' days (' . number_format($p['log_bytes'] / 1024, 1) . ' KB)';
+        }
+        if ($p['cron_log_bytes']) {
+            if ($dry || self::rotateCronLog()) {
+                $done[] = 'cron.log (' . number_format($p['cron_log_bytes'] / 1048576, 1) . ' MB) moved to cron.log.1';
+            } else {
+                $failed[] = 'logs/cron.log';
+            }
+        }
+
+        foreach ($failed as $f) {
+            CLI::error('Could not remove writable/' . $f . ' — check the permissions of writable/logs.');
+        }
+
+        if (! $done) {
+            if (! $failed) {
+                CLI::write('Nothing to purge.', 'green');
+            }
+
+            return $failed ? EXIT_ERROR : EXIT_SUCCESS;
         }
 
         foreach ($done as $line) {
@@ -246,5 +332,19 @@ class Retention extends BaseCommand
             Audit::log('retention.run', implode('; ', $done), null);
             CLI::write('Retention run recorded in the audit log at ' . $now . '.', 'green');
         }
+
+        return $failed ? EXIT_ERROR : EXIT_SUCCESS;
+    }
+
+    /**
+     * Moves cron.log to cron.log.1 (replacing the previous one). Whatever
+     * appends to cron.log next — the Docker scheduler, or `>>` in a crontab —
+     * starts a new file.
+     */
+    public static function rotateCronLog(): bool
+    {
+        $log = self::writable('logs/cron.log');
+
+        return is_file($log) && @rename($log, $log . '.1');
     }
 }

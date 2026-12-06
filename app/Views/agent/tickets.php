@@ -188,25 +188,24 @@ $btnGhost    = 'inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg border bo
       <button type="button" data-bulk-submit="delete" class="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-md border border-alert-400/60 text-[12px] font-medium text-alert-400 hover:bg-alert-600 hover:border-alert-600 hover:text-white transition"><?= th_icon('trash', 'w-3.5 h-3.5') ?><?= esc(lang('Tickets.bulk.delete')) ?></button>
     </div>
 
+    <?php // Table semantics (WCAG 1.3.1) on the flex layout: role="table" / "row" / "columnheader" / "cell".
+          // Header and row cells hide at the same breakpoints, so columns always line up. ?>
+    <div role="table" aria-label="<?= esc(lang('Tickets.list.title'), 'attr') ?>">
     <!-- header row -->
-    <div class="flex items-center gap-3 px-4 h-9 bg-canvas border-b border-line text-[11px] font-semibold uppercase tracking-[.09em] text-faint">
-      <input type="checkbox" data-check-all class="w-[15px] h-[15px] rounded-sm border-line" aria-label="<?= esc(lang('Tickets.list.selectAll'), 'attr') ?>">
-      <span class="flex-1"><?= lang('Tickets.list.results', ['count' => '<span class="font-mono normal-case tracking-normal">' . (int) $total . '</span>', 'n' => (int) $total]) ?></span>
-      <span class="hidden xl:block w-[150px]"><?= esc(lang('Tickets.field.requester')) ?></span>
-      <span class="hidden sm:block w-[86px]"><?= esc(lang('Tickets.field.status')) ?></span>
-      <span class="hidden lg:block w-[130px]"><?= esc(lang('Tickets.field.assignee')) ?></span>
-      <span class="hidden md:block w-[128px] text-right"><?= esc(lang('Tickets.field.sla')) ?></span>
+    <div role="row" class="flex items-center gap-3 px-4 h-9 bg-canvas border-b border-line text-[11px] font-semibold uppercase tracking-[.09em] text-faint">
+      <span role="columnheader" class="flex shrink-0"><input type="checkbox" data-check-all class="w-[15px] h-[15px] rounded-sm border-line" aria-label="<?= esc(lang('Tickets.list.selectAll'), 'attr') ?>"></span>
+      <span role="columnheader" class="flex-1"><?= lang('Tickets.list.results', ['count' => '<span class="font-mono normal-case tracking-normal">' . (int) $total . '</span>', 'n' => (int) $total]) ?></span>
+      <span role="columnheader" class="hidden xl:block w-[150px]"><?= esc(lang('Tickets.field.requester')) ?></span>
+      <span role="columnheader" class="hidden sm:block w-[86px]"><?= esc(lang('Tickets.field.status')) ?></span>
+      <span role="columnheader" class="hidden lg:block w-[130px]"><?= esc(lang('Tickets.field.assignee')) ?></span>
+      <span role="columnheader" class="hidden md:block w-[128px] text-right"><?= esc(lang('Tickets.field.sla')) ?></span>
       <?php // Density: remembered per browser by app.js (localStorage), applied as data-density on the list. ?>
-      <button type="button" data-density-toggle aria-pressed="false" aria-label="<?= esc(lang('Tickets.list.compact'), 'attr') ?>" title="<?= esc(lang('Tickets.list.compact'), 'attr') ?>"
-        class="w-7 h-7 grid place-items-center rounded-md text-faint hover:text-ink hover:bg-white aria-pressed:text-ink aria-pressed:bg-white shrink-0"><?= th_icon('layers', 'w-4 h-4') ?></button>
+      <span role="columnheader" class="flex shrink-0"><button type="button" data-density-toggle aria-pressed="false" aria-label="<?= esc(lang('Tickets.list.compact'), 'attr') ?>" title="<?= esc(lang('Tickets.list.compact'), 'attr') ?>"
+        class="w-7 h-7 grid place-items-center rounded-md text-faint hover:text-ink hover:bg-white aria-pressed:text-ink aria-pressed:bg-white shrink-0"><?= th_icon('layers', 'w-4 h-4') ?></button></span>
     </div>
 
     <!-- rows -->
-    <div id="ticketRows" class="group/rows" data-density="comfortable">
-      <?php if (! $list): ?>
-        <?= th_empty('inbox', lang('Tickets.list.emptyTitle'), lang('Tickets.list.emptyBody'),
-            '<a href="' . site_url('app/tickets') . '" class="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg border border-line bg-white text-[13px] font-medium text-ink-500 hover:bg-canvas">' . th_icon('refresh', 'w-3.5 h-3.5') . esc(lang('Tickets.list.clearFilters')) . '</a>') ?>
-      <?php endif ?>
+    <div id="ticketRows" role="rowgroup" class="group/rows" data-density="comfortable">
       <?php foreach ($list as $t):
         $s = th_sla($t);
         $requester = $users[(int) $t['requester_id']] ?? null;
@@ -232,11 +231,12 @@ $btnGhost    = 'inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg border bo
             'open' => th_is_open($t),
         ];
       ?>
-      <div data-row class="relative border-b border-line row-hover">
+      <div data-row role="row" class="relative border-b border-line row-hover">
         <?= th_sla_edge($t) ?>
         <div class="flex items-center gap-2 md:gap-3 px-4 py-2.5 group-data-[density=compact]/rows:py-1.5">
-          <input type="checkbox" data-check="<?= $t['id'] ?>" class="w-[15px] h-[15px] rounded-sm border-line shrink-0" aria-label="<?= esc(lang('Tickets.list.select', [$t['code']]), 'attr') ?>">
-          <i class="led <?= TH_PRIORITY[$t['priority']]['dot'] ?? 'bg-dot-low' ?>" title="<?= esc(lang('Tickets.list.priorityDot', [th_t('Common.priority.' . $t['priority'], $t['priority'])]), 'attr') ?>"></i>
+          <div role="cell" class="flex shrink-0"><input type="checkbox" data-check="<?= $t['id'] ?>" class="w-[15px] h-[15px] rounded-sm border-line shrink-0" aria-label="<?= esc(lang('Tickets.list.select', [$t['code']]), 'attr') ?>"></div>
+          <div role="cell" class="min-w-0 flex-1 flex items-center gap-2 md:gap-3">
+          <?= th_priority_dot($t['priority']) ?>
           <a href="<?= site_url('app/tickets/' . $t['code']) ?>" class="min-w-0 flex-1 text-left">
             <?php // Below md: ID, badge and SLA on one line, the full title underneath. ?>
             <div class="flex flex-wrap md:flex-nowrap items-center gap-x-2 gap-y-0.5">
@@ -251,12 +251,13 @@ $btnGhost    = 'inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg border bo
               <?php if ($lastLine): ?><span class="hidden md:inline truncate">· <?= esc($lastLine) ?></span><?php endif ?>
             </div>
           </a>
+          </div>
           <?php // Long names are cut off with "…"; the full name shows on hover. ?>
-          <div class="hidden xl:flex items-center gap-1.5 w-[150px] shrink-0" title="<?= esc($requester['name'] ?? '', 'attr') ?>">
+          <div role="cell" class="hidden xl:flex items-center gap-1.5 w-[150px] shrink-0" title="<?= esc($requester['name'] ?? '', 'attr') ?>">
             <?= th_avatar($requester, 24) ?><span class="text-[12px] text-muted truncate"><?= esc($requester['name'] ?? '—') ?></span>
           </div>
-          <div class="hidden sm:block w-[86px] shrink-0"><?= th_status_chip($t['status']) ?></div>
-          <div class="hidden lg:flex w-[130px] shrink-0 items-center gap-1.5"<?= $assignee ? ' title="' . esc($assignee['name'], 'attr') . '"' : '' ?>>
+          <div role="cell" class="hidden sm:block w-[86px] shrink-0"><?= th_status_chip($t['status']) ?></div>
+          <div role="cell" class="hidden lg:flex w-[130px] shrink-0 items-center gap-1.5"<?= $assignee ? ' title="' . esc($assignee['name'], 'attr') . '"' : '' ?>>
             <?php if ($assignee): ?>
               <?= th_avatar($assignee, 24) ?><span class="text-[12px] text-muted truncate"><?= esc(explode(' ', $assignee['name'])[0]) ?></span>
             <?php else: ?>
@@ -264,18 +265,23 @@ $btnGhost    = 'inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg border bo
             <?php endif ?>
           </div>
           <?php // th_sla_label() already reads as a sentence ("Breached 3d ago", "Due in 3h 20m"), so no second line. ?>
-          <div class="hidden md:block w-[128px] shrink-0" title="<?= esc(lang('Tickets.list.resolutionTarget', [th_day($t['res_due'])]), 'attr') ?>">
+          <div role="cell" class="hidden md:block w-[128px] shrink-0" title="<?= esc(lang('Tickets.list.resolutionTarget', [th_day($t['res_due'])]), 'attr') ?>">
             <div class="text-right font-mono text-[12px] tick font-medium whitespace-nowrap" style="color:<?= $slaColor ?>"><?= $slaLabel ?></div>
             <?php // How much of the time to resolve is used, while it is still running. Past due, the text and the red edge say it. ?>
             <?php if (in_array($s['state'], ['ok', 'warn'], true)): ?>
             <div class="burn mt-1 ml-auto w-[88px] rounded-full"><i style="width:<?= $s['pct'] ?>%;background:<?= $slaColor ?>"></i></div>
             <?php endif ?>
           </div>
-          <button type="button" data-row-menu='<?= esc(json_encode($menu), 'attr') ?>' class="w-7 h-7 grid place-items-center rounded-md text-faint hover:text-ink hover:bg-canvas shrink-0" aria-label="<?= esc(lang('Tickets.list.actionsFor', [$t['code']]), 'attr') ?>"><?= th_icon('dots', 'w-4 h-4') ?></button>
+          <div role="cell" class="flex shrink-0"><button type="button" data-row-menu='<?= esc(json_encode($menu), 'attr') ?>' class="w-7 h-7 grid place-items-center rounded-md text-faint hover:text-ink hover:bg-canvas shrink-0" aria-label="<?= esc(lang('Tickets.list.actionsFor', [$t['code']]), 'attr') ?>"><?= th_icon('dots', 'w-4 h-4') ?></button></div>
         </div>
       </div>
       <?php endforeach ?>
     </div>
+    </div>
+    <?php if (! $list): ?>
+      <?= th_empty('inbox', lang('Tickets.list.emptyTitle'), lang('Tickets.list.emptyBody'),
+          '<a href="' . site_url('app/tickets') . '" class="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg border border-line bg-white text-[13px] font-medium text-ink-500 hover:bg-canvas">' . th_icon('refresh', 'w-3.5 h-3.5') . esc(lang('Tickets.list.clearFilters')) . '</a>') ?>
+    <?php endif ?>
     <?= th_pager($total, $page, $perPage, site_url('app/tickets'), array_filter(['view' => $view] + $f)) ?>
   </section>
 </div>

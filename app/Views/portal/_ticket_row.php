@@ -9,7 +9,7 @@ $statusCls = TH_STATUS[$t['status']] ?? TH_STATUS['Closed'];
 $requester = ! empty($showRequester) ? ($users[(int) $t['requester_id']] ?? null) : null;
 ?>
 <a href="<?= site_url('portal/tickets/' . $t['code']) ?>" class="w-full flex items-center gap-3 px-4 py-3 border-b border-line last:border-0 row-hover text-left">
-  <i class="led <?= TH_PRIORITY[$t['priority']]['dot'] ?>" role="img" aria-label="<?= esc(th_t('Common.priority.' . $t['priority'], $t['priority']), 'attr') ?>" title="<?= esc(th_t('Common.priority.' . $t['priority'], $t['priority']), 'attr') ?>"></i>
+  <?= th_priority_dot($t['priority']) ?>
   <span class="min-w-0 flex-1">
     <span class="block text-[14px] font-medium text-ink truncate"><?= esc($t['subject']) ?></span>
     <span class="block text-[12px] text-faint mt-0.5 font-mono"><?= $requester ? '<span class="font-sans text-ink-500">' . esc($requester['name']) . '</span> · ' : '' ?><?= esc($t['code']) ?> · <?= esc(lang('Portal.row.opened', [th_rel($t['created_at'])])) ?><?= $agent ? ' · ' . esc(lang('Portal.row.with', [explode(' ', $agent['name'])[0]])) : '' ?></span>

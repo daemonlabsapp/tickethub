@@ -1,10 +1,12 @@
+<?php helper('i18n'); ?>
 <!DOCTYPE html>
 <html lang="<?= esc(service('request')->getLocale(), 'attr') ?>" class="h-full">
 <head>
 <?= view('partials/head', ['title' => lang('Auth.reset.title') . ' · ' . \App\Libraries\Branding::name()]) ?>
 </head>
 <body class="h-full">
-<div class="min-h-full grid place-items-center p-6 bg-canvas">
+<?= th_skip_link() ?>
+<main id="view" tabindex="-1" class="min-h-full grid place-items-center p-6 bg-canvas focus:outline-none">
   <div class="w-full max-w-[380px]">
     <div class="flex items-center gap-2.5 mb-8">
       <?= \App\Libraries\Branding::mark(32) ?>
@@ -34,6 +36,6 @@
       <button type="submit" class="w-full h-10 rounded-lg bg-brand hover:bg-brand-600 text-white text-[14px] font-semibold transition"><?= lang('Auth.reset.submit') ?></button>
     </form>
   </div>
-</div>
+</main>
 </body>
 </html>

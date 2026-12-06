@@ -81,24 +81,13 @@ TicketHub follows the [CodeIgniter coding standard](https://github.com/CodeIgnit
 in new files). `composer cs` runs `php-cs-fixer fix --dry-run` and `composer cs:fix`
 applies the fixes.
 
-Both scripts expect a `.php-cs-fixer.dist.php` in the project root. If it is
-missing on your checkout, create it with:
-
-```php
-<?php
-
-use CodeIgniter\CodingStandard\CodeIgniter4;
-use Nexus\CsConfig\Factory;
-use PhpCsFixer\Finder;
-
-$finder = Finder::create()
-    ->files()
-    ->in([__DIR__ . '/app', __DIR__ . '/tests'])
-    ->exclude(['Views'])
-    ->notName('*.tab.php');
-
-return Factory::create(new CodeIgniter4(), [], ['finder' => $finder])->forProjects();
-```
+The rules live in `.php-cs-fixer.dist.php` in the project root: the
+CodeIgniter 4 rule set over `app/` and `tests/`, minus views (`app/Views/`)
+and the admin tab partials (`*.tab.php`), which mix PHP and HTML. CI's
+**Coding standard** job runs `composer cs` on every push and pull request and
+fails on any difference, so run `composer cs:fix` before you commit. To fix
+only the files you touched:
+`php vendor/bin/php-cs-fixer fix --config=.php-cs-fixer.dist.php <files>`.
 
 A few conventions that are not enforced by the fixer:
 
@@ -259,8 +248,13 @@ cron table in `README.md` and to `docker/cron.sh` if it must run on a schedule.
 2. Branch from `main`: `feat/<topic>`, `fix/<topic>`, `docs/<topic>`.
 3. Keep PRs focused. A schema change plus its UI is one PR; three unrelated
    fixes are three PRs.
-4. Before pushing: `composer cs` and `composer test`. CI runs the same plus
-   a `php -l` sweep and a Docker build.
+4. Before pushing: `composer cs` and `composer test` (and `npm run build:css`
+   if you changed classes in views or `resources/css/`). CI runs, on every push
+   and pull request: a `php -l` sweep (**PHP syntax**), `composer cs`
+   (**Coding standard**), a stylesheet rebuild compared with the committed one
+   (**Built CSS is current**), PHPUnit on PHP 8.3, 8.4 and 8.5 against MariaDB,
+   the Docker image build, and the whole Docker stack with HTTPS and a real
+   sign-in. All of them must pass before a merge.
 5. Fill in the PR template. Explain *why*, link the issue, add screenshots
    for UI changes (light and dark mode), and add a line under **Unreleased**
    in `CHANGELOG.md`.

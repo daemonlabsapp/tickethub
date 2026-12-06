@@ -91,25 +91,50 @@ class TicketIntake
     }
 
     /**
-     * Insert a ticket row with a freshly generated code; retries once on a duplicate code.
+     * Insert a ticket row with a freshly generated code, then $children($data)
+     * (the rows that belong with it), as one transaction held under the code
+     * lock: either all of it is stored or none of it. A duplicate code (only
+     * possible when the lock could not be had) rolls the lot back and is
+     * retried once with a new code.
      */
-    private function insertLocked(array $data): array
+    private function insertLocked(array $data, ?callable $children = null): array
     {
-        return self::withCodeLock(function () use ($data) {
+        return self::withCodeLock(function () use ($data, $children) {
             for ($attempt = 0; $attempt < 2; $attempt++) {
                 $data['code'] = self::nextTicketCode($data['type']);
+                $depth        = (int) $this->db->transDepth;
+                // Throw on the first failed statement (CodeIgniter's default in
+                // a transaction is to carry on and roll back at the end).
+                $this->db->transException(true)->transBegin();
 
                 try {
                     $this->db->table('tickets')->insert($data);
                     $data['id'] = (int) $this->db->insertID();
+                    if ($children !== null) {
+                        $children($data);
+                    }
+                    // A failure that something below caught and ignored has
+                    // already rolled the transaction back: do not report success.
+                    if ((int) $this->db->transDepth !== $depth + 1) {
+                        throw new RuntimeException('TicketIntake: the new ticket was rolled back part-way through.');
+                    }
+                    $this->db->transCommit();
 
                     return $data;
                 } catch (Throwable $e) {
-                    $dup = str_contains($e->getMessage(), 'Duplicate') || ($this->db->error()['code'] ?? 0) === 1062;
+                    if ((int) $this->db->transDepth > $depth) {
+                        $this->db->transRollback();
+                    }
+                    // In strict mode the failed status would otherwise stick to
+                    // the connection and fail every later transaction on it.
+                    $this->db->resetTransStatus();
+                    $dup = str_contains($e->getMessage(), 'Duplicate') || $e->getCode() === 1062;
                     if (! $dup || $attempt === 1) {
                         throw $e;
                     }
                     log_message('warning', 'TicketIntake: duplicate code {code}, retrying once.', ['code' => $data['code']]);
+                } finally {
+                    $this->db->transException(false);
                 }
             }
 
@@ -335,6 +360,14 @@ class TicketIntake
             }
         }
 
+        // The fallback team setting can name a group that no longer exists
+        // (or not yet, on a new desk); file it in the first group rather than
+        // fail on the foreign key.
+        if ($wasRouted && ! $this->db->table('groups')->where('id', (int) $groupId)->countAllResults()) {
+            $first   = $this->db->table('groups')->select('id')->orderBy('id')->limit(1)->get()->getRowArray();
+            $groupId = $first ? (int) $first['id'] : $groupId;
+        }
+
         // Nobody named by routing: hand it to whoever in the team has least on.
         // Off by default so existing behaviour is unchanged until switched on.
         $balanced = false;
@@ -373,58 +406,62 @@ class TicketIntake
             'created_at' => $now,
             'updated_at' => $now,
         ];
-        // Code is allocated and inserted under the same advisory lock.
-        $data = $this->insertLocked($data);
-
-        $descRow = [
-            'ticket_id' => $data['id'], 'kind' => 'description', 'user_id' => $o['requester_id'],
-            'body'      => $o['body'], 'attachments' => json_encode($o['attachments'] ?? []), 'created_at' => $now,
-        ];
-        if (($o['format'] ?? '') === 'markdown' && self::hasMessageFormat()) {
-            $descRow['format'] = 'markdown';
-        }
-        if (! empty($o['message_id'])) {
-            $descRow['message_id'] = mb_substr((string) $o['message_id'], 0, 255);
-        }
-        $this->db->table('ticket_messages')->insert($descRow);
-        // Cc list ($o['cc'], already checked by the caller), stored before the
-        // acknowledgement below goes out so it is copied on it too.
-        if (! empty($o['cc']) && is_array($o['cc'])) {
-            $copied = TicketCc::store((int) $data['id'], $o['cc'], $this->actorId ?: null);
-            if ($copied) {
+        // The ticket and every row that belongs with it (description, Cc,
+        // system notes, routing log) are written in one transaction under the
+        // code lock: a failure part-way leaves nothing behind. Mail, in-app
+        // notifications and automations (which fire webhooks) only run below,
+        // once that has committed.
+        $data = $this->insertLocked($data, function (array $t) use ($o, $now, $balanced, $agentId, $routedBy, $wasRouted, $groupId, $routedRule): void {
+            $descRow = [
+                'ticket_id' => $t['id'], 'kind' => 'description', 'user_id' => $o['requester_id'],
+                'body'      => $o['body'], 'attachments' => json_encode($o['attachments'] ?? []), 'created_at' => $now,
+            ];
+            if (($o['format'] ?? '') === 'markdown' && self::hasMessageFormat()) {
+                $descRow['format'] = 'markdown';
+            }
+            if (! empty($o['message_id'])) {
+                $descRow['message_id'] = mb_substr((string) $o['message_id'], 0, 255);
+            }
+            $this->db->table('ticket_messages')->insert($descRow);
+            // Cc list ($o['cc'], already checked by the caller), stored before the
+            // acknowledgement below goes out so it is copied on it too.
+            if (! empty($o['cc']) && is_array($o['cc'])) {
+                $copied = TicketCc::store((int) $t['id'], $o['cc'], $this->actorId ?: null);
+                if ($copied) {
+                    $this->db->table('ticket_messages')->insert([
+                        'ticket_id' => $t['id'], 'kind' => 'system', 'user_id' => null,
+                        'body'      => 'Copied (Cc): ' . implode(', ', $copied), 'attachments' => '[]', 'created_at' => $now,
+                    ]);
+                }
+            }
+            if ($balanced) {
                 $this->db->table('ticket_messages')->insert([
-                    'ticket_id' => $data['id'], 'kind' => 'system', 'user_id' => null,
-                    'body'      => 'Copied (Cc): ' . implode(', ', $copied), 'attachments' => '[]', 'created_at' => $now,
+                    'ticket_id'   => $t['id'], 'kind' => 'system', 'user_id' => null,
+                    'body'        => 'Auto-assigned to ' . ($this->userById((int) $agentId)['name'] ?? '?') . ' (fewest open tickets)',
+                    'attachments' => '[]', 'created_at' => $now,
                 ]);
             }
-        }
-        if ($balanced) {
-            $this->db->table('ticket_messages')->insert([
-                'ticket_id'   => $data['id'], 'kind' => 'system', 'user_id' => null,
-                'body'        => 'Auto-assigned to ' . ($this->userById((int) $agentId)['name'] ?? '?') . ' (fewest open tickets)',
-                'attachments' => '[]', 'created_at' => $now,
-            ]);
-        }
-        if ($routedBy) {
-            $this->db->table('ticket_messages')->insert([
-                'ticket_id' => $data['id'], 'kind' => 'system', 'user_id' => null,
-                'body'      => $routedBy, 'attachments' => '[]', 'created_at' => $now,
-            ]);
-        }
-        if ($wasRouted) {
-            $g = $this->db->table('groups')->where('id', $groupId)->get()->getRowArray();
-            $this->db->table('automation_log')->insert([
-                'kind'          => 'routing',
-                'rule_id'       => $routedRule['id'] ?? null,
-                'rule_name'     => $routedRule ? ($routedRule['match_type'] . ' "' . $routedRule['match_value'] . '"') : '(fallback team)',
-                'ticket_id'     => $data['id'], 'ticket_code' => $data['code'],
-                'trigger_event' => 'Ticket is created',
-                'summary'       => 'placed in ' . ($g['name'] ?? '?')
-                    . ($routedRule && $routedRule['priority'] ? ', priority ' . $routedRule['priority'] : '')
-                    . ($routedRule && $routedRule['agent_id'] ? ', auto-assigned' : ''),
-                'created_at' => $now,
-            ]);
-        }
+            if ($routedBy) {
+                $this->db->table('ticket_messages')->insert([
+                    'ticket_id' => $t['id'], 'kind' => 'system', 'user_id' => null,
+                    'body'      => $routedBy, 'attachments' => '[]', 'created_at' => $now,
+                ]);
+            }
+            if ($wasRouted) {
+                $g = $this->db->table('groups')->where('id', $groupId)->get()->getRowArray();
+                $this->db->table('automation_log')->insert([
+                    'kind'          => 'routing',
+                    'rule_id'       => $routedRule['id'] ?? null,
+                    'rule_name'     => $routedRule ? ($routedRule['match_type'] . ' "' . $routedRule['match_value'] . '"') : '(fallback team)',
+                    'ticket_id'     => $t['id'], 'ticket_code' => $t['code'],
+                    'trigger_event' => 'Ticket is created',
+                    'summary'       => 'placed in ' . ($g['name'] ?? '?')
+                        . ($routedRule && $routedRule['priority'] ? ', priority ' . $routedRule['priority'] : '')
+                        . ($routedRule && $routedRule['agent_id'] ? ', auto-assigned' : ''),
+                    'created_at' => $now,
+                ]);
+            }
+        });
 
         try {
             Mailer::sendTemplate('Ticket created', $data, $requester ?? [], $agentId ? $this->userById($agentId) : null);

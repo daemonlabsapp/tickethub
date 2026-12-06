@@ -12,11 +12,16 @@
 # building for another architecture.
 FROM --platform=$BUILDPLATFORM composer:2@sha256:5b2137f112f939a92788ceb5e55f54859d9dbf467a44037cf7760bdda949f365 AS vendor
 WORKDIR /app
-COPY . .
+# Only what Composer reads, so a code change does not invalidate the cached
+# package install: first the manifest and lock file (packages), then system/,
+# the one directory composer.json autoloads (the optimised class map).
 # --ignore-platform-reqs: the composer:2 image's own PHP is only used to run
 # Composer itself here, not the app — the extensions that matter (intl,
 # mbstring, ldap, …) are installed into the runtime image below.
-RUN composer install --no-dev --no-interaction --no-progress --optimize-autoloader --no-scripts --ignore-platform-reqs
+COPY composer.json composer.lock ./
+RUN composer install --no-dev --no-interaction --no-progress --no-scripts --no-autoloader --ignore-platform-reqs
+COPY system/ system/
+RUN composer dump-autoload --no-dev --optimize --no-scripts --ignore-platform-reqs
 
 FROM php:8.4-apache@sha256:95c1a1dfaaffef4bcfee563838c50620457a3c00196c4bf5ddb66934d707fea2
 

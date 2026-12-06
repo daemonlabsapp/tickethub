@@ -24,6 +24,8 @@ return [
 
     'titleSuffix'         => 'TicketHub',
     'closeMenu'           => 'Fermer le menu',
+    'skipToContent'       => 'Aller au contenu principal',
+    'mainMenu'            => 'Menu principal',
     'openMenu'            => 'Ouvrir le menu',
     'searchPlaceholder'   => 'Rechercher des tickets, personnes, actifs…',
     'pastDue'             => '{0, plural, one {# en retard} other {# en retard}}',

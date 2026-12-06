@@ -102,7 +102,7 @@ $sysEvent = static function (string $body): ?array {
         <span class="text-line">/</span><span class="font-mono"><?= esc($t['code']) ?></span>
       </div>
       <div class="flex flex-wrap items-center gap-3">
-        <i class="led <?= TH_PRIORITY[$t['priority']]['dot'] ?>"></i>
+        <?= th_priority_dot($t['priority']) ?>
         <h1 class="font-display text-[20px] font-semibold text-ink flex-1 min-w-[240px] flex items-center gap-2"><?= esc($t['subject']) ?>
           <button type="button" data-modal="editSubject" class="text-faint hover:text-ink shrink-0" title="<?= esc(lang('Tickets.ticket.editSubject'), 'attr') ?>" aria-label="<?= esc(lang('Tickets.ticket.editSubject'), 'attr') ?>"><?= th_icon('edit', 'w-4 h-4') ?></button></h1>
         <?= th_status_chip($t['status']) ?>
@@ -449,7 +449,7 @@ $sysEvent = static function (string $body): ?array {
         $linkHtml = '';
         foreach ($links as $l) {
             $linkHtml .= '<div class="flex items-center gap-2">'
-                . '<i class="led ' . (TH_PRIORITY[$l['priority']]['dot'] ?? 'bg-dot-low') . '"></i>'
+                . th_priority_dot($l['priority'])
                 . '<a href="' . site_url('app/tickets/' . $l['code']) . '" class="min-w-0 flex-1 hover:text-brand">'
                 . '<span class="block text-[11px] text-faint">' . esc(th_t('Tickets.links.kind.' . $l['label'], $l['label'])) . '</span>'
                 . '<span class="flex items-center gap-1.5"><span class="font-mono text-[11px] text-faint">' . esc($l['code']) . '</span>'
@@ -678,7 +678,6 @@ $sysEvent = static function (string $body): ?array {
 </template>
 <?php endif ?>
 
-<?= th_markdown_css() ?>
 <script src="<?= base_url('assets/js/editor.js') ?>" defer></script>
 <script src="<?= base_url('assets/js/presence.js') ?>" defer></script>
 <?= $this->endSection() ?>

@@ -24,21 +24,19 @@ $orgFields = static function (array $o = []) use ($inputCls) {
 <?php else: ?>
 <?= th_card(
     th_card_head(esc(lang('Admin.orgs.label')), th_btn(esc(lang('Admin.orgs.new')), 'data-modal="addOrg"', 'brand', 'plus'))
-    . th_table_head([[lang('Admin.orgs.col.org'), 'flex-1'], [lang('Admin.orgs.col.domain'), 'w-[200px]'], [lang('Admin.orgs.col.sharing'), 'w-[120px]'], [lang('Admin.orgs.col.members'), 'w-[80px] text-right'], ['', 'w-[70px]']])
-    . (count($orgs) === 0
-        ? th_empty('home', lang('Admin.orgs.emptyTitle'), lang('Admin.orgs.emptyBody'))
-        : implode('', array_map(static function ($o) use ($orgMembers) {
-            return '<div class="flex flex-wrap md:flex-nowrap items-center gap-3 px-4 py-2.5 border-b border-line last:border-0">'
-                . '<div class="flex-1 min-w-0"><div class="text-[13px] font-medium text-ink truncate">' . esc($o['name']) . '</div>'
+    . th_table(th_table_head([[lang('Admin.orgs.col.org'), 'flex-1'], [lang('Admin.orgs.col.domain'), 'w-[200px]'], [lang('Admin.orgs.col.sharing'), 'w-[120px]'], [lang('Admin.orgs.col.members'), 'w-[80px] text-right'], ['', 'w-[70px]']]),
+        implode('', array_map(static function ($o) use ($orgMembers) {
+            return '<div role="row" class="flex flex-wrap md:flex-nowrap items-center gap-3 px-4 py-2.5 border-b border-line last:border-0">'
+                . '<div role="cell" class="flex-1 min-w-0"><div class="text-[13px] font-medium text-ink truncate">' . esc($o['name']) . '</div>'
                 . ($o['notes'] ? '<div class="text-[12px] text-faint truncate">' . esc($o['notes']) . '</div>' : '') . '</div>'
-                . '<span class="w-[200px] font-mono text-[12px] text-muted truncate">' . ($o['domain'] ? '@' . esc($o['domain']) : '—') . '</span>'
-                . '<span class="w-[120px]">' . (! empty($o['share_tickets'])
+                . '<span role="cell" class="w-[200px] font-mono text-[12px] text-muted truncate">' . ($o['domain'] ? '@' . esc($o['domain']) : '—') . '</span>'
+                . '<span role="cell" class="w-[120px]">' . (! empty($o['share_tickets'])
                     ? '<span class="inline-flex items-center h-[20px] px-1.5 rounded-sm border text-[11px] font-semibold bg-brand-50 text-brand border-brand-100" title="' . esc(lang('Admin.orgs.field.share'), 'attr') . '">' . lang('Admin.orgs.shared') . '</span>'
                     : '<span class="text-[12px] text-faint">' . lang('Admin.orgs.ownOnly') . '</span>') . '</span>'
-                . '<span class="w-[80px] text-right font-mono text-[12px] text-muted">' . ($orgMembers[(int) $o['id']] ?? 0) . '</span>'
-                . '<span class="w-[70px] flex justify-end">' . th_btn(lang('Common.btn.edit'), 'data-modal="editOrg-' . $o['id'] . '" aria-label="' . esc(lang('Admin.orgs.editNamed', [$o['name']]), 'attr') . '"', 'ghost', 'edit') . '</span>'
+                . '<span role="cell" class="w-[80px] text-right font-mono text-[12px] text-muted">' . ($orgMembers[(int) $o['id']] ?? 0) . '</span>'
+                . '<span role="cell" class="w-[70px] flex justify-end">' . th_btn(lang('Common.btn.edit'), 'data-modal="editOrg-' . $o['id'] . '" aria-label="' . esc(lang('Admin.orgs.editNamed', [$o['name']]), 'attr') . '"', 'ghost', 'edit') . '</span>'
                 . '</div>';
-        }, $orgs)))
+        }, $orgs)), lang('Admin.orgs.label'), th_empty('home', lang('Admin.orgs.emptyTitle'), lang('Admin.orgs.emptyBody')))
 ) ?>
 
 <template id="tpl-addOrg">

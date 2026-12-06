@@ -24,6 +24,8 @@ return [
 
     'titleSuffix'         => 'TicketHub',
     'closeMenu'           => 'Close menu',
+    'skipToContent'       => 'Skip to main content',
+    'mainMenu'            => 'Main menu',
     'openMenu'            => 'Open menu',
     'searchPlaceholder'   => 'Search tickets, people, assets…',
     'pastDue'             => '{0, plural, one {# past due} other {# past due}}',

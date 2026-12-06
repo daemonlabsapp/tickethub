@@ -96,6 +96,7 @@ return [
         'name'     => 'Nom',
         'language' => 'Langue',
         'theme'    => 'Thème',
+        'actions'  => 'Actions',
     ],
 
     'theme' => [
@@ -165,4 +166,21 @@ return [
         'down'    => 'Merci — nous allons retravailler cet article',
     ],
     'previewEmpty' => 'Rien à prévisualiser pour l’instant.',
+
+    // Sorties des helpers partagés (app/Helpers/tickethub_helper.php).
+    'priorityLabel' => 'Priorité : {0}',
+    'deactivate'    => 'Désactiver',
+    'unavailable'   => '{0} (indisponible)',
+
+    // Refus du contrôle des URL sortantes (webhooks, intégrations) ; affichés dans les messages et les journaux d’envoi.
+    'outbound' => [
+        'invalid'   => 'Cette URL ne semble pas valide.',
+        'scheme'    => 'Seules les URL http et https sont autorisées.',
+        'host'      => 'Cet hôte n’est pas autorisé.',
+        'noResolve' => 'Ce nom d’hôte ne se résout pas.',
+        'blocked'   => 'Cette adresse (boucle locale, lien local ou métadonnées cloud) n’est pas autorisée.',
+        'private'   => 'Cette adresse est sur un réseau privé ou réservé. Les cibles internes sont bloquées sauf si un administrateur les autorise.',
+        'httpsOnly' => 'Seules les adresses https:// sont autorisées.',
+        'httpsHop'  => 'Seules les adresses https:// sont autorisées (une redirection pointait ailleurs).',
+    ],
 ];

@@ -22,10 +22,8 @@ $last        = count($catRows) - 1;
     . lang('Admin.categories.introActive') . ' '
     . lang('Admin.categories.introFixed')
     . '</div>'
-    . th_table_head([[lang('Admin.categories.col.order'), 'w-[70px]'], [lang('Admin.categories.col.category'), 'flex-1'], [lang('Admin.categories.col.tickets'), 'w-[70px] text-right'], [lang('Admin.categories.col.routing'), 'w-[70px] text-right'], ['', 'w-[180px]'], [lang('Admin.categories.col.on'), 'w-[36px] text-right']])
-    . (count($catRows) === 0
-        ? th_empty('tag', lang('Admin.categories.emptyTitle'), lang('Admin.categories.emptyBody'))
-        : implode('', array_map(static function (array $r, int $i) use ($catDefault, $catTickets, $catRoutes, $catTemplates, $badge, $postBtn, $activeCount, $last) {
+    . th_table(th_table_head([[lang('Admin.categories.col.order'), 'w-[70px]'], [lang('Admin.categories.col.category'), 'flex-1'], [lang('Admin.categories.col.tickets'), 'w-[70px] text-right'], [lang('Admin.categories.col.routing'), 'w-[70px] text-right'], ['', 'w-[180px]'], [lang('Admin.categories.col.on'), 'w-[36px] text-right']]),
+        implode('', array_map(static function (array $r, int $i) use ($catDefault, $catTickets, $catRoutes, $catTemplates, $badge, $postBtn, $activeCount, $last) {
             $key       = mb_strtolower($r['name']);
             $tickets   = $catTickets[$key] ?? 0;
             $routes    = $catRoutes[$key] ?? 0;
@@ -39,19 +37,20 @@ $last        = count($catRows) - 1;
                 . th_btn($glyph, 'type="submit" aria-label="' . esc(lang('Admin.categories.move.' . $dir . 'Named', [$r['name']]), 'attr') . '" title="' . esc(lang('Admin.categories.move.' . $dir), 'attr') . '"', 'ghost') . '</form>';
             $lastActive = $r['active'] && $activeCount <= 1;
 
-            return '<div class="flex flex-wrap md:flex-nowrap items-center gap-3 px-4 py-2.5 border-b border-line last:border-0">'
-                . '<span class="w-[70px] inline-flex items-center gap-1">' . ($i > 0 ? $move('up', '↑') : $spacer) . ($i < $last ? $move('down', '↓') : $spacer) . '</span>'
-                . '<span class="flex-1 basis-[calc(100%-82px)] md:basis-0 min-w-0 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] ' . ($r['active'] ? 'text-ink font-medium' : 'text-muted') . '">'
+            return '<div role="row" class="flex flex-wrap md:flex-nowrap items-center gap-3 px-4 py-2.5 border-b border-line last:border-0">'
+                . '<span role="cell" class="w-[70px] inline-flex items-center gap-1">' . ($i > 0 ? $move('up', '↑') : $spacer) . ($i < $last ? $move('down', '↓') : $spacer) . '</span>'
+                . '<span role="cell" class="flex-1 basis-[calc(100%-82px)] md:basis-0 min-w-0 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] ' . ($r['active'] ? 'text-ink font-medium' : 'text-muted') . '">'
                 . '<span class="truncate">' . esc($r['name']) . '</span>'
                 . ($isDefault ? $badge(lang('Admin.categories.default'), 'bg-brand-50 text-brand border-brand-100') : '')
                 . ($r['active'] ? '' : $badge(lang('Admin.categories.inactive'), 'bg-chip text-muted border-line'))
                 . ($templates ? '<span class="text-[12px] text-faint">' . esc(lang('Admin.categories.templates', [$templates])) . '</span>' : '')
-                . '<span class="md:hidden basis-full text-[12px] font-normal text-faint">'
+                // Below md the counts show here instead; screen readers get them from their own cells.
+                . '<span class="md:hidden basis-full text-[12px] font-normal text-faint" aria-hidden="true">'
                 . esc(lang('Admin.categories.col.tickets')) . ' ' . $tickets . ' · ' . esc(lang('Admin.categories.col.routing')) . ' ' . $routes . '</span>'
                 . '</span>'
-                . '<span class="hidden md:inline w-[70px] text-right font-mono text-[12px] text-muted">' . $tickets . '</span>'
-                . '<span class="hidden md:inline w-[70px] text-right font-mono text-[12px] text-muted">' . $routes . '</span>'
-                . '<span class="md:w-[180px] flex items-center justify-end gap-1">'
+                . '<span role="cell" class="max-md:sr-only md:inline w-[70px] text-right font-mono text-[12px] text-muted">' . $tickets . '</span>'
+                . '<span role="cell" class="max-md:sr-only md:inline w-[70px] text-right font-mono text-[12px] text-muted">' . $routes . '</span>'
+                . '<span role="cell" class="md:w-[180px] flex items-center justify-end gap-1">'
                 . (($r['active'] && ! $isDefault) ? $postBtn($base . '/default', esc(lang('Admin.categories.default')), 'aria-label="' . esc(lang('Admin.categories.makeDefault', [$r['name']]), 'attr') . '" title="' . esc(lang('Admin.categories.makeDefaultTitle'), 'attr') . '"') : '')
                 . th_btn(esc(lang('Admin.categories.rename')), 'data-modal="renameCategory-' . $r['id'] . '" aria-label="' . esc(lang('Admin.categories.renameNamed', [$r['name']]), 'attr') . '"', 'ghost', 'edit')
                 . (($tickets === 0 && $routes === 0 && $templates === 0 && ! $lastActive)
@@ -59,13 +58,13 @@ $last        = count($catRows) - 1;
                         ' data-confirm="' . esc(lang('Admin.categories.deleteConfirm', [$r['name']]), 'attr') . '" data-confirm-label="' . esc(lang('Admin.categories.delete'), 'attr') . '" data-confirm-title="' . esc(lang('Admin.categories.deleteTitle'), 'attr') . '"')
                     : '')
                 . '</span>'
-                . '<span class="w-[36px] flex justify-end max-md:ml-auto">'
+                . '<span role="cell" class="w-[36px] flex justify-end max-md:ml-auto">'
                 . th_toggle($r['active'], $base . '/toggle', lang('Admin.categories.activeNamed', [$r['name']]),
                     $tickets ? lang('Admin.categories.deactivateConfirm', [$r['name'], $tickets]) : '',
                     $lastActive, lang('Admin.categories.lastActive'))
                 . '</span>'
                 . '</div>';
-        }, $catRows, array_keys($catRows))))
+        }, $catRows, array_keys($catRows))), lang('Admin.categories.label'), th_empty('tag', lang('Admin.categories.emptyTitle'), lang('Admin.categories.emptyBody')))
 ) ?>
 
 <template id="tpl-addCategory">

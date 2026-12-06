@@ -20,9 +20,16 @@ use Throwable;
  * Base class for HTTP feature tests that run against the `tests` database group
  * (tickethub_test — see tests/_support/bootstrap-db.php).
  *
- * Each test gets a freshly migrated and seeded database. When the database is
- * not reachable the whole test is skipped with a clear reason, so the suite
- * still passes on a laptop without a test database while CI runs everything.
+ * Each test gets a freshly seeded database. The schema is built from the
+ * migrations once per process; before every later test the tables that hold
+ * rows are emptied and the seeder runs again, which is much faster than
+ * re-running ~50 migrations per test. A test class that changes the schema
+ * itself (runs a migration's up()/down(), drops a table) sets
+ * $changesSchema = true: it gets a full rebuild, and so does the test after it.
+ *
+ * When the database is not reachable the whole test is skipped with a clear
+ * reason, so the suite still passes on a laptop without a test database while
+ * CI runs everything.
  *
  * Helpers:
  *   - sessionFor($userId)                 session array for a signed-in user
@@ -48,6 +55,30 @@ abstract class FeatureTestCase extends CIUnitTestCase
     private static ?string $dbProblem = null;
 
     private static bool $dbProbed = false;
+
+    /**
+     * Set in a test class whose tests alter the schema; see the class comment.
+     */
+    protected bool $changesSchema = false;
+
+    /**
+     * True once the schema has been migrated in this process and no test has
+     * changed it since.
+     */
+    private static bool $schemaReady = false;
+
+    /**
+     * @var list<string> tables the migrations created, except `migrations`
+     */
+    private static array $tables = [];
+
+    /**
+     * Rows the migrations themselves inserted (core email templates, default
+     * categories, ...), put back after each emptying.
+     *
+     * @var array<string, list<array<string, mixed>>>
+     */
+    private static array $baseline = [];
 
     protected function setUp(): void
     {
@@ -78,7 +109,79 @@ abstract class FeatureTestCase extends CIUnitTestCase
         $this->clearMustChangePassword();
     }
 
+    protected function tearDown(): void
+    {
+        if ($this->changesSchema) {
+            self::$schemaReady = false;
+        }
+        parent::tearDown();
+    }
+
     // ------------------------------------------------------------ database
+
+    /**
+     * Migrate once per process; afterwards only empty the tables (see the class
+     * comment). Replaces DatabaseTestTrait::setUpMigrate().
+     */
+    protected function setUpMigrate()
+    {
+        if (self::$schemaReady && ! $this->changesSchema) {
+            $this->emptyTables();
+
+            return;
+        }
+
+        $this->regressDatabase();
+        $this->migrateDatabase();
+
+        $rows         = $this->db->query('SELECT table_name AS t FROM information_schema.tables WHERE table_schema = DATABASE()')->getResultArray();
+        self::$tables = array_values(array_filter(array_column($rows, 't'), static fn (string $t): bool => $t !== 'migrations'));
+
+        self::$baseline = [];
+
+        foreach (self::$tables as $t) {
+            $data = $this->db->table($t)->get()->getResultArray();
+            if ($data !== []) {
+                self::$baseline[$t] = $data;
+            }
+        }
+        $this->db->resetDataCache();
+        self::$schemaReady = ! $this->changesSchema;
+    }
+
+    /**
+     * Empty every table that holds rows and reset its AUTO_INCREMENT, so the
+     * seeder hands out the same ids (Maya 1, Priya 3, Jordan 7) every time.
+     */
+    private function emptyTables(): void
+    {
+        if (self::$tables === []) {
+            return;
+        }
+        // One round trip to find the tables that hold anything.
+        $probe = implode(' UNION ALL ', array_map(
+            fn (string $t): string => '(SELECT ' . $this->db->escape($t) . ' AS t FROM ' . $this->db->escapeIdentifiers($t) . ' LIMIT 1)',
+            self::$tables,
+        ));
+        $used = array_unique(array_merge(
+            array_column($this->db->query($probe)->getResultArray(), 't'),
+            array_keys(self::$baseline),
+        ));
+
+        $this->db->query('SET FOREIGN_KEY_CHECKS = 0');
+
+        try {
+            foreach ($used as $t) {
+                $this->db->query('TRUNCATE TABLE ' . $this->db->escapeIdentifiers($t));
+            }
+
+            foreach (self::$baseline as $t => $data) {
+                $this->db->table($t)->insertBatch($data);
+            }
+        } finally {
+            $this->db->query('SET FOREIGN_KEY_CHECKS = 1');
+        }
+    }
 
     protected function skipUnlessTestDatabase(): void
     {

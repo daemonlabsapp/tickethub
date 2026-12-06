@@ -1,13 +1,15 @@
 /* TicketHub reply editor — Markdown toolbar, Write/Preview tabs, pasted
    images, and the canned-response picker. Attaches to every
    <textarea data-editor> on the page. Depends on nothing but app.js's
-   window.TH (for toasts + the CSRF token). */
+   window.TH (for toasts, the CSRF token and the TH.i18n strings). */
 (function () {
   'use strict';
 
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
   const toast = (m, k) => (window.thToast ? window.thToast(m, k) : console.log(m));
+  // Strings from TH.i18n (app/Language/<locale>/Js.php) through app.js's t().
+  const t = (key, fallback, vars) => (window.thT ? window.thT(key, fallback, vars) : fallback);
 
   /* ---------- CSRF: rotates on every POST, so every AJAX answer refreshes the page's copies ---------- */
   function csrf() {
@@ -77,10 +79,12 @@
     h2: '<path d="M4 5v14M4 12h8M12 5v14"/><path d="M16 11.5c.5-1 3-1.3 3 .5 0 1.4-3 2.6-3 4.5h3.5"/>',
     image: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m21 16-5-5-8 8"/>'
   };
+  // [command, Js.editor key, English fallback, shortcut shown in the full toolbar]
   const TOOLS = {
-    full: [['bold', 'Bold (Ctrl+B)'], ['italic', 'Italic (Ctrl+I)'], ['code', 'Code'], ['link', 'Link (Ctrl+K)'], ['ul', 'Bullet list'], ['ol', 'Numbered list'], ['quote', 'Quote'], ['h2', 'Heading'], ['image', 'Attach image']],
-    light: [['bold', 'Bold'], ['italic', 'Italic'], ['code', 'Code'], ['link', 'Link'], ['ul', 'List'], ['image', 'Attach image']]
+    full: [['bold', 'bold', 'Bold', 'Ctrl+B'], ['italic', 'italic', 'Italic', 'Ctrl+I'], ['code', 'code', 'Code'], ['link', 'link', 'Link', 'Ctrl+K'], ['ul', 'bullets', 'Bullet list'], ['ol', 'numbered', 'Numbered list'], ['quote', 'quote', 'Quote'], ['h2', 'heading', 'Heading'], ['image', 'image', 'Attach image']],
+    light: [['bold', 'bold', 'Bold'], ['italic', 'italic', 'Italic'], ['code', 'code', 'Code'], ['link', 'link', 'Link'], ['ul', 'bullets', 'Bullet list'], ['image', 'image', 'Attach image']]
   };
+  const escAttr = (v) => String(v).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const btnCls = 'inline-flex items-center justify-center w-7 h-7 rounded-md text-muted hover:text-ink hover:bg-canvas transition';
   const tabCls = (on) => 'h-7 px-2.5 rounded-md text-[12px] font-medium transition ' + (on ? 'bg-emphasis text-on-emphasis' : 'text-muted hover:text-ink hover:bg-canvas');
 
@@ -89,17 +93,21 @@
     const bar = document.createElement('div');
     bar.className = 'flex flex-wrap items-center gap-0.5 pb-2 mb-2 border-b border-line';
     bar.setAttribute('data-editor-bar', '');
+    bar.setAttribute('role', 'toolbar');
+    bar.setAttribute('aria-label', t('editor.toolbar', 'Formatting'));
     let html = '<div class="flex items-center gap-0.5 mr-1">' +
-      '<button type="button" data-editor-tab="write" aria-pressed="true" class="' + tabCls(true) + '">Write</button>' +
-      '<button type="button" data-editor-tab="preview" aria-pressed="false" class="' + tabCls(false) + '">Preview</button></div>' +
-      '<span class="w-px h-5 bg-line mx-1"></span>';
-    TOOLS[kind].forEach(([id, title]) => {
+      '<button type="button" data-editor-tab="write" aria-pressed="true" class="' + tabCls(true) + '">' + escAttr(t('editor.write', 'Write')) + '</button>' +
+      '<button type="button" data-editor-tab="preview" aria-pressed="false" class="' + tabCls(false) + '">' + escAttr(t('editor.preview', 'Preview')) + '</button></div>' +
+      '<span class="w-px h-5 bg-line mx-1" aria-hidden="true"></span>';
+    TOOLS[kind].forEach(([id, key, fallback, keys]) => {
       if (id === 'image' && !ta.dataset.uploadUrl) return;
-      html += '<button type="button" data-md="' + id + '" title="' + title + '" aria-label="' + title + '" class="' + btnCls + '">' +
-        '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' + ICONS[id] + '</svg></button>';
+      const name = t('editor.' + key, fallback);
+      const title = keys ? name + ' (' + keys + ')' : name;
+      html += '<button type="button" data-md="' + id + '" title="' + escAttr(title) + '" aria-label="' + escAttr(name) + '"' + (keys ? ' aria-keyshortcuts="' + keys.replace('Ctrl', 'Control') + '"' : '') + ' class="' + btnCls + '">' +
+        '<svg class="w-4 h-4" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' + ICONS[id] + '</svg></button>';
     });
     // Agents know Markdown; requesters (light toolbar) get a plain editor.
-    if (kind === 'full') html += '<span class="ml-auto text-[11px] text-faint hidden sm:inline" data-editor-hint>Markdown · paste or drop images</span>';
+    if (kind === 'full') html += '<span class="ml-auto text-[11px] text-faint hidden sm:inline" data-editor-hint>' + escAttr(t('editor.hint', 'Markdown · paste or drop images')) + '</span>';
     if (ta.dataset.uploadUrl) html += '<input type="file" accept="image/*" class="hidden" data-editor-file>';
     bar.innerHTML = html;
     ta.parentNode.insertBefore(bar, ta);
@@ -191,14 +199,18 @@
       const del = e.target.closest('[data-canned-del]');
       if (del) {
         e.stopPropagation();
-        if (!confirm(say('removeConfirm', 'Remove this response from your list?'))) return;
-        const c = csrf();
-        const f = document.createElement('form');
-        f.method = 'post';
-        f.action = ta.dataset.cannedDeleteUrl.replace('%d', del.dataset.cannedDel);
-        f.innerHTML = '<input type="hidden" name="' + c.name + '" value="' + c.value + '">';
-        document.body.appendChild(f);
-        f.submit();
+        const remove = () => {
+          const c = csrf();
+          const f = document.createElement('form');
+          f.method = 'post';
+          f.action = ta.dataset.cannedDeleteUrl.replace('%d', del.dataset.cannedDel);
+          f.innerHTML = '<input type="hidden" name="' + c.name + '" value="' + c.value + '">';
+          document.body.appendChild(f);
+          f.submit();
+        };
+        // app.js's confirmation dialog (translated, focus-managed); the native one only as a fallback.
+        if (window.thConfirm) window.thConfirm({ title: say('removeTitle', 'Remove this response'), message: say('removeConfirm', 'Remove this response from your list?') }, remove);
+        else if (confirm(say('removeConfirm', 'Remove this response from your list?'))) remove();
         return;
       }
       const row = e.target.closest('[data-canned-row]');
@@ -246,15 +258,23 @@
       showPreview() {
         const fd = new FormData();
         fd.append('body', ta.value);
-        prev.innerHTML = '<p class="text-[13px] text-faint">Rendering…</p>';
+        const busy = document.createElement('p');
+        busy.className = 'text-[13px] text-faint';
+        busy.textContent = t('editor.rendering', 'Rendering…');
+        prev.replaceChildren(busy);
         prev.classList.remove('hidden');
         ta.classList.add('hidden');
         $$('[data-editor-tab]', bar).forEach((t) => { const on = t.dataset.editorTab === 'preview'; t.className = tabCls(on); t.setAttribute('aria-pressed', String(on)); });
         $$('[data-md]', bar).forEach((b) => b.classList.add('opacity-40', 'pointer-events-none'));
         postForm(ta.dataset.previewUrl, fd)
-          .then((r) => { if (!r.ok) throw new Error('Preview failed (' + r.status + ')'); return r.text(); })
+          .then((r) => { if (!r.ok) throw new Error(t('editor.previewFail', 'Preview failed ({status})', { status: r.status })); return r.text(); })
           .then((html) => { prev.innerHTML = html; })
-          .catch((err) => { prev.innerHTML = '<p class="text-[13px] text-alert">' + err.message + '</p>'; });
+          .catch((err) => {
+            const p = document.createElement('p');
+            p.className = 'text-[13px] text-alert';
+            p.textContent = err.message;
+            prev.replaceChildren(p);
+          });
       }
     };
 
@@ -268,18 +288,18 @@
 
     function apply(cmd) {
       switch (cmd) {
-        case 'bold': wrap(ta, '**', '**', 'bold text'); break;
-        case 'italic': wrap(ta, '_', '_', 'italic text'); break;
+        case 'bold': wrap(ta, '**', '**', t('editor.boldText', 'bold text')); break;
+        case 'italic': wrap(ta, '_', '_', t('editor.italicText', 'italic text')); break;
         case 'code': {
           const sel = ta.value.slice(ta.selectionStart, ta.selectionEnd);
-          if (sel.includes('\n')) wrap(ta, '```\n', '\n```', ''); else wrap(ta, '`', '`', 'code');
+          if (sel.includes('\n')) wrap(ta, '```\n', '\n```', ''); else wrap(ta, '`', '`', t('editor.codeText', 'code'));
           break;
         }
         case 'link': {
-          const url = prompt('Link URL (https://…)', 'https://');
+          const url = prompt(t('editor.linkPrompt', 'Link URL (https://…)'), 'https://');
           if (!url) return;
           const sel = ta.value.slice(ta.selectionStart, ta.selectionEnd);
-          wrap(ta, '[', '](' + url + ')', sel || 'link text');
+          wrap(ta, '[', '](' + url + ')', sel || t('editor.linkText', 'link text'));
           break;
         }
         case 'ul': prefixLines(ta, '- '); break;
@@ -301,23 +321,24 @@
     /* images: paste, drop, or the toolbar button */
     function upload(file) {
       if (!ta.dataset.uploadUrl) return;
-      if (!/^image\//.test(file.type)) { toast('Only images can be pasted here', 'warn'); return; }
-      if (file.size > 5 * 1024 * 1024) { toast('Images must be 5 MB or smaller', 'warn'); return; }
-      const marker = '![Uploading ' + (file.name || 'image') + '…]()';
+      if (!/^image\//.test(file.type)) { toast(t('editor.onlyImages', 'Only images can be pasted here'), 'warn'); return; }
+      if (file.size > 5 * 1024 * 1024) { toast(t('editor.tooBig', 'Images must be 5 MB or smaller'), 'warn'); return; }
+      const marker = '![' + t('editor.uploading', 'Uploading {name}…', { name: (file.name || 'image').replace(/[[\]]/g, '') }) + ']()';
       insertAtCursor(ta, marker);
       const fd = new FormData();
       fd.append('image', file, file.name || 'pasted.png');
       postForm(ta.dataset.uploadUrl, fd)
-        .then((r) => r.json().then((j) => ({ ok: r.ok, j })))
+        .then((r) => r.json().catch(() => ({})).then((j) => ({ ok: r.ok, j }))) // not JSON (signed out, proxy page): a plain failure
         .then(({ ok, j }) => {
-          if (!ok || !j.url) throw new Error((j && j.error) || 'Upload failed');
+          if (!ok || !j.url) throw new Error((j && j.error) || t('editor.uploadFail', 'Upload failed'));
           const at = ta.value.indexOf(marker);
-          if (at >= 0) replaceRange(ta, at, at + marker.length, '![image](' + j.url + ')', at + 9 + j.url.length + 1, at + 9 + j.url.length + 1);
+          const md = '![' + t('editor.imageAlt', 'image') + '](' + j.url + ')';
+          if (at >= 0) replaceRange(ta, at, at + marker.length, md, at + md.length, at + md.length);
         })
         .catch((err) => {
           const at = ta.value.indexOf(marker);
           if (at >= 0) replaceRange(ta, at, at + marker.length, '', at, at);
-          toast(err.message || 'Upload failed', 'bad');
+          toast(err.message || t('editor.uploadFail', 'Upload failed'), 'bad');
         });
     }
     ta.addEventListener('paste', (e) => {

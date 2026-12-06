@@ -50,22 +50,21 @@ $formFields = static function (array $c = []) use ($groups, $inputCls): string {
 <?= th_card(
     th_card_head(esc(lang('Admin.canned.label')), th_btn(esc(lang('Admin.canned.add')), 'data-modal="addCanned"', 'brand', 'plus'))
     . '<div class="px-4 py-2.5 bg-canvas border-b border-line text-[12px] text-muted">' . lang('Admin.canned.intro') . '</div>'
-    . th_table_head([[lang('Admin.canned.col.response'), 'flex-1'], [lang('Admin.canned.col.scope'), 'w-[150px]'], [lang('Admin.canned.field.shortcut'), 'w-[120px]'], ['', 'w-[150px] text-right']])
-    . ($cannedRows ? implode('', array_map(static function ($c) use ($scopeChip, $cannedScoped) {
+    . th_table(th_table_head([[lang('Admin.canned.col.response'), 'flex-1'], [lang('Admin.canned.col.scope'), 'w-[150px]'], [lang('Admin.canned.field.shortcut'), 'w-[120px]'], ['', 'w-[150px] text-right']]),
+    implode('', array_map(static function ($c) use ($scopeChip, $cannedScoped) {
         $personal = ($c['scope'] ?? 'global') === 'personal';
 
-        return '<div class="flex flex-wrap md:flex-nowrap items-center gap-3 px-4 py-2.5 border-b border-line last:border-0">'
-            . '<div class="flex-1 min-w-0"><div class="text-[13px] font-medium text-ink truncate">' . esc($c['title']) . '</div>'
+        return '<div role="row" class="flex flex-wrap md:flex-nowrap items-center gap-3 px-4 py-2.5 border-b border-line last:border-0">'
+            . '<div role="cell" class="flex-1 min-w-0"><div class="text-[13px] font-medium text-ink truncate">' . esc($c['title']) . '</div>'
             . '<div class="text-[12px] text-muted truncate">' . esc(mb_substr(preg_replace('/\s+/', ' ', $c['body']), 0, 110)) . '</div></div>'
-            . '<span class="w-[150px]">' . $scopeChip($c) . '</span>'
-            . '<span class="w-[120px] min-w-0 truncate font-mono text-[12px] text-ink-500">' . (! empty($c['shortcut']) ? '/' . esc($c['shortcut']) : '<span class="text-faint">—</span>') . '</span>'
-            . '<span class="w-[150px] flex items-center justify-end gap-1.5">'
+            . '<span role="cell" class="w-[150px]">' . $scopeChip($c) . '</span>'
+            . '<span role="cell" class="w-[120px] min-w-0 truncate font-mono text-[12px] text-ink-500">' . (! empty($c['shortcut']) ? '/' . esc($c['shortcut']) : '<span class="text-faint">—</span>') . '</span>'
+            . '<span role="cell" class="w-[150px] flex items-center justify-end gap-1.5">'
             . ($personal ? '<span class="text-[12px] text-faint">' . lang('Admin.canned.agentManaged') . '</span>' : th_btn(lang('Common.btn.edit'), 'data-modal="editCanned-' . $c['id'] . '" aria-label="' . esc(lang('Admin.canned.editNamed', [$c['title']]), 'attr') . '"', 'ghost', 'edit'))
             . '<form method="post" action="' . site_url('app/admin/canned/' . $c['id'] . '/delete') . '" data-confirm="' . esc(lang('Admin.canned.removeConfirm', [$c['title']]), 'attr') . '" data-confirm-label="' . esc(lang('Common.btn.remove'), 'attr') . '" data-confirm-title="' . esc(lang('Admin.canned.removeTitle'), 'attr') . '">' . csrf_field()
             . '<button type="submit" class="w-8 h-8 grid place-items-center rounded-lg text-faint hover:text-alert hover:bg-alert-50" title="' . esc(lang('Common.btn.remove'), 'attr') . '" aria-label="' . esc(lang('Admin.canned.removeNamed', [$c['title']]), 'attr') . '">' . th_icon('trash', 'w-3.5 h-3.5') . '</button></form>'
             . '</span></div>';
-    }, $cannedRows))
-    : th_empty('note', lang('Admin.canned.emptyTitle'), lang('Admin.canned.emptyBody')))
+    }, $cannedRows)), lang('Admin.canned.label'), th_empty('note', lang('Admin.canned.emptyTitle'), lang('Admin.canned.emptyBody')))
 ) ?>
 
 <template id="tpl-addCanned">

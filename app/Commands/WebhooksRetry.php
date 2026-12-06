@@ -30,5 +30,7 @@ class WebhooksRetry extends BaseCommand
         helper('tickethub');
         $n = Webhooks::retryDue();
         CLI::write($n === 0 ? 'No webhook deliveries due.' : $n . ' delivery attempt(s) made.', 'green');
+
+        return EXIT_SUCCESS;
     }
 }

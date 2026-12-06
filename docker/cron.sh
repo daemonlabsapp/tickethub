@@ -8,6 +8,11 @@
 #
 # Commands that are not present in this build are reported once and skipped, so
 # the loop keeps working while optional modules are missing.
+#
+# The loop's own log, writable/logs/cron.log, is moved to cron.log.1 (replacing
+# the previous one) once it passes CRON_LOG_MAX_KB (default 5120 = 5 MB), so it
+# never takes much more than twice that. The daily framework logs
+# (log-*.log) are pruned by tickethub:retention.
 set -u
 
 cd /var/www/html
@@ -15,8 +20,16 @@ cd /var/www/html
 INTERVAL="${CRON_INTERVAL_SECONDS:-300}"
 DAILY_AT="${CRON_DAILY_AT:-03}"          # hour (UTC, 00-23) for the daily jobs
 LOG=writable/logs/cron.log
+LOG_MAX_KB="${CRON_LOG_MAX_KB:-5120}"
 
 log() { printf '%s [cron] %s\n' "$(date -u +'%Y-%m-%d %H:%M:%S')" "$*" | tee -a "$LOG"; }
+
+rotate_log() {
+    size=$(stat -c %s "$LOG" 2>/dev/null || echo 0)
+    if [ "$size" -gt $((LOG_MAX_KB * 1024)) ]; then
+        mv -f "$LOG" "$LOG.1" && log "cron.log reached $size bytes; earlier entries are in cron.log.1"
+    fi
+}
 
 # Cache the list of registered spark commands (refreshed hourly in case the
 # image is updated underneath a long-lived container).
@@ -45,6 +58,7 @@ run_job() {
 log "scheduler started; interval=${INTERVAL}s, daily jobs at ${DAILY_AT}:00 UTC"
 last_daily=""
 while :; do
+    rotate_log
     run_job tickets:cron
     run_job tickethub:webhooks
 

@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "7bbb1cc258398397e0d8595b2be84627",
+    "content-hash": "604793baa38bef2afeda03ece4852046",
     "packages": [
         {
             "name": "laminas/laminas-escaper",
@@ -5256,5 +5256,5 @@
     "platform-overrides": {
         "php": "8.3.0"
     },
-    "plugin-api-version": "2.9.0"
+    "plugin-api-version": "2.6.0"
 }

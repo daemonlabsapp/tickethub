@@ -35,7 +35,7 @@ class Setup extends BaseCommand
         $db = db_connect();
 
         if (! $db->tableExists('users')) {
-            CLI::error('The users table does not exist. Run "php spark migrate" first.');
+            CLI::error('The users table does not exist. Run "php spark migrate --all" first.');
 
             return EXIT_ERROR;
         }

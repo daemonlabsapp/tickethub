@@ -100,9 +100,17 @@ class KnowledgeController extends BaseController
         }
         $a = $this->db->table('articles')->where('id', $id)->get()->getRowArray();
         if ($a) {
+            // Votes go with the article and a problem that pointed at it as its
+            // known-error write-up no longer does (the foreign keys do the same;
+            // doing it here keeps it right on a database not yet migrated).
+            $this->db->transStart();
+            $this->db->table('article_votes')->where('article_id', $id)->delete();
+            $this->db->table('problems')->where('kb_article_id', $id)->update(['kb_article_id' => null]);
             $this->db->table('articles')->where('id', $id)->delete();
-            Audit::log('article.deleted', $a['title']);
-            $this->toast(lang('Kb.toast.deleted'), 'bad');
+            if ($this->db->transComplete()) {
+                Audit::log('article.deleted', $a['title']);
+                $this->toast(lang('Kb.toast.deleted'), 'bad');
+            }
         }
 
         return redirect()->to('/app/kb');
