@@ -17,7 +17,9 @@ final class TicketHubHelperTest extends CIUnitTestCase
         helper('tickethub');
     }
 
-    /** Mon-Fri 09:00-17:00 UTC, with one holiday. */
+    /**
+     * Mon-Fri 09:00-17:00 UTC, with one holiday.
+     */
     private function calendar(): array
     {
         return th_bh_parse([
@@ -216,7 +218,9 @@ final class TicketHubHelperTest extends CIUnitTestCase
         $this->assertSame('—', th_rel(null));
     }
 
-    /** Refused before any DNS lookup or connection. */
+    /**
+     * Refused before any DNS lookup or connection.
+     */
     public function testOutboundGetRefusesPlainHttpAndInternalHosts(): void
     {
         $plain = th_outbound_get('http://idp.example.com/metadata', true);

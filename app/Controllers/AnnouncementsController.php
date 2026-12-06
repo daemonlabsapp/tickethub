@@ -2,9 +2,16 @@
 
 namespace App\Controllers;
 
+use App\Libraries\Audit;
+use DateTime;
+use DateTimeZone;
+use Throwable;
+
 class AnnouncementsController extends BaseController
 {
-    /** Announcements are org-wide (agents and portal), so posting is supervisory. */
+    /**
+     * Announcements are org-wide (agents and portal), so posting is supervisory.
+     */
     private function canPost(): bool
     {
         return in_array($this->me['role'] ?? '', ['Administrator', 'Supervisor'], true);
@@ -20,19 +27,22 @@ class AnnouncementsController extends BaseController
         if ($raw === '') {
             return null;
         }
+
         try {
-            $d = new \DateTime($raw, th_tz());
-        } catch (\Throwable) {
+            $d = new DateTime($raw, th_tz());
+        } catch (Throwable) {
             return null;
         }
         if (! str_contains($raw, ':')) {
             $d->setTime(23, 59, 59); // a bare date means "through the end of that day"
         }
 
-        return $d->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d H:i:s');
+        return $d->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d H:i:s');
     }
 
-    /** Validated title/body/level/expires_at from the post, or null with a toast. */
+    /**
+     * Validated title/body/level/expires_at from the post, or null with a toast.
+     */
     private function payload(): ?array
     {
         $p = $this->request->getPost();
@@ -49,8 +59,8 @@ class AnnouncementsController extends BaseController
         }
 
         return [
-            'title' => mb_substr(trim($p['title']), 0, 255), 'body' => trim($p['body']),
-            'level' => in_array($p['level'] ?? '', ['info', 'warn', 'alert'], true) ? $p['level'] : 'info',
+            'title'      => mb_substr(trim($p['title']), 0, 255), 'body' => trim($p['body']),
+            'level'      => in_array($p['level'] ?? '', ['info', 'warn', 'alert'], true) ? $p['level'] : 'info',
             'expires_at' => $expires,
         ];
     }
@@ -67,7 +77,7 @@ class AnnouncementsController extends BaseController
             return redirect()->back();
         }
         $this->db->table('announcements')->insert($data + [
-            'user_id' => $this->me['id'],
+            'user_id'    => $this->me['id'],
             'created_at' => date('Y-m-d H:i:s'),
         ]);
         $this->toast('Announcement posted');
@@ -92,7 +102,7 @@ class AnnouncementsController extends BaseController
             return redirect()->back();
         }
         $this->db->table('announcements')->where('id', $id)->update($data);
-        \App\Libraries\Audit::log('announcement.updated', $data['title']);
+        Audit::log('announcement.updated', $data['title']);
         $this->toast('Announcement updated');
 
         return redirect()->back();
@@ -107,7 +117,7 @@ class AnnouncementsController extends BaseController
         }
         $a = $this->db->table('announcements')->where('id', $id)->get()->getRowArray();
         $this->db->table('announcements')->where('id', $id)->delete();
-        \App\Libraries\Audit::log('announcement.deleted', $a['title'] ?? (string) $id);
+        Audit::log('announcement.deleted', $a['title'] ?? (string) $id);
         $this->toast('Announcement removed', 'bad');
 
         return redirect()->back();

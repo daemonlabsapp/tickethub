@@ -6,8 +6,8 @@ namespace App\Libraries;
 
 use CodeIgniter\Session\Handlers\ArrayHandler;
 use CodeIgniter\Session\Session;
-use Config\Session as SessionConfig;
 use Config\Services;
+use Config\Session as SessionConfig;
 
 /**
  * A session that lives only in memory for the current request: no PHP
@@ -23,7 +23,9 @@ use Config\Services;
  */
 final class StatelessSession extends Session
 {
-    /** Replaces the shared session service with a fresh in-memory one. */
+    /**
+     * Replaces the shared session service with a fresh in-memory one.
+     */
     public static function install(): self
     {
         $config  = config(SessionConfig::class);

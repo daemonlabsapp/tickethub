@@ -14,7 +14,9 @@ final class ReportRangeTest extends CIUnitTestCase
 {
     private DateTimeZone $tz;
 
-    /** 2026-12-05 15:00 UTC = 10:00 in Toronto (EST, UTC-5). */
+    /**
+     * 2026-12-05 15:00 UTC = 10:00 in Toronto (EST, UTC-5).
+     */
     private int $now;
 
     protected function setUp(): void
@@ -34,7 +36,7 @@ final class ReportRangeTest extends CIUnitTestCase
         return (new DateTimeImmutable($s, new DateTimeZone('UTC')))->getTimestamp();
     }
 
-    /* ------------------------------------------------------------ presets */
+    // ------------------------------------------------------------ presets
 
     public function testPresetsCountBackFromNowAndAreOpenEnded(): void
     {
@@ -61,7 +63,7 @@ final class ReportRangeTest extends CIUnitTestCase
         }
     }
 
-    /* -------------------------------------------------------- custom: ok */
+    // -------------------------------------------------------- custom: ok
 
     public function testCustomRangeIsLocalMidnightToEndOfToDay(): void
     {
@@ -116,7 +118,7 @@ final class ReportRangeTest extends CIUnitTestCase
         $this->assertSame('15 December 2025 to 10 January 2026', $this->q(['range' => 'custom', 'from' => '2025-12-15', 'to' => '2026-01-10'])->label());
     }
 
-    /* ------------------------------------------------------- custom: bad */
+    // ------------------------------------------------------- custom: bad
 
     public function testBadDatesFallBackToTheDefaultWithAnError(): void
     {
@@ -129,6 +131,7 @@ final class ReportRangeTest extends CIUnitTestCase
             ['1969-12-01', '1969-12-31'],   // before the epoch
             ['2026-03-01<script>', '2026-03-10'],
         ];
+
         foreach ($bad as [$from, $to]) {
             $r = $this->q(['range' => 'custom', 'from' => $from, 'to' => $to]);
             $this->assertFalse($r->isCustom(), $from . ' / ' . $to);
@@ -200,7 +203,7 @@ final class ReportRangeTest extends CIUnitTestCase
         $this->assertNull($clamped->error);
     }
 
-    /* ----------------------------------------------------------- buckets */
+    // ----------------------------------------------------------- buckets
 
     public function testBucketChoice(): void
     {
@@ -228,6 +231,7 @@ final class ReportRangeTest extends CIUnitTestCase
         $this->assertSame($r->end, $b[30]['end']);
         $this->assertSame('8 Mar', $b[7]['label']);
         $this->assertSame(23 * 3600, $b[7]['end'] - $b[7]['start'], 'the spring-forward day is 23 hours');
+
         for ($i = 1; $i < 31; $i++) {
             $this->assertSame($b[$i - 1]['end'], $b[$i]['start'], 'buckets are contiguous');
         }

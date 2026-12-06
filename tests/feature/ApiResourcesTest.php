@@ -36,7 +36,7 @@ final class ApiResourcesTest extends FeatureTestCase
         $this->requester = $this->token(7);
     }
 
-    /* ------------------------------------------------------------ paging */
+    // ------------------------------------------------------------ paging
 
     public function testListsArePaginatedWithTheDocumentedShape(): void
     {
@@ -60,7 +60,7 @@ final class ApiResourcesTest extends FeatureTestCase
         $this->assertSame([], $this->assertPage($this->api($this->admin)->get('api/users', ['page' => 99]), 99, 25, $total));
     }
 
-    /* ------------------------------------------------------------- users */
+    // ------------------------------------------------------------- users
 
     public function testRequesterTokenOnlySeesItself(): void
     {
@@ -134,7 +134,7 @@ final class ApiResourcesTest extends FeatureTestCase
         $this->api($this->requester)->get('api/me')->assertStatus(403);
     }
 
-    /* ----------------------------------------------------- organizations */
+    // ----------------------------------------------------- organizations
 
     public function testOrganizationsAreAgentReadAdminWrite(): void
     {
@@ -171,7 +171,7 @@ final class ApiResourcesTest extends FeatureTestCase
         $this->assertApiError($this->apiJson($this->requester)->patch('api/organizations/' . $mine, ['name' => 'Mine now']), 403, 'Only an Administrator token can update organizations');
     }
 
-    /* ---------------------------------------------------- knowledge base */
+    // ---------------------------------------------------- knowledge base
 
     public function testRequesterOnlySeesPublishedArticles(): void
     {
@@ -224,7 +224,7 @@ final class ApiResourcesTest extends FeatureTestCase
         $this->api($this->requester)->get('api/kb/articles/' . $id)->assertStatus(200);
     }
 
-    /* ------------------------------------------------------------ assets */
+    // ------------------------------------------------------------ assets
 
     public function testRequesterSeesOnlyAssetsAssignedToThem(): void
     {
@@ -265,7 +265,7 @@ final class ApiResourcesTest extends FeatureTestCase
         $this->assertApiError($this->apiJson($this->agent)->patch('api/assets/' . $asset['id'], []), 422, 'Nothing to change');
     }
 
-    /* ----------------------------------------------------------- changes */
+    // ----------------------------------------------------------- changes
 
     private function changeId(string $code): int
     {
@@ -334,7 +334,7 @@ final class ApiResourcesTest extends FeatureTestCase
         $this->assertApiError($this->apiJson($this->agent)->post('api/changes', ['title' => 'When?', 'window_at' => 'after lunch-ish']), 422, 'window_at is not a date');
     }
 
-    /* ---------------------------------------------------------- problems */
+    // ---------------------------------------------------------- problems
 
     public function testProblemsAreForAgentsOnly(): void
     {

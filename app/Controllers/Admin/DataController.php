@@ -7,12 +7,14 @@ use App\Controllers\BaseController;
 use App\Libraries\Audit;
 use App\Libraries\Settings;
 
-/** Admin → Data retention: saves the retention settings the cron command reads. */
+/**
+ * Admin → Data retention: saves the retention settings the cron command reads.
+ */
 class DataController extends BaseController
 {
     public function save()
     {
-        $p = $this->request->getPost();
+        $p    = $this->request->getPost();
         $days = static fn ($v) => (string) max(0, min(3650, (int) $v));
         Settings::saveMany([
             'retention_closed_days'           => $days($p['retention_closed_days'] ?? 0),

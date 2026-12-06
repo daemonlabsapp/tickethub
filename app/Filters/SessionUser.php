@@ -2,6 +2,8 @@
 
 namespace App\Filters;
 
+use App\Libraries\StatelessSession;
+
 /**
  * The signed-in user's role and active flag, read fresh from the database.
  *
@@ -14,7 +16,9 @@ namespace App\Filters;
  */
 final class SessionUser
 {
-    /** @return array{id:int, role:string}|null null when nobody valid is signed in (session cleared). */
+    /**
+     * @return array{id:int, role:string}|null null when nobody valid is signed in (session cleared).
+     */
     public static function resolve(): ?array
     {
         $session = session();
@@ -24,7 +28,7 @@ final class SessionUser
 
             return null;
         }
-        $uid     = (int) $session->get('user_id');
+        $uid = (int) $session->get('user_id');
         if ($uid <= 0) {
             return null;
         }
@@ -46,9 +50,11 @@ final class SessionUser
      * request and must never authenticate a browser (API requests now use an
      * in-memory App\Libraries\StatelessSession, so this only catches sessions
      * leaked before that fix, or anything that regresses it).
+     *
+     * @param mixed $session
      */
     public static function isLeakedApiSession($session): bool
     {
-        return $session->get('api_token') !== null && ! $session instanceof \App\Libraries\StatelessSession;
+        return $session->get('api_token') !== null && ! $session instanceof StatelessSession;
     }
 }

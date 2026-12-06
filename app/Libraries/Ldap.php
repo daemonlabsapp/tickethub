@@ -2,6 +2,10 @@
 
 namespace App\Libraries;
 
+use LDAP\Connection;
+use RuntimeException;
+use Throwable;
+
 /**
  * LDAP / Active Directory sign-in. Service-account bind → search for the user
  * → bind as the user with the submitted password → read profile attributes and
@@ -22,7 +26,9 @@ class Ldap
         return self::available() && Settings::get('ldap_enabled') === '1' && Settings::get('ldap_host') !== '';
     }
 
-    /** Attribute names as configured, with sensible AD defaults. */
+    /**
+     * Attribute names as configured, with sensible AD defaults.
+     */
     public static function attrs(): array
     {
         $pick = static fn (string $key, string $default) => strtolower(trim(Settings::get($key))) ?: $default;
@@ -39,41 +45,45 @@ class Ldap
     /**
      * Open a connection and bind with the service account.
      *
-     * @return resource|\LDAP\Connection
+     * @return Connection|resource
      */
     private static function connect()
     {
         if (! self::available()) {
-            throw new \RuntimeException('The php-ldap extension is not installed on this server.');
+            throw new RuntimeException('The php-ldap extension is not installed on this server.');
         }
         $host = trim(Settings::get('ldap_host'));
         $enc  = Settings::get('ldap_encryption', 'none');
         $port = (int) Settings::get('ldap_port') ?: ($enc === 'ldaps' ? 636 : 389);
         if ($host === '') {
-            throw new \RuntimeException('No LDAP host configured.');
+            throw new RuntimeException('No LDAP host configured.');
         }
-        $uri = ($enc === 'ldaps' ? 'ldaps://' : 'ldap://') . $host . ':' . $port;
+        $uri  = ($enc === 'ldaps' ? 'ldaps://' : 'ldap://') . $host . ':' . $port;
         $conn = @ldap_connect($uri);
         if (! $conn) {
-            throw new \RuntimeException('Could not parse the LDAP URI ' . $uri . '.');
+            throw new RuntimeException('Could not parse the LDAP URI ' . $uri . '.');
         }
         ldap_set_option($conn, LDAP_OPT_PROTOCOL_VERSION, 3);
         ldap_set_option($conn, LDAP_OPT_REFERRALS, 0);
         ldap_set_option($conn, LDAP_OPT_NETWORK_TIMEOUT, 5);
         if ($enc === 'starttls' && ! @ldap_start_tls($conn)) {
-            throw new \RuntimeException('StartTLS failed: ' . ldap_error($conn));
+            throw new RuntimeException('StartTLS failed: ' . ldap_error($conn));
         }
         $bindDn = trim(Settings::get('ldap_bind_dn'));
         $bindPw = Settings::get('ldap_bind_password');
-        $ok = $bindDn === '' ? @ldap_bind($conn) : @ldap_bind($conn, $bindDn, $bindPw);
+        $ok     = $bindDn === '' ? @ldap_bind($conn) : @ldap_bind($conn, $bindDn, $bindPw);
         if (! $ok) {
-            throw new \RuntimeException('Service account bind failed: ' . ldap_error($conn));
+            throw new RuntimeException('Service account bind failed: ' . ldap_error($conn));
         }
 
         return $conn;
     }
 
-    /** Look up a user's entry by login; null when not found. */
+    /**
+     * Look up a user's entry by login; null when not found.
+     *
+     * @param mixed $conn
+     */
     private static function find($conn, string $login): ?array
     {
         $filter = trim(Settings::get('ldap_user_filter')) ?: self::DEFAULT_FILTER;
@@ -82,13 +92,13 @@ class Ldap
         $base   = trim(Settings::get('ldap_base_dn'));
         $result = @ldap_search($conn, $base, $filter, $attrs, 0, 2);
         if (! $result) {
-            throw new \RuntimeException('Search failed: ' . ldap_error($conn));
+            throw new RuntimeException('Search failed: ' . ldap_error($conn));
         }
         $entries = ldap_get_entries($conn, $result);
         if (! $entries || (int) $entries['count'] !== 1) {
             return null; // none, or ambiguous
         }
-        $e = $entries[0];
+        $e   = $entries[0];
         $get = static function (string $attr) use ($e): string {
             $attr = strtolower($attr);
 
@@ -142,7 +152,9 @@ class Ldap
         }
     }
 
-    /** "Test connection" for the admin tab: binds and runs a one-entry search. */
+    /**
+     * "Test connection" for the admin tab: binds and runs a one-entry search.
+     */
     public static function test(): array
     {
         if (! self::available()) {
@@ -162,7 +174,7 @@ class Ldap
             @ldap_unbind($conn);
 
             return ['ok' => true, 'message' => 'Connected and bound; the base DN is readable.'];
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             return ['ok' => false, 'message' => $e->getMessage()];
         }
     }

@@ -10,7 +10,9 @@ use App\Libraries\Totp;
 
 class AccountController extends BaseController
 {
-    /** Forced first-run password change (see App\Filters\MustChangePassword). */
+    /**
+     * Forced first-run password change (see App\Filters\MustChangePassword).
+     */
     public function newPassword()
     {
         if (! $this->me) {
@@ -44,7 +46,7 @@ class AccountController extends BaseController
         } else {
             PasswordFailures::clear($this->me['email']);
             $this->db->table('users')->where('id', $this->me['id'])->update([
-                'password_hash' => password_hash($new, PASSWORD_DEFAULT),
+                'password_hash'        => password_hash($new, PASSWORD_DEFAULT),
                 'must_change_password' => 0,
             ]);
             // A password change must evict remembered devices and stale sessions,
@@ -61,13 +63,15 @@ class AccountController extends BaseController
         return redirect()->back();
     }
 
-    /** Shown when the account's password-failure cap (see PasswordFailures) is reached. */
+    /**
+     * Shown when the account's password-failure cap (see PasswordFailures) is reached.
+     */
     public static function passwordPausedMessage(): string
     {
         return lang('Account.toast.paused', [PasswordFailures::lockMinutes()]);
     }
 
-    /* ---------- shared bits for the account pages ---------- */
+    // ---------- shared bits for the account pages ----------
 
     /**
      * Account pages render inside whichever shell the person normally uses:
@@ -83,7 +87,9 @@ class AccountController extends BaseController
         return ['me' => $this->me, 'portalOpenCount' => $open, 'users' => $this->users(), 'layout' => 'layouts/portal', 'title' => $title, 'pnav' => 'account'];
     }
 
-    /** Is this account in scope of the admin's "2FA required" policy? */
+    /**
+     * Is this account in scope of the admin's "2FA required" policy?
+     */
     public static function mfaRequiredFor(array $user): bool
     {
         $policy = Settings::get('mfa_required_roles', 'none');
@@ -97,7 +103,7 @@ class AccountController extends BaseController
         return false;
     }
 
-    /* ---------- two-factor authentication ---------- */
+    // ---------- two-factor authentication ----------
 
     public function security()
     {
@@ -118,13 +124,17 @@ class AccountController extends BaseController
         ]);
     }
 
-    /** SSO/LDAP accounts hold a random password nobody knows; confirm those with a TOTP code instead. */
+    /**
+     * SSO/LDAP accounts hold a random password nobody knows; confirm those with a TOTP code instead.
+     */
     private function hasLocalPassword(): bool
     {
         return in_array($this->me['auth_provider'] ?? 'local', ['local', '', null], true);
     }
 
-    /** Step 1: mint a secret and show the QR. Nothing is saved until a code verifies. */
+    /**
+     * Step 1: mint a secret and show the QR. Nothing is saved until a code verifies.
+     */
     public function securityEnrol()
     {
         if (! empty($this->me['totp_enabled_at'])) {
@@ -137,7 +147,9 @@ class AccountController extends BaseController
         return redirect()->to('/account/security');
     }
 
-    /** Step 2: a correct code from the app proves the secret was captured; enable it. */
+    /**
+     * Step 2: a correct code from the app proves the secret was captured; enable it.
+     */
     public function securityEnable()
     {
         $secret = (string) $this->session->get('totp_pending_secret');
@@ -245,7 +257,7 @@ class AccountController extends BaseController
         return false;
     }
 
-    /* ---------- notification preferences ---------- */
+    // ---------- notification preferences ----------
 
     public function notifications()
     {
@@ -261,6 +273,7 @@ class AccountController extends BaseController
     {
         $posted = (array) ($this->request->getPost('pref') ?? []);
         $prefs  = [];
+
         foreach (array_keys(NotificationPrefs::triggers()) as $trigger) {
             $prefs[$trigger] = [
                 'email'  => ! empty($posted[$trigger]['email']),

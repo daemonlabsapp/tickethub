@@ -72,7 +72,7 @@ final class MimeMessageTest extends CIUnitTestCase
     public function testMixedWithAttachmentsInEveryCommonShape(): void
     {
         $pdf = "%PDF-1.4\n\x00\xFF binary";
-        $m = MimeMessage::parse(self::crlf(<<<EML
+        $m   = MimeMessage::parse(self::crlf(<<<EML
             From: "Doe, Jane" <jane@example.com>
             Subject: Report
             Content-Type: multipart/mixed; boundary="outer"
@@ -116,12 +116,15 @@ final class MimeMessageTest extends CIUnitTestCase
 
         $this->assertSame(['email' => 'jane@example.com', 'name' => 'Doe, Jane'], $m->from());
         $this->assertSame('Voilà le rapport.', $m->text);
-        $this->assertSame(['résumé final.pdf', 'photo.png', 'very-long-notes.txt'], array_column($m->attachments, 'name'),
-            'Apple Mail sends attached images as inline-with-a-filename: still files');
+        $this->assertSame(
+            ['résumé final.pdf', 'photo.png', 'very-long-notes.txt'],
+            array_column($m->attachments, 'name'),
+            'Apple Mail sends attached images as inline-with-a-filename: still files',
+        );
         $this->assertSame($pdf, $m->attachments[0]['bytes']);
         $this->assertSame('application/pdf', $m->attachments[0]['type']);
         $this->assertSame("\x89PNG\r\n\x1A\n", $m->attachments[1]['bytes']);
-        $this->assertSame("line one", rtrim($m->attachments[2]['bytes']));
+        $this->assertSame('line one', rtrim($m->attachments[2]['bytes']));
     }
 
     public function testImagesEmbeddedInHtmlAreNotAttachments(): void
@@ -188,8 +191,9 @@ final class MimeMessageTest extends CIUnitTestCase
     public function testHostileStructureIsCappedNotFatal(): void
     {
         // Deep nesting.
-        $raw = "From: a@example.com\nContent-Type: multipart/mixed; boundary=\"b0\"\n\n";
+        $raw   = "From: a@example.com\nContent-Type: multipart/mixed; boundary=\"b0\"\n\n";
         $close = '';
+
         for ($i = 0; $i < 50; $i++) {
             $raw .= "--b{$i}\nContent-Type: multipart/mixed; boundary=\"b" . ($i + 1) . "\"\n\n";
             $close = "--b{$i}--\n" . $close;
@@ -201,6 +205,7 @@ final class MimeMessageTest extends CIUnitTestCase
 
         // Thousands of parts.
         $raw = "From: a@example.com\nContent-Type: multipart/mixed; boundary=\"x\"\n\n";
+
         for ($i = 0; $i < 5000; $i++) {
             $raw .= "--x\nContent-Type: application/octet-stream\nContent-Disposition: attachment; filename=\"f{$i}.bin\"\n\nz\n";
         }
@@ -209,6 +214,7 @@ final class MimeMessageTest extends CIUnitTestCase
 
         // A chain of attached messages is not followed.
         $inner = "From: c@example.com\nSubject: in\n\nx\n";
+
         for ($i = 0; $i < 200; $i++) {
             $inner = "From: c@example.com\nSubject: level{$i}\nContent-Type: message/rfc822\n\n" . $inner;
         }

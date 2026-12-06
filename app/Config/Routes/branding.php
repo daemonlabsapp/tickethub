@@ -1,10 +1,12 @@
 <?php
 
+use CodeIgniter\Router\RouteCollection;
+
 /**
  * Branding module routes: the public logo/favicon and the admin Branding tab
  * actions (the GET of the tab is served by AdminController as a plug-in tab).
  *
- * @var \CodeIgniter\Router\RouteCollection $routes
+ * @var RouteCollection $routes
  */
 
 // Public: the sign-in page shows the logo before anyone is signed in.

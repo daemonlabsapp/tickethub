@@ -5,6 +5,8 @@ namespace App\Libraries;
 use App\Libraries\Mail\ImapClient;
 use App\Libraries\Mail\ImapException;
 use App\Libraries\Mail\MimeMessage;
+use Closure;
+use Throwable;
 
 /**
  * Polls any IMAP mailbox (Gmail, Fastmail, Dovecot, Exchange with IMAP on…)
@@ -19,11 +21,15 @@ class ImapMail
 {
     public const ENCRYPTIONS = ['ssl' => 'SSL/TLS', 'starttls' => 'STARTTLS', 'none' => 'None (this machine only)'];
 
-    /** Headers intake reads: threading, the auto-reply loop guard, sender verification. */
+    /**
+     * Headers intake reads: threading, the auto-reply loop guard, sender verification.
+     */
     private const HEADERS = ['auto-submitted', 'x-auto-response-suppress', 'precedence', 'x-autoreply', 'x-autorespond'];
 
-    /** Builds the client; replaced in tests. */
-    public static ?\Closure $connector = null;
+    /**
+     * Builds the client; replaced in tests.
+     */
+    public static ?Closure $connector = null;
 
     public static function configured(): bool
     {
@@ -47,7 +53,7 @@ class ImapMail
         if (! is_dir(dirname($lockPath))) {
             @mkdir(dirname($lockPath), 0775, true);
         }
-        $lock = @fopen($lockPath, 'c');
+        $lock = @fopen($lockPath, 'cb');
         if ($lock && ! flock($lock, LOCK_EX | LOCK_NB)) {
             fclose($lock);
 
@@ -68,7 +74,9 @@ class ImapMail
         }
     }
 
-    /** Connect, sign in and open the folder, then log out: for Admin → "Test connection". */
+    /**
+     * Connect, sign in and open the folder, then log out: for Admin → "Test connection".
+     */
     public static function test(): string
     {
         if (Settings::get('imap_host') === '' || Settings::get('imap_username') === '' || Settings::get('imap_password') === '') {
@@ -98,8 +106,8 @@ class ImapMail
             return (self::$connector)();
         }
         $encryption = Settings::get('imap_encryption') ?: 'ssl';
-        $port = (int) (Settings::get('imap_port') ?: ($encryption === 'ssl' ? 993 : 143));
-        $client = ImapClient::connect(Settings::get('imap_host'), $port, $encryption);
+        $port       = (int) (Settings::get('imap_port') ?: ($encryption === 'ssl' ? 993 : 143));
+        $client     = ImapClient::connect(Settings::get('imap_host'), $port, $encryption);
         $client->login(Settings::get('imap_username'), Settings::get('imap_password'));
 
         return $client;
@@ -118,6 +126,7 @@ class ImapMail
             $sizes   = $client->sizes($uids);
             $intake  = new TicketIntake();
             $actions = [];
+
             foreach ($uids as $uid) {
                 $size = $sizes[$uid] ?? 0;
                 if ($size > ImapClient::MAX_MESSAGE_BYTES) {
@@ -131,7 +140,7 @@ class ImapMail
 
                 try {
                     $actions[] = self::ingest($intake, $raw);
-                } catch (\Throwable $e) {
+                } catch (Throwable $e) {
                     // Left unseen so it is tried again; the rest of the batch goes on.
                     log_message('error', 'IMAP message {uid} could not be filed: {msg}', ['uid' => $uid, 'msg' => $e->getMessage()]);
                     $actions[] = 'Could not file a message (' . $e->getMessage() . ') — left unread; it is retried on the next poll.';
@@ -147,7 +156,9 @@ class ImapMail
         }
     }
 
-    /** File one raw message; returns its action line. */
+    /**
+     * File one raw message; returns its action line.
+     */
     public static function ingest(TicketIntake $intake, string $raw): string
     {
         TicketIntake::takeRefusedAttachments(); // nothing left over from a message that failed
@@ -158,6 +169,7 @@ class ImapMail
         $count = 0;
         $fetch = static function () use ($msg, &$count) {
             $out = [];
+
             foreach ($msg->attachments as $a) {
                 $name = UploadName::clean($a['name'], 'attachment');
                 if ($stored = TicketIntake::storeRawAttachment($name, $a['bytes'])) {
@@ -177,8 +189,8 @@ class ImapMail
             'headers'     => self::headerMap($msg),
             'source'      => 'imap',
             // The other recipients: a NEW ticket copies them (TicketCc::forIntake).
-            'to'          => $msg->rawHeaders('to'),
-            'cc'          => $msg->rawHeaders('cc'),
+            'to' => $msg->rawHeaders('to'),
+            'cc' => $msg->rawHeaders('cc'),
         ]);
 
         return $result['ok']
@@ -197,6 +209,7 @@ class ImapMail
     public static function headerMap(MimeMessage $msg, ?string $trustedServer = null): array
     {
         $out = [];
+
         foreach (self::HEADERS as $name) {
             $v = $msg->rawHeader($name);
             if ($v !== null) {
@@ -217,7 +230,9 @@ class ImapMail
         return $out;
     }
 
-    /** The authserv-id an Authentication-Results header starts with (RFC 8601 §2.2). */
+    /**
+     * The authserv-id an Authentication-Results header starts with (RFC 8601 §2.2).
+     */
     public static function authservId(string $value): string
     {
         $value = ltrim((string) preg_replace('/^\s*(\([^()]*\)\s*)*/', '', $value));

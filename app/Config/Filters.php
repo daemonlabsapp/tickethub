@@ -2,6 +2,15 @@
 
 namespace Config;
 
+use App\Filters\AdminAuth;
+use App\Filters\AgentAuth;
+use App\Filters\ApiAuth;
+use App\Filters\Locale;
+use App\Filters\MfaRequired;
+use App\Filters\MustChangePassword;
+use App\Filters\PortalAuth;
+use App\Filters\SecurityHeaders;
+use App\Filters\SessionEpoch;
 use CodeIgniter\Config\Filters as BaseFilters;
 use CodeIgniter\Filters\Cors;
 use CodeIgniter\Filters\CSRF;
@@ -25,15 +34,15 @@ class Filters extends BaseFilters
      * or [filter_name => [classname1, classname2, ...]]
      */
     public array $aliases = [
-        'agentAuth'     => \App\Filters\AgentAuth::class,
-        'portalAuth'    => \App\Filters\PortalAuth::class,
-        'adminAuth'     => \App\Filters\AdminAuth::class,
-        'apiAuth'       => \App\Filters\ApiAuth::class,
-        'mustChangePw'  => \App\Filters\MustChangePassword::class,
-        'sessionEpoch'  => \App\Filters\SessionEpoch::class,
-        'locale'        => \App\Filters\Locale::class,
-        'mfaRequired'   => \App\Filters\MfaRequired::class,
-        'appHeaders'    => \App\Filters\SecurityHeaders::class,
+        'agentAuth'     => AgentAuth::class,
+        'portalAuth'    => PortalAuth::class,
+        'adminAuth'     => AdminAuth::class,
+        'apiAuth'       => ApiAuth::class,
+        'mustChangePw'  => MustChangePassword::class,
+        'sessionEpoch'  => SessionEpoch::class,
+        'locale'        => Locale::class,
+        'mfaRequired'   => MfaRequired::class,
+        'appHeaders'    => SecurityHeaders::class,
         'csrf'          => CSRF::class,
         'toolbar'       => DebugToolbar::class,
         'honeypot'      => Honeypot::class,

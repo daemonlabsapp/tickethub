@@ -83,7 +83,7 @@ service('autoloader')->addNamespace('Tests\Support', __DIR__);
     }
 
     foreach ($settings as $key => $value) {
-        $name = 'database.tests.' . $key;
+        $name  = 'database.tests.' . $key;
         $value = (string) $value;
         putenv($name . '=' . $value);
         $_ENV[$name]    = $value;

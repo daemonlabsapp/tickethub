@@ -45,7 +45,8 @@ final class OutboundUrlGuardTest extends CIUnitTestCase
     public function testOnlyHttpAndHttpsAreAllowed(): void
     {
         $this->refused('file:///etc/passwd');
-        foreach (['file://93.184.216.34/etc/passwd', 'gopher://93.184.216.34/','ftp://93.184.216.34/x', 'dict://93.184.216.34:11211/'] as $url) {
+
+        foreach (['file://93.184.216.34/etc/passwd', 'gopher://93.184.216.34/', 'ftp://93.184.216.34/x', 'dict://93.184.216.34:11211/'] as $url) {
             $this->assertSame('Only http and https URLs are allowed.', $this->refused($url));
             $this->assertSame('Only http and https URLs are allowed.', th_outbound_url_error($url));
         }
@@ -66,11 +67,13 @@ final class OutboundUrlGuardTest extends CIUnitTestCase
             'http://169.254.169.254/latest/meta-data/', 'http://[fe80::1]/', 'http://[fd00:ec2::254]/',
             'http://[::ffff:169.254.169.254]/', 'http://[::ffff:127.0.0.1]/',
         ];
+
         foreach ([false, true] as $allowPrivate) {
             if ($allowPrivate) {
                 // The admin switch for private networks never opens these.
                 $this->allowPrivate();
             }
+
             foreach ($urls as $url) {
                 $this->assertSame('That address (loopback, link-local or cloud metadata) is not allowed.', $this->refused($url));
             }
@@ -80,11 +83,13 @@ final class OutboundUrlGuardTest extends CIUnitTestCase
     public function testPrivateRangesAreRefusedUntilAnAdministratorAllowsThem(): void
     {
         $urls = ['http://10.0.0.5/hook', 'https://172.16.4.1/', 'http://192.168.1.10:8080/', 'http://100.64.0.1/', 'http://[fd12:3456::1]/'];
+
         foreach ($urls as $url) {
             $this->assertStringStartsWith('That address is on a private or reserved network.', $this->refused($url));
         }
 
         $this->allowPrivate();
+
         foreach ($urls as $url) {
             $this->assertNotNull(th_outbound_resolve($url), $url . ' is allowed once private networks are');
         }
@@ -125,6 +130,7 @@ final class OutboundUrlGuardTest extends CIUnitTestCase
         $this->allowPrivate();
 
         $leaks = [];
+
         foreach ([
             'http://[::ffff:7f00:1]:8081/',             // IPv4-mapped loopback, hex
             'http://[::ffff:a9fe:a9fe]/latest/meta-data/', // IPv4-mapped metadata, hex

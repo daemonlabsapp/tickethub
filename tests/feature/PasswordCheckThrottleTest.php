@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Controllers\AccountController;
 use App\Libraries\PasswordFailures;
 use Tests\Support\FeatureTestCase;
 
@@ -52,7 +53,7 @@ final class PasswordCheckThrottleTest extends FeatureTestCase
         ], $this->sessionFor((int) $agent['id']));
 
         $result->assertRedirect();
-        $result->assertSessionHas('toast', ['msg' => \App\Controllers\AccountController::passwordPausedMessage(), 'kind' => 'warn']);
+        $result->assertSessionHas('toast', ['msg' => AccountController::passwordPausedMessage(), 'kind' => 'warn']);
         $this->assertSame($before, $this->hash((int) $agent['id']), 'password must not change while paused');
         $this->assertSame(1, $this->db->table('audit_log')->where('action', 'password.change_paused')->countAllResults());
     }

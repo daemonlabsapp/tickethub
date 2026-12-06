@@ -2,7 +2,9 @@
 
 namespace App\Controllers\Api;
 
-/** GET api/me — who this token acts as. */
+/**
+ * GET api/me — who this token acts as.
+ */
 class MeApiController extends ApiController
 {
     public function show()

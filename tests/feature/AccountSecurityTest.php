@@ -16,8 +16,8 @@ use Tests\Support\FeatureTestCase;
  */
 final class AccountSecurityTest extends FeatureTestCase
 {
-    private const ADMIN_EMAIL = 'maya.ortiz@tickethub.co';
-    private const AGENT_EMAIL = 'devin.park@tickethub.co';
+    private const ADMIN_EMAIL     = 'maya.ortiz@tickethub.co';
+    private const AGENT_EMAIL     = 'devin.park@tickethub.co';
     private const REQUESTER_EMAIL = 'jordan.whitfield@tickethub.co';
 
     private function epoch(int $userId): int
@@ -29,7 +29,7 @@ final class AccountSecurityTest extends FeatureTestCase
     {
         $this->db->table('users')->where('id', $userId)->update([
             'remember_selector' => 'sel' . $userId, 'remember_validator' => hash('sha256', 'v'),
-            'remember_expires' => date('Y-m-d H:i:s', time() + 86400),
+            'remember_expires'  => date('Y-m-d H:i:s', time() + 86400),
         ]);
     }
 
@@ -91,8 +91,8 @@ final class AccountSecurityTest extends FeatureTestCase
         $admin = $this->userByEmail(self::ADMIN_EMAIL);
         $now   = date('Y-m-d H:i:s');
         $this->db->table('users')->insert([
-            'name' => 'Second Admin', 'email' => 'second.admin@tickethub.co', 'password_hash' => 'x',
-            'role' => 'Administrator', 'title' => 'Admin', 'color' => 'brand', 'active' => 1,
+            'name'       => 'Second Admin', 'email' => 'second.admin@tickethub.co', 'password_hash' => 'x',
+            'role'       => 'Administrator', 'title' => 'Admin', 'color' => 'brand', 'active' => 1,
             'created_at' => $now, 'updated_at' => $now,
         ]);
         $other   = (int) $this->db->insertID();
@@ -115,6 +115,7 @@ final class AccountSecurityTest extends FeatureTestCase
         $ticket    = $this->db->table('tickets')->where('requester_id', $requester['id'])->get()->getRowArray();
         $this->assertNotNull($ticket, 'seed has no ticket for the requester');
         $now = date('Y-m-d H:i:s');
+
         foreach (['Assigned to Devin Park by routing rule "VPN"', 'Status changed to Open'] as $body) {
             $this->db->table('ticket_messages')->insert([
                 'ticket_id' => $ticket['id'], 'kind' => 'system', 'user_id' => null, 'body' => $body, 'attachments' => '[]', 'created_at' => $now,

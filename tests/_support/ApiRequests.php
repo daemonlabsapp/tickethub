@@ -16,12 +16,14 @@ use CodeIgniter\Test\TestResponse;
  */
 trait ApiRequests
 {
-    /** Issue a token for a user; only its sha256 is stored, as the admin UI does. */
+    /**
+     * Issue a token for a user; only its sha256 is stored, as the admin UI does.
+     */
     protected function token(int $userId, ?string $expiresAt = null): string
     {
         $plain = bin2hex(random_bytes(32));
         $this->db->table('api_tokens')->insert([
-            'user_id' => $userId, 'name' => 'phpunit-' . $userId, 'token_hash' => hash('sha256', $plain),
+            'user_id'    => $userId, 'name' => 'phpunit-' . $userId, 'token_hash' => hash('sha256', $plain),
             'expires_at' => $expiresAt, 'created_at' => date('Y-m-d H:i:s'),
         ]);
 
@@ -51,18 +53,23 @@ trait ApiRequests
         return $decoded;
     }
 
-    /** Status and the {error: "..."} message in one go. */
+    /**
+     * Status and the {error: "..."} message in one go.
+     */
     protected function assertApiError(TestResponse $result, int $status, string $message): void
     {
         $result->assertStatus($status);
         $this->assertSame($message, $this->body($result)['error'] ?? null);
     }
 
-    /** Every list endpoint answers {data, page, per_page, total}. */
+    /**
+     * Every list endpoint answers {data, page, per_page, total}.
+     */
     protected function assertPage(TestResponse $result, int $page, int $perPage, int $total): array
     {
         $result->assertStatus(200);
         $body = $this->body($result);
+
         foreach (['data', 'page', 'per_page', 'total'] as $key) {
             $this->assertArrayHasKey($key, $body);
         }

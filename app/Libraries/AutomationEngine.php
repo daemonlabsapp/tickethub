@@ -2,6 +2,9 @@
 
 namespace App\Libraries;
 
+use RuntimeException;
+use Throwable;
+
 /**
  * Executes structured automation rules.
  *
@@ -36,9 +39,11 @@ class AutomationEngine
         helper('tickethub');
     }
 
-    /* ---------- entry points ---------- */
+    // ---------- entry points ----------
 
-    /** Cron pass: evaluate all "Time is reached" rules. Returns action lines. */
+    /**
+     * Cron pass: evaluate all "Time is reached" rules. Returns action lines.
+     */
     public function run(): array
     {
         $out   = [];
@@ -61,7 +66,7 @@ class AutomationEngine
             // One query per rule, not one per (rule, ticket).
             $ran = array_fill_keys(array_map('intval', array_column(
                 $this->db->table('automation_runs')->select('ticket_id')->where('rule_id', (int) $rule['id'])->get()->getResultArray(),
-                'ticket_id'
+                'ticket_id',
             )), true);
 
             foreach ($pool as $t) {
@@ -72,16 +77,18 @@ class AutomationEngine
                     continue;
                 }
                 $summary = $this->execute($rule, $t);
+
                 try {
                     $this->db->table('automation_runs')->insert([
                         'rule_id' => $rule['id'], 'ticket_id' => $t['id'], 'created_at' => date('Y-m-d H:i:s'),
                     ]);
-                } catch (\Throwable $e) {
+                } catch (Throwable $e) {
                     // A concurrent pass got here first; the unique key did its job.
                 }
+
                 try {
                     $this->dispatchWebhooks('Time is reached', (int) $t['id'], $this->watchesSla($rule) ? ['ticket.sla_warning'] : []);
-                } catch (\Throwable $e) {
+                } catch (Throwable $e) {
                     log_message('error', 'Webhook dispatch failed: {msg}', ['msg' => $e->getMessage()]);
                 }
                 $out[] = $t['code'] . ' — "' . $rule['name'] . '": ' . $summary;
@@ -91,7 +98,9 @@ class AutomationEngine
         return $out;
     }
 
-    /** Is this time rule an SLA warning, i.e. does it test "% of SLA used"? */
+    /**
+     * Is this time rule an SLA warning, i.e. does it test "% of SLA used"?
+     */
     private function watchesSla(array $rule): bool
     {
         foreach (json_decode($rule['conditions'] ?? '[]', true) ?: [] as $c) {
@@ -129,11 +138,14 @@ class AutomationEngine
         return false;
     }
 
-    /** Event pass for one ticket (Ticket is created / Ticket is updated). */
+    /**
+     * Event pass for one ticket (Ticket is created / Ticket is updated).
+     */
     public function event(string $trigger, int $ticketId): array
     {
         $out   = [];
         $rules = $this->db->table('automations')->where('active', 1)->where('when_event', $trigger)->get()->getResultArray();
+
         foreach ($rules as $rule) {
             // Re-read inside the loop so later rules see earlier rules' changes.
             $t = $this->db->table('tickets')->where('id', $ticketId)->get()->getRowArray();
@@ -147,7 +159,7 @@ class AutomationEngine
         // Wrapped so a webhook problem never breaks the action that fired it.
         try {
             $this->dispatchWebhooks($trigger, $ticketId);
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             log_message('error', 'Webhook dispatch failed: {msg}', ['msg' => $e->getMessage()]);
         }
 
@@ -170,6 +182,7 @@ class AutomationEngine
         $base    = Webhooks::normalize($trigger);
         $payload = ['ticket' => Webhooks::ticketPayload($t)];
         Webhooks::dispatch($base, $payload);
+
         foreach ($also as $event) {
             Webhooks::dispatch($event, $payload);
         }
@@ -186,6 +199,7 @@ class AutomationEngine
         $extra  = [];
         $recent = $this->db->table('ticket_messages')->where('ticket_id', $ticketId)
             ->where('created_at >=', $since)->orderBy('id')->get()->getResultArray();
+
         foreach ($recent as $m) {
             $body = (string) $m['body'];
             if ($m['kind'] === 'reply') {
@@ -201,7 +215,7 @@ class AutomationEngine
                     $extra[] = 'ticket.closed';
                 } elseif (preg_match('/^(Assigned to|Auto-assigned to|Claimed by)|\bassigned to\b/i', $body) && ! empty($t['agent_id'])) {
                     $extra[] = 'ticket.assigned';
-                } elseif (stripos($body, 'escalat') !== false && (int) $t['escalated'] === 1) {
+                } elseif (str_contains(strtolower($body), strtolower('escalat')) && (int) $t['escalated'] === 1) {
                     $extra[] = 'ticket.escalated';
                 }
             }
@@ -209,6 +223,7 @@ class AutomationEngine
         if (! $recent && $t['status'] === 'Resolved' && ! empty($t['resolved_at']) && $t['resolved_at'] >= $since) {
             $extra[] = 'ticket.resolved'; // resolved without a note (e.g. an automation)
         }
+
         foreach (array_unique($extra) as $event) {
             if (! Webhooks::recentlySent($event, $t['code'])) {
                 Webhooks::dispatch($event, $payload);
@@ -233,11 +248,11 @@ class AutomationEngine
         }
 
         $payload = [
-            'event'     => 'automation',
-            'ticket'    => [
-                'code' => $t['code'], 'subject' => $t['subject'], 'status' => $t['status'],
+            'event'  => 'automation',
+            'ticket' => [
+                'code'     => $t['code'], 'subject' => $t['subject'], 'status' => $t['status'],
                 'priority' => $t['priority'], 'type' => $t['type'], 'category' => $t['category'],
-                'url' => site_url('app/tickets/' . $t['code']),
+                'url'      => site_url('app/tickets/' . $t['code']),
             ],
             'requester' => ['name' => $requester['name'] ?? null, 'email' => $requester['email'] ?? null],
             'agent'     => $agent ? ['name' => $agent['name'], 'email' => $agent['email']] : null,
@@ -250,21 +265,21 @@ class AutomationEngine
                 'User-Agent'   => 'TicketHub-Automation/1.0',
             ], 5);
             if ($res['status'] === null) {
-                throw new \RuntimeException((string) $res['error']);
+                throw new RuntimeException((string) $res['error']);
             }
             $code = $res['status'];
 
             return $code >= 200 && $code < 300
                 ? 'webhook delivered (' . $code . ')'
                 : 'webhook rejected (HTTP ' . $code . ')';
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             log_message('error', 'Webhook to {url} failed: {msg}', ['url' => $url, 'msg' => $e->getMessage()]);
 
             return 'webhook failed (' . mb_substr($e->getMessage(), 0, 60) . ')';
         }
     }
 
-    /* ---------- condition evaluation ---------- */
+    // ---------- condition evaluation ----------
 
     private function matches(array $rule, array $t): bool
     {
@@ -279,14 +294,19 @@ class AutomationEngine
         return true; // no conditions = match everything
     }
 
-    private function fieldValue(string $field, array $t): string|float|null
+    private function fieldValue(string $field, array $t): float|string|null
     {
         switch ($field) {
             case 'subject':   return $t['subject'];
+
             case 'category':  return $t['category'];
+
             case 'priority':  return $t['priority'];
+
             case 'status':    return $t['status'];
+
             case 'type':      return $t['type'];
+
             case 'source':    return $t['source'];
 
             case 'description':
@@ -350,14 +370,14 @@ class AutomationEngine
         };
     }
 
-    /* ---------- action execution ---------- */
+    // ---------- action execution ----------
 
     private function execute(array $rule, array $t): string
     {
         $actions = json_decode($rule['actions'] ?? '[]', true) ?: [];
-        $now  = date('Y-m-d H:i:s');
-        $upd  = ['updated_at' => $now];
-        $done = [];
+        $now     = date('Y-m-d H:i:s');
+        $upd     = ['updated_at' => $now];
+        $done    = [];
 
         $requester = $this->db->table('users')->where('id', $t['requester_id'])->get()->getRowArray() ?? [];
         $agent     = $t['agent_id'] ? $this->db->table('users')->where('id', $t['agent_id'])->get()->getRowArray() : null;
@@ -381,17 +401,17 @@ class AutomationEngine
                         break;
                     }
                     if (isset(TH_STATUS[$value])) {
-                        $upd['status'] = $value;
+                        $upd['status']      = $value;
                         $upd['resolved_at'] = $value === 'Resolved' ? $now : ($value === 'Closed' ? ($t['resolved_at'] ?? $now) : null);
-                        $upd = th_status_change($t, $upd);
-                        $done[] = 'status → ' . $value;
+                        $upd                = th_status_change($t, $upd);
+                        $done[]             = 'status → ' . $value;
                     }
                     break;
 
                 case 'set_priority':
                     if (isset(TH_PRIORITY[$value])) {
                         $upd['priority'] = $value;
-                        $done[] = 'priority → ' . $value;
+                        $done[]          = 'priority → ' . $value;
                     }
                     break;
 
@@ -399,7 +419,7 @@ class AutomationEngine
                     $g = $this->db->table('groups')->where('id', (int) $value)->get()->getRowArray();
                     if ($g) {
                         $upd['group_id'] = (int) $value;
-                        $done[] = 'moved to ' . $g['name'];
+                        $done[]          = 'moved to ' . $g['name'];
                     }
                     break;
 
@@ -407,8 +427,8 @@ class AutomationEngine
                     $u = $this->db->table('users')->where('id', (int) $value)->where('active', 1)->get()->getRowArray();
                     if ($u) {
                         $upd['agent_id'] = (int) $value;
-                        $agent = $u;
-                        $done[] = 'assigned to ' . $u['name'];
+                        $agent           = $u;
+                        $done[]          = 'assigned to ' . $u['name'];
                     }
                     break;
 
@@ -417,9 +437,9 @@ class AutomationEngine
                     if ($tag !== '') {
                         $tags = json_decode($t['tags'] ?? '[]', true) ?: [];
                         if (! in_array($tag, $tags, true)) {
-                            $tags[] = $tag;
+                            $tags[]      = $tag;
                             $upd['tags'] = json_encode($tags);
-                            $done[] = 'tagged "' . $tag . '"';
+                            $done[]      = 'tagged "' . $tag . '"';
                         }
                     }
                     break;
@@ -427,14 +447,14 @@ class AutomationEngine
                 case 'escalate':
                     if (! (int) $t['escalated']) {
                         $upd['escalated'] = 1;
-                        $done[] = 'escalated';
+                        $done[]           = 'escalated';
                     }
                     break;
 
                 case 'add_note':
                     $this->db->table('ticket_messages')->insert([
                         'ticket_id' => $t['id'], 'kind' => 'note', 'user_id' => null,
-                        'body' => strtr($value, $vars), 'attachments' => '[]', 'created_at' => $now,
+                        'body'      => strtr($value, $vars), 'attachments' => '[]', 'created_at' => $now,
                     ]);
                     $done[] = 'note added';
                     break;
@@ -474,7 +494,8 @@ class AutomationEngine
                     if ($to) {
                         $subject = strtr($tpl['subject'], $vars);
                         $body    = strtr($tpl['body'] ?: ($subject . "\n\n" . site_url('portal/tickets/' . $t['code'])), $vars);
-                        $sent = 0;
+                        $sent    = 0;
+
                         foreach ($to as $addr) {
                             $sent += Mailer::send($addr, $subject, $body) ? 1 : 0;
                         }
@@ -494,8 +515,15 @@ class AutomationEngine
             $this->db->table('tickets')->where('id', $t['id'])->update($upd);
         }
         if (! empty($upd['agent_id']) && (int) $upd['agent_id'] !== (int) ($t['agent_id'] ?? 0)) {
-            TicketIntake::notifyUsers([(int) $upd['agent_id']], 'assigned', $t['code'] . ' assigned to you by automation "' . $rule['name'] . '"',
-                site_url('app/tickets/' . $t['code']), (int) $t['id'], null, $t['subject']);
+            TicketIntake::notifyUsers(
+                [(int) $upd['agent_id']],
+                'assigned',
+                $t['code'] . ' assigned to you by automation "' . $rule['name'] . '"',
+                site_url('app/tickets/' . $t['code']),
+                (int) $t['id'],
+                null,
+                $t['subject'],
+            );
         }
         if (! empty($upd['escalated'])) {
             // Same promise as the Escalate button: supervisors and the assignee hear about it.
@@ -503,16 +531,16 @@ class AutomationEngine
         }
         $summary = $done ? implode(', ', $done) : 'no applicable changes';
         $this->db->table('ticket_messages')->insert([
-            'ticket_id' => $t['id'], 'kind' => 'system', 'user_id' => null,
-            'body' => 'Automation "' . $rule['name'] . '": ' . $summary,
+            'ticket_id'   => $t['id'], 'kind' => 'system', 'user_id' => null,
+            'body'        => 'Automation "' . $rule['name'] . '": ' . $summary,
             'attachments' => '[]', 'created_at' => $now,
         ]);
         $this->db->query('UPDATE automations SET runs = runs + 1 WHERE id = ?', [$rule['id']]);
         $this->db->table('automation_log')->insert([
-            'kind' => 'automation', 'rule_id' => $rule['id'], 'rule_name' => $rule['name'],
-            'ticket_id' => $t['id'], 'ticket_code' => $t['code'],
+            'kind'          => 'automation', 'rule_id' => $rule['id'], 'rule_name' => $rule['name'],
+            'ticket_id'     => $t['id'], 'ticket_code' => $t['code'],
             'trigger_event' => $rule['when_event'], 'summary' => mb_substr($summary, 0, 500),
-            'created_at' => $now,
+            'created_at'    => $now,
         ]);
 
         return $summary;

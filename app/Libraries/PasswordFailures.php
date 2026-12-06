@@ -14,7 +14,9 @@ final class PasswordFailures
     public const LIMIT        = 10;
     public const LOCK_SECONDS = 15 * MINUTE;
 
-    /** The cache key AuthController::attempt() has always used ("loginfail_" + md5 of the normalised email). */
+    /**
+     * The cache key AuthController::attempt() has always used ("loginfail_" + md5 of the normalised email).
+     */
     public static function key(string $email): string
     {
         return 'loginfail_' . md5(Users::normalize($email));
@@ -36,7 +38,9 @@ final class PasswordFailures
         cache()->delete(self::key($email));
     }
 
-    /** Minutes, rounded up, for messages. */
+    /**
+     * Minutes, rounded up, for messages.
+     */
     public static function lockMinutes(): int
     {
         return (int) ceil(self::LOCK_SECONDS / MINUTE);

@@ -5,8 +5,13 @@ namespace App\Controllers\Admin;
 use App\Controllers\BaseController;
 use App\Libraries\Audit;
 use App\Libraries\TicketIntake;
+use App\Libraries\TicketValues;
+use DateTimeZone;
+use Throwable;
 
-/** Admin → Ticket templates: templates and the recurring schedules built on them. */
+/**
+ * Admin → Ticket templates: templates and the recurring schedules built on them.
+ */
 class TemplatesController extends BaseController
 {
     private function back()
@@ -14,14 +19,14 @@ class TemplatesController extends BaseController
         return redirect()->to('/app/admin/templates');
     }
 
-    /* ---------- templates ---------- */
+    // ---------- templates ----------
 
     private function templatePayload(): ?array
     {
-        $p = $this->request->getPost();
-        $name = trim((string) ($p['name'] ?? ''));
+        $p       = $this->request->getPost();
+        $name    = trim((string) ($p['name'] ?? ''));
         $subject = trim((string) ($p['subject'] ?? ''));
-        $body = trim((string) ($p['body'] ?? ''));
+        $body    = trim((string) ($p['body'] ?? ''));
         if ($name === '' || $subject === '' || $body === '') {
             $this->toast(lang('Admin.msg.templates.needFields'), 'warn');
 
@@ -38,12 +43,12 @@ class TemplatesController extends BaseController
         $tasks = array_values(array_filter(array_map('trim', preg_split('/\r?\n/', (string) ($p['tasks'] ?? '')) ?: []), static fn ($t) => $t !== ''));
 
         return [
-            'name' => mb_substr($name, 0, 100), 'subject' => mb_substr($subject, 0, 250), 'body' => $body,
-            'type' => in_array($p['type'] ?? '', ['Incident', 'Service request'], true) ? $p['type'] : 'Incident',
-            'priority' => isset(TH_PRIORITY[$p['priority'] ?? '']) ? $p['priority'] : 'Medium',
-            'category' => in_array($p['category'] ?? '', th_categories(), true) ? $p['category'] : \App\Libraries\TicketValues::defaultCategory(),
-            'group_id' => $groupId, 'agent_id' => $agentId,
-            'tasks' => json_encode(array_map(static fn ($t) => mb_substr($t, 0, 255), $tasks)),
+            'name'       => mb_substr($name, 0, 100), 'subject' => mb_substr($subject, 0, 250), 'body' => $body,
+            'type'       => in_array($p['type'] ?? '', ['Incident', 'Service request'], true) ? $p['type'] : 'Incident',
+            'priority'   => isset(TH_PRIORITY[$p['priority'] ?? '']) ? $p['priority'] : 'Medium',
+            'category'   => in_array($p['category'] ?? '', th_categories(), true) ? $p['category'] : TicketValues::defaultCategory(),
+            'group_id'   => $groupId, 'agent_id' => $agentId,
+            'tasks'      => json_encode(array_map(static fn ($t) => mb_substr($t, 0, 255), $tasks)),
             'updated_at' => date('Y-m-d H:i:s'),
         ];
     }
@@ -88,12 +93,12 @@ class TemplatesController extends BaseController
         return $this->back();
     }
 
-    /* ---------- recurring ---------- */
+    // ---------- recurring ----------
 
     private function recurringPayload(): ?array
     {
-        $p = $this->request->getPost();
-        $templateId = (int) ($p['template_id'] ?? 0);
+        $p           = $this->request->getPost();
+        $templateId  = (int) ($p['template_id'] ?? 0);
         $requesterId = (int) ($p['requester_id'] ?? 0);
         if (! $this->db->table('ticket_templates')->where('id', $templateId)->countAllResults()) {
             $this->toast(lang('Admin.msg.templates.pickTemplate'), 'warn');
@@ -106,9 +111,10 @@ class TemplatesController extends BaseController
             return null;
         }
         $tz = trim((string) ($p['tz'] ?? '')) ?: 'UTC';
+
         try {
-            new \DateTimeZone($tz);
-        } catch (\Throwable $e) {
+            new DateTimeZone($tz);
+        } catch (Throwable $e) {
             $this->toast(lang('Admin.msg.templates.badTz', [$tz]), 'warn');
 
             return null;
@@ -117,16 +123,16 @@ class TemplatesController extends BaseController
         if (! preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $at)) {
             $at = '09:00';
         }
-        $every = in_array($p['every'] ?? '', ['day', 'week', 'month'], true) ? $p['every'] : 'week';
+        $every   = in_array($p['every'] ?? '', ['day', 'week', 'month'], true) ? $p['every'] : 'week';
         $weekday = ($p['weekday'] ?? '') !== '' ? max(0, min(6, (int) $p['weekday'])) : null;
-        $dom = ($p['day_of_month'] ?? '') !== '' ? max(1, min(31, (int) $p['day_of_month'])) : null;
+        $dom     = ($p['day_of_month'] ?? '') !== '' ? max(1, min(31, (int) $p['day_of_month'])) : null;
 
         $row = [
-            'template_id' => $templateId, 'requester_id' => $requesterId,
-            'every' => $every, 'interval' => max(1, min(52, (int) ($p['interval'] ?? 1))),
-            'weekday' => $every === 'week' ? $weekday : null,
+            'template_id'  => $templateId, 'requester_id' => $requesterId,
+            'every'        => $every, 'interval' => max(1, min(52, (int) ($p['interval'] ?? 1))),
+            'weekday'      => $every === 'week' ? $weekday : null,
             'day_of_month' => $every === 'month' ? $dom : null,
-            'at_time' => $at . ':00', 'tz' => mb_substr($tz, 0, 64),
+            'at_time'      => $at . ':00', 'tz' => mb_substr($tz, 0, 64),
         ];
         $row['next_run_at'] = TicketIntake::nextRun($row);
 
@@ -136,7 +142,7 @@ class TemplatesController extends BaseController
     public function createRecurring()
     {
         if ($row = $this->recurringPayload()) {
-            $row['active'] = 1;
+            $row['active']     = 1;
             $row['created_at'] = date('Y-m-d H:i:s');
             $this->db->table('recurring_tickets')->insert($row);
             Audit::log('recurring.created', 'template #' . $row['template_id'] . ' every ' . $row['interval'] . ' ' . $row['every']);
@@ -164,7 +170,7 @@ class TemplatesController extends BaseController
     {
         $r = $this->db->table('recurring_tickets')->where('id', $id)->get()->getRowArray();
         if ($r) {
-            $on = ! (int) $r['active'];
+            $on  = ! (int) $r['active'];
             $upd = ['active' => (int) $on];
             if ($on) {
                 // Re-enabling after a gap must not fire every missed run at once.

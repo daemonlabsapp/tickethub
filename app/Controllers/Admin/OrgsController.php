@@ -5,10 +5,14 @@ namespace App\Controllers\Admin;
 use App\Controllers\BaseController;
 use App\Libraries\Audit;
 
-/** Admin → Organizations: CRUD plus "claim every user whose email matches the domain". */
+/**
+ * Admin → Organizations: CRUD plus "claim every user whose email matches the domain".
+ */
 class OrgsController extends BaseController
 {
-    /** Validated payload from the form, or null after a toast. */
+    /**
+     * Validated payload from the form, or null after a toast.
+     */
     private function payload(): ?array
     {
         $p      = $this->request->getPost();
@@ -33,11 +37,13 @@ class OrgsController extends BaseController
             // Opt-in: members see (and reply to) each other's tickets. Enforced
             // by App\Libraries\TicketAccess on every request.
             'share_tickets' => empty($p['share_tickets']) ? 0 : 1,
-            'updated_at' => date('Y-m-d H:i:s'),
+            'updated_at'    => date('Y-m-d H:i:s'),
         ];
     }
 
-    /** Give the organization every unassigned user whose email domain matches. Returns how many. */
+    /**
+     * Give the organization every unassigned user whose email domain matches. Returns how many.
+     */
     public static function autoAssign(int $orgId, ?string $domain): int
     {
         if (! $domain) {

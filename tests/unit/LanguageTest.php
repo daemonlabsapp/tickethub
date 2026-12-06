@@ -13,10 +13,13 @@ final class LanguageTest extends CIUnitTestCase
 {
     private const BASE = 'en';
 
-    /** @return list<string> locale codes that have a directory under app/Language */
+    /**
+     * @return list<string> locale codes that have a directory under app/Language
+     */
     private function locales(): array
     {
         $out = [];
+
         foreach (glob(APPPATH . 'Language/*', GLOB_ONLYDIR) ?: [] as $dir) {
             $out[] = basename($dir);
         }
@@ -25,10 +28,13 @@ final class LanguageTest extends CIUnitTestCase
         return $out;
     }
 
-    /** @return array<string, array<string, string>> file => [dotted.key => value] */
+    /**
+     * @return array<string, array<string, string>> file => [dotted.key => value]
+     */
     private function load(string $locale): array
     {
         $files = [];
+
         foreach (glob(APPPATH . 'Language/' . $locale . '/*.php') ?: [] as $path) {
             $lines = require $path;
             $this->assertIsArray($lines, "{$locale}/" . basename($path) . ' must return an array');
@@ -39,10 +45,13 @@ final class LanguageTest extends CIUnitTestCase
         return $files;
     }
 
-    /** @return array<string, string> */
+    /**
+     * @return array<string, string>
+     */
     private function flatten(array $lines, string $prefix = ''): array
     {
         $out = [];
+
         foreach ($lines as $k => $v) {
             $key = $prefix === '' ? (string) $k : $prefix . '.' . $k;
             if (is_array($v)) {
@@ -116,6 +125,7 @@ final class LanguageTest extends CIUnitTestCase
                 continue;
             }
             $other = $this->load($loc);
+
             foreach ($base as $file => $keys) {
                 foreach ($keys as $key => $value) {
                     if (! isset($other[$file][$key])) {
@@ -131,7 +141,9 @@ final class LanguageTest extends CIUnitTestCase
         }
     }
 
-    /** @return list<string> sorted ICU argument names used in a string ({0}, {name}, {n, plural, ...}) */
+    /**
+     * @return list<string> sorted ICU argument names used in a string ({0}, {name}, {n, plural, ...})
+     */
     private function placeholders(string $s): array
     {
         preg_match_all('/\{\s*([A-Za-z0-9_]+)\s*[,}]/', $s, $m);

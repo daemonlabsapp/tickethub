@@ -4,7 +4,9 @@ namespace App\Database\Migrations;
 
 use CodeIgniter\Database\Migration;
 
-/** A change that will not go ahead needs a terminal state other than Rejected. */
+/**
+ * A change that will not go ahead needs a terminal state other than Rejected.
+ */
 class ChangeStateCancelled extends Migration
 {
     public function up()

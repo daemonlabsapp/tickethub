@@ -2,6 +2,11 @@
 
 namespace App\Controllers\Api;
 
+use App\Libraries\Audit;
+use App\Libraries\TicketCc;
+use App\Libraries\TicketIntake;
+use App\Libraries\TicketValues;
+
 /**
  * JSON API for tickets.
  *
@@ -25,6 +30,7 @@ class TicketsApiController extends ApiController
         if ($this->request->getGet('open') === '1') {
             $rows = array_values(array_filter($rows, 'th_is_open'));
         }
+
         foreach (['priority', 'type', 'category'] as $f) {
             $v = (string) $this->request->getGet($f);
             if ($v !== '') {
@@ -58,14 +64,16 @@ class TicketsApiController extends ApiController
         return $this->ok($this->shape($t) + ['messages' => $this->messageList((int) $t['id'])]);
     }
 
-    /** GET api/tickets/{code}/messages — the conversation only. */
+    /**
+     * GET api/tickets/{code}/messages — the conversation only.
+     */
     public function messages(string $code)
     {
         $t = $this->ticketScoped($code);
         if (! $t) {
             return $this->fail('Ticket not found', 404);
         }
-        $all = $this->messageList((int) $t['id']);
+        $all              = $this->messageList((int) $t['id']);
         [$page, $perPage] = $this->paging();
 
         return $this->ok([
@@ -104,9 +112,9 @@ class TicketsApiController extends ApiController
 
         // A value off the list is an error, not a silent default; omitted
         // fields still get Medium / Incident / Software. The source is always API.
-        [$values, $badField] = \App\Libraries\TicketValues::resolve($in, ['priority', 'type', 'category']);
+        [$values, $badField] = TicketValues::resolve($in, ['priority', 'type', 'category']);
         if ($badField !== null) {
-            return $this->fail(\App\Libraries\TicketValues::message($badField), 422);
+            return $this->fail(TicketValues::message($badField), 422);
         }
 
         // Cc list: agents only; every address checked, one bad one refuses the call.
@@ -115,15 +123,15 @@ class TicketsApiController extends ApiController
             if (! $this->isAgent()) {
                 return $this->fail('Only agents can copy people on a ticket', 403);
             }
-            [$ccError, $cc] = \App\Libraries\TicketCc::check(['requester_id' => $requesterId ?: (int) $this->me['id']], $in['cc']);
+            [$ccError, $cc] = TicketCc::check(['requester_id' => $requesterId ?: (int) $this->me['id']], $in['cc']);
             if ($ccError !== null) {
                 return $this->fail($ccError, 422);
             }
         }
 
         $t = $this->createTicket([
-            'subject'      => mb_substr((string) $in['subject'], 0, 250),
-            'body'         => (string) $in['body'],
+            'subject' => mb_substr((string) $in['subject'], 0, 250),
+            'body'    => (string) $in['body'],
             // Defaults to the token's own user, which makes the common
             // "raise a ticket as me" call a two-field request.
             'requester_id' => $requesterId ?: (int) $this->me['id'],
@@ -135,7 +143,7 @@ class TicketsApiController extends ApiController
             'cc'           => $cc,
         ]);
 
-        \App\Libraries\Audit::log('api.ticket_created', $t['code']);
+        Audit::log('api.ticket_created', $t['code']);
 
         // Re-read so the response is the canonical row — createTicket() hands back
         // the insert payload, which has no resolved_at and no routing side effects.
@@ -164,7 +172,7 @@ class TicketsApiController extends ApiController
             return $this->fail('Invalid JSON body', 400);
         }
         $allowedKeys = ['status', 'priority', 'type', 'category', 'subject', 'agent_id', 'group_id', 'tags', 'cc'];
-        $changes = array_intersect_key($in, array_flip($allowedKeys));
+        $changes     = array_intersect_key($in, array_flip($allowedKeys));
         if (! $changes) {
             return $this->fail('Nothing to change — send one of: ' . implode(', ', $allowedKeys), 422);
         }
@@ -215,7 +223,7 @@ class TicketsApiController extends ApiController
                     }
                     if ($value !== $t[$field]) {
                         $upd[$field] = $value;
-                        $notes[] = ucfirst($field) . ' set to ' . $value;
+                        $notes[]     = ucfirst($field) . ' set to ' . $value;
                     }
                     break;
 
@@ -225,7 +233,7 @@ class TicketsApiController extends ApiController
                         return $this->fail('subject cannot be empty', 422);
                     }
                     $upd['subject'] = mb_substr($value, 0, 250);
-                    $notes[] = 'Subject edited';
+                    $notes[]        = 'Subject edited';
                     break;
 
                 case 'agent_id':
@@ -238,7 +246,7 @@ class TicketsApiController extends ApiController
                     }
                     if ($agentId !== ((int) $t['agent_id'] ?: null)) {
                         $upd['agent_id'] = $agentId;
-                        $notes[] = $agentId ? 'Assigned to ' . ($this->userById($agentId)['name'] ?? '?') : 'Unassigned';
+                        $notes[]         = $agentId ? 'Assigned to ' . ($this->userById($agentId)['name'] ?? '?') : 'Unassigned';
                         if ($agentId && $agentId !== (int) $this->me['id']) {
                             $after[] = function () use ($t, &$upd, $agentId) {
                                 $fresh = array_merge($t, $upd);
@@ -257,8 +265,8 @@ class TicketsApiController extends ApiController
                     }
                     if ($groupId !== (int) $t['group_id']) {
                         $upd['group_id'] = $groupId;
-                        $g = $this->db->table('groups')->where('id', $groupId)->get()->getRowArray();
-                        $notes[] = 'Moved to ' . ($g['name'] ?? '?');
+                        $g               = $this->db->table('groups')->where('id', $groupId)->get()->getRowArray();
+                        $notes[]         = 'Moved to ' . ($g['name'] ?? '?');
                     }
                     break;
 
@@ -270,6 +278,7 @@ class TicketsApiController extends ApiController
                         return $this->fail('tags must be an array of strings', 422);
                     }
                     $tags = [];
+
                     foreach ($value as $tag) {
                         $tag = strtolower(preg_replace('/\s+/', '-', trim((string) $tag)));
                         if ($tag !== '' && mb_strlen($tag) <= 30 && ! in_array($tag, $tags, true)) {
@@ -277,12 +286,12 @@ class TicketsApiController extends ApiController
                         }
                     }
                     $upd['tags'] = json_encode(array_slice($tags, 0, 20));
-                    $notes[] = 'Tags set to ' . ($tags ? implode(', ', $tags) : 'none');
+                    $notes[]     = 'Tags set to ' . ($tags ? implode(', ', $tags) : 'none');
                     break;
 
                 case 'cc':
                     // Checked here, written below with the rest: a bad address changes nothing.
-                    [$ccError, $ccWanted] = \App\Libraries\TicketCc::check($t, $value === null ? [] : $value);
+                    [$ccError, $ccWanted] = TicketCc::check($t, $value === null ? [] : $value);
                     if ($ccError !== null) {
                         return $this->fail($ccError, 422);
                     }
@@ -291,7 +300,7 @@ class TicketsApiController extends ApiController
         }
 
         if (isset($ccWanted)) {
-            $r = \App\Libraries\TicketCc::replace($t, $ccWanted, (int) $this->me['id']);
+            $r = TicketCc::replace($t, $ccWanted, (int) $this->me['id']);
             if ($r['added']) {
                 $notes[] = implode(', ', $r['added']) . ' added to Cc by ' . $this->me['name'];
             }
@@ -302,14 +311,16 @@ class TicketsApiController extends ApiController
 
         if (count($upd) > 1 || $notes) {
             $this->db->table('tickets')->where('id', $t['id'])->update(th_status_change($t, $upd));
+
             foreach ($notes as $n) {
                 $this->addSystemNote((int) $t['id'], $n);
             }
+
             foreach ($after as $fn) {
                 $fn();
             }
             $this->fireUpdated((int) $t['id']);
-            \App\Libraries\Audit::log('api.ticket_updated', $t['code'] . ' — ' . implode('; ', $notes));
+            Audit::log('api.ticket_updated', $t['code'] . ' — ' . implode('; ', $notes));
         }
 
         return $this->ok($this->shape($this->ticketByCode($code) ?? $t));
@@ -337,7 +348,7 @@ class TicketsApiController extends ApiController
         $now = date('Y-m-d H:i:s');
         $this->db->table('ticket_messages')->insert([
             'ticket_id' => $t['id'], 'kind' => $kind, 'user_id' => (int) $this->me['id'],
-            'body' => $body, 'attachments' => '[]', 'created_at' => $now,
+            'body'      => $body, 'attachments' => '[]', 'created_at' => $now,
         ]);
 
         $upd = ['updated_at' => $now];
@@ -346,7 +357,7 @@ class TicketsApiController extends ApiController
         }
         $this->db->table('tickets')->where('id', $t['id'])->update(th_status_change($t, $upd));
         if ($kind === 'reply') {
-            \App\Libraries\TicketIntake::notifyReply(array_merge($t, $upd), (int) $this->me['id'], (string) $this->me['name']);
+            TicketIntake::notifyReply(array_merge($t, $upd), (int) $this->me['id'], (string) $this->me['name']);
             $this->notifyRequesterOfReply(array_merge($t, $upd), $body);
         }
         $this->fireUpdated((int) $t['id']);
@@ -354,57 +365,61 @@ class TicketsApiController extends ApiController
         return $this->ok(['ok' => true, 'code' => $t['code'], 'kind' => $kind], 201);
     }
 
-    /* ---------- helpers ---------- */
+    // ---------- helpers ----------
 
-    /** One ticket, as the API represents it. */
+    /**
+     * One ticket, as the API represents it.
+     */
     protected function shape(array $t): array
     {
         $users = $this->users();
         $sla   = th_sla($t);
 
         return [
-            'code'      => $t['code'],
-            'subject'   => $t['subject'],
-            'status'    => $t['status'],
-            'priority'  => $t['priority'],
-            'type'      => $t['type'],
-            'category'  => $t['category'],
-            'source'    => $t['source'],
-            'requester' => $users[(int) $t['requester_id']]['name'] ?? null,
+            'code'         => $t['code'],
+            'subject'      => $t['subject'],
+            'status'       => $t['status'],
+            'priority'     => $t['priority'],
+            'type'         => $t['type'],
+            'category'     => $t['category'],
+            'source'       => $t['source'],
+            'requester'    => $users[(int) $t['requester_id']]['name'] ?? null,
             'requester_id' => (int) $t['requester_id'],
-            'assignee'  => $t['agent_id'] ? ($users[(int) $t['agent_id']]['name'] ?? null) : null,
-            'agent_id'  => $t['agent_id'] ? (int) $t['agent_id'] : null,
-            'group_id'  => (int) $t['group_id'],
-            'tags'      => json_decode($t['tags'] ?? '[]', true) ?: [],
-            'cc'        => \App\Libraries\TicketCc::emails((int) $t['id']),
-            'escalated' => (bool) $t['escalated'],
-            'sla'       => ['state' => $sla['state'], 'percent_used' => round($sla['pct'], 1), 'due_at' => $t['res_due']],
-            'created_at' => $t['created_at'],
-            'updated_at' => $t['updated_at'],
-            'resolved_at' => $t['resolved_at'],
-            'url'        => site_url('app/tickets/' . $t['code']),
+            'assignee'     => $t['agent_id'] ? ($users[(int) $t['agent_id']]['name'] ?? null) : null,
+            'agent_id'     => $t['agent_id'] ? (int) $t['agent_id'] : null,
+            'group_id'     => (int) $t['group_id'],
+            'tags'         => json_decode($t['tags'] ?? '[]', true) ?: [],
+            'cc'           => TicketCc::emails((int) $t['id']),
+            'escalated'    => (bool) $t['escalated'],
+            'sla'          => ['state' => $sla['state'], 'percent_used' => round($sla['pct'], 1), 'due_at' => $t['res_due']],
+            'created_at'   => $t['created_at'],
+            'updated_at'   => $t['updated_at'],
+            'resolved_at'  => $t['resolved_at'],
+            'url'          => site_url('app/tickets/' . $t['code']),
         ];
     }
 
-    /** Messages for a ticket; agents see all of them, requesters only what the portal shows. */
+    /**
+     * Messages for a ticket; agents see all of them, requesters only what the portal shows.
+     */
     private function messageList(int $ticketId): array
     {
         $users = $this->users();
         $rows  = $this->db->table('ticket_messages')->where('ticket_id', $ticketId)->orderBy('created_at')->orderBy('id')->get()->getResultArray();
 
         return array_values(array_map(static fn ($m) => [
-            'id'         => (int) $m['id'],
-            'kind'       => $m['kind'],
-            'author'     => $m['user_id'] ? ($users[(int) $m['user_id']]['name'] ?? null) : null,
-            'user_id'    => $m['user_id'] ? (int) $m['user_id'] : null,
-            'body'       => $m['body'],
+            'id'      => (int) $m['id'],
+            'kind'    => $m['kind'],
+            'author'  => $m['user_id'] ? ($users[(int) $m['user_id']]['name'] ?? null) : null,
+            'user_id' => $m['user_id'] ? (int) $m['user_id'] : null,
+            'body'    => $m['body'],
             // Pasted inline images are parked on the first message for storage
             // only; they are reachable through the message body that embeds
             // them, never listed here (that listing used to leak images pasted
             // into private notes to requester tokens).
             'attachments' => array_values(array_map(
                 static fn ($a) => ['name' => $a['n'] ?? '', 'bytes' => (int) ($a['s'] ?? 0), 'url' => isset($a['f']) ? site_url('files/' . $a['f']) : null],
-                array_filter(json_decode($m['attachments'] ?? '[]', true) ?: [], static fn ($a) => empty($a['inline']))
+                array_filter(json_decode($m['attachments'] ?? '[]', true) ?: [], static fn ($a) => empty($a['inline'])),
             )),
             'created_at' => $m['created_at'],
         ], $this->isAgent() ? $rows : array_filter($rows, 'th_requester_visible')));

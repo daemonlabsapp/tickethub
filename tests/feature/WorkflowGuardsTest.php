@@ -38,8 +38,8 @@ final class WorkflowGuardsTest extends FeatureTestCase
     private function reject(): void
     {
         $this->db->table('ticket_approvals')->insert([
-            'ticket_id' => (int) $this->ticket()['id'], 'required_of' => 'Manager',
-            'status' => 'Rejected', 'decided_by' => 1, 'created_at' => date('Y-m-d H:i:s'),
+            'ticket_id'  => (int) $this->ticket()['id'], 'required_of' => 'Manager',
+            'status'     => 'Rejected', 'decided_by' => 1, 'created_at' => date('Y-m-d H:i:s'),
             'decided_at' => date('Y-m-d H:i:s'),
         ]);
         $this->finish('Closed', date('Y-m-d H:i:s'));

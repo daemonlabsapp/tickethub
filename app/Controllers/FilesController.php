@@ -2,6 +2,8 @@
 
 namespace App\Controllers;
 
+use App\Libraries\TicketAccess;
+
 class FilesController extends BaseController
 {
     public function serve(string $stored)
@@ -17,6 +19,7 @@ class FilesController extends BaseController
         // The file must belong to a ticket this user is allowed to see.
         $owner = null;
         $entry = null;
+
         foreach ($this->db->table('ticket_messages')->like('attachments', $stored)->get()->getResultArray() as $m) {
             foreach (json_decode($m['attachments'] ?? '[]', true) ?: [] as $a) {
                 if (($a['f'] ?? '') === $stored) {
@@ -36,7 +39,7 @@ class FilesController extends BaseController
         $isAgent = $this->isAgentRole() && $this->canSeeTicket($ticket);
         // Otherwise the requester rule: own ticket, or a colleague's when the
         // organization shares tickets (App\Libraries\TicketAccess).
-        $allowed = $isAgent || \App\Libraries\TicketAccess::requesterCanSee($this->me, $ticket);
+        $allowed = $isAgent || TicketAccess::requesterCanSee($this->me, $ticket);
         if ($allowed && ! $isAgent) {
             // Requesters only get what was actually shown to them: nothing
             // attached to a private note, and a pasted inline image only once a

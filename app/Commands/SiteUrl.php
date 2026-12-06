@@ -7,6 +7,7 @@ use App\Libraries\SiteAddress;
 use CodeIgniter\CLI\BaseCommand;
 use CodeIgniter\CLI\CLI;
 use Config\App;
+use InvalidArgumentException;
 
 /**
  * Shows or changes the address TicketHub is served at (app.baseURL in .env),
@@ -67,7 +68,7 @@ class SiteUrl extends BaseCommand
         if ($input !== '') {
             try {
                 $url = SiteAddress::normalise($input);
-            } catch (\InvalidArgumentException $e) {
+            } catch (InvalidArgumentException $e) {
                 CLI::error($e->getMessage());
 
                 return EXIT_USER_INPUT;
@@ -87,6 +88,7 @@ class SiteUrl extends BaseCommand
             $env->remove('app.proxyIPs');
         } elseif ($trust !== null) {
             $list = [];
+
             foreach (preg_split('/[\s,]+/', trim((string) $trust)) ?: [] as $ip) {
                 if ($ip === '') {
                     continue;
@@ -123,12 +125,13 @@ class SiteUrl extends BaseCommand
         }
         CLI::newLine();
         CLI::write('If you use them, update these in the other systems too:', 'cyan');
+
         foreach ([
-            'Entra ID redirect URI'  => 'auth/azure/callback',
-            'OIDC redirect URI'      => 'auth/oidc/callback',
-            'SAML ACS URL'           => 'auth/saml/acs',
-            'SAML metadata'          => 'auth/saml/metadata',
-            'Inbound email webhook'  => 'api/inbound-email',
+            'Entra ID redirect URI' => 'auth/azure/callback',
+            'OIDC redirect URI'     => 'auth/oidc/callback',
+            'SAML ACS URL'          => 'auth/saml/acs',
+            'SAML metadata'         => 'auth/saml/metadata',
+            'Inbound email webhook' => 'api/inbound-email',
         ] as $label => $path) {
             CLI::write('  ' . str_pad($label, 24) . $base . $path);
         }
@@ -150,6 +153,7 @@ class SiteUrl extends BaseCommand
         if (is_string($value)) {
             return $value;
         }
+
         foreach (array_merge(array_keys(CLI::getOptions()), array_keys($params)) as $key) {
             if (is_string($key) && str_starts_with($key, $name . '=')) {
                 return substr($key, strlen($name) + 1);

@@ -2,6 +2,8 @@
 
 namespace App\Libraries;
 
+use Throwable;
+
 /**
  * Optional PDQ Connect integration — pulls the device inventory into the
  * asset register. Configured under Admin → Integrations; everything is off
@@ -17,14 +19,18 @@ namespace App\Libraries;
  */
 class PdqConnect
 {
-    /** Serial strings vendors ship instead of a real serial; never a match key. */
+    /**
+     * Serial strings vendors ship instead of a real serial; never a match key.
+     */
     private const PLACEHOLDER_SERIALS = [
         '', '—', '-', '0', '00', 'none', 'n/a', 'na', 'null', 'unknown', 'not available', 'not specified',
         'to be filled by o.e.m.', 'to be filled by oem', 'default string', 'system serial number',
         'serial number', 'chassis serial number', 'base board serial number', 'oem', '1234567890', '123456789',
     ];
 
-    /** Seconds a web request may spend syncing before handing over to cron. */
+    /**
+     * Seconds a web request may spend syncing before handing over to cron.
+     */
     public const HTTP_BUDGET_SECONDS = 20;
 
     public static function configured(): bool
@@ -44,7 +50,7 @@ class PdqConnect
 
         try {
             $client = service('curlrequest', ['timeout' => 20, 'http_errors' => false]);
-            $res = $client->get($url, ['headers' => [
+            $res    = $client->get($url, ['headers' => [
                 'Authorization' => 'Bearer ' . Settings::get('pdq_api_key'),
                 'Accept'        => 'application/json',
             ]]);
@@ -57,7 +63,7 @@ class PdqConnect
             }
 
             return ['ok' => true, 'error' => '', 'data' => $json];
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             return ['ok' => false, 'error' => $e->getMessage(), 'data' => null];
         }
     }
@@ -73,7 +79,11 @@ class PdqConnect
         return ['ok' => true, 'message' => 'Connected — the API answered' . (is_array($list) ? ' (' . count($list) . ' device(s) on the first page)' : '')];
     }
 
-    /** Tolerate {data:[...]}, {devices:[...]}, or a bare array. */
+    /**
+     * Tolerate {data:[...]}, {devices:[...]}, or a bare array.
+     *
+     * @param mixed $json
+     */
     private static function deviceList($json): array
     {
         if (! is_array($json)) {
@@ -100,7 +110,9 @@ class PdqConnect
         return '';
     }
 
-    /** True when a serial is real enough to identify one machine. */
+    /**
+     * True when a serial is real enough to identify one machine.
+     */
     public static function usableSerial(string $serial): bool
     {
         $s = strtolower(trim($serial));
@@ -123,8 +135,8 @@ class PdqConnect
      * account name) to a users.id. Email is exact; a local part is only used
      * when exactly one active user has it, so we never guess between two Sams.
      *
-     * @param array<string, array> $byEmail  email => user
-     * @param array<string, int[]> $byLocal  local part => [user ids]
+     * @param array<string, array>     $byEmail email => user
+     * @param array<string, list<int>> $byLocal local part => [user ids]
      */
     private static function resolveUser(string $lastUser, array $byEmail, array $byLocal): ?int
     {
@@ -162,33 +174,34 @@ class PdqConnect
             $maxSeconds = is_cli() ? 0 : self::HTTP_BUDGET_SECONDS;
         }
 
-        $db = db_connect();
-        $created = 0;
-        $updated = 0;
+        $db       = db_connect();
+        $created  = 0;
+        $updated  = 0;
         $assigned = 0;
-        $seen = 0;
-        $skipped = 0;
+        $seen     = 0;
+        $skipped  = 0;
         $pageSize = 100;
-        $started = microtime(true);
-        $now = date('Y-m-d H:i:s');
+        $started  = microtime(true);
+        $now      = date('Y-m-d H:i:s');
 
         // Directory for last-user mapping, built once per run.
         $byEmail = [];
         $byLocal = [];
+
         foreach ($db->table('users')->select('id, email')->where('active', 1)->get()->getResultArray() as $u) {
             $email = strtolower(trim((string) $u['email']));
             if ($email === '') {
                 continue;
             }
-            $byEmail[$email] = $u;
-            $local = explode('@', $email, 2)[0];
+            $byEmail[$email]   = $u;
+            $local             = explode('@', $email, 2)[0];
             $byLocal[$local][] = (int) $u['id'];
         }
 
         // Resume where a budgeted pass stopped, so nothing is re-walked.
         $startPage = max(1, (int) Settings::get('pdq_next_page', '1'));
-        $page = $startPage;
-        $partial = false;
+        $page      = $startPage;
+        $partial   = false;
         $pagesDone = 0;
 
         for (; $page <= 500; $page++) {
@@ -314,20 +327,22 @@ class PdqConnect
         }
 
         return [
-            'ok' => true,
+            'ok'      => true,
             'message' => $summary,
             'created' => $created, 'updated' => $updated, 'partial' => $partial,
         ];
     }
 
-    /** Hourly auto-sync hook for tickets:cron — unbounded, and immediate when a web run left work behind. */
+    /**
+     * Hourly auto-sync hook for tickets:cron — unbounded, and immediate when a web run left work behind.
+     */
     public static function maybeAutoSync(): ?string
     {
         if (! self::configured() || Settings::get('pdq_auto_sync') !== '1') {
             return null;
         }
         $resume = Settings::get('pdq_next_page') !== '';
-        $last = Settings::get('pdq_last_sync');
+        $last   = Settings::get('pdq_last_sync');
         if (! $resume && $last !== '' && strtotime($last) > time() - 3600) {
             return null;
         }

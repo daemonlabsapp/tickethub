@@ -46,7 +46,7 @@ final class ApiTicketsTest extends FeatureTestCase
         return $t;
     }
 
-    /* --------------------------------------------------- PATCH: who */
+    // --------------------------------------------------- PATCH: who
 
     public function testRequesterCannotChangeTicketsEvenTheirOwn(): void
     {
@@ -76,7 +76,7 @@ final class ApiTicketsTest extends FeatureTestCase
         $this->assertSame([2, 3], [$moved['group_id'], $moved['agent_id']]);
     }
 
-    /* --------------------------------------------------- PATCH: what */
+    // --------------------------------------------------- PATCH: what
 
     public function testOnlyDocumentedFieldsCanBeChanged(): void
     {
@@ -148,21 +148,21 @@ final class ApiTicketsTest extends FeatureTestCase
         $this->assertApiError(
             $this->apiJson($this->admin)->patch('api/tickets/SR-4382', ['status' => 'Resolved']),
             409,
-            'This request is still waiting on an approval; approve or reject it first'
+            'This request is still waiting on an approval; approve or reject it first',
         );
         $this->assertSame('Open', $this->ticket('SR-4382')['status']);
 
         // ...and a rejected one cannot be reopened.
         $rejected = $this->ticket('SR-4379');
         $this->db->table('ticket_approvals')->insert([
-            'ticket_id' => (int) $rejected['id'], 'required_of' => 'Manager', 'status' => 'Rejected', 'decided_by' => 1,
+            'ticket_id'  => (int) $rejected['id'], 'required_of' => 'Manager', 'status' => 'Rejected', 'decided_by' => 1,
             'created_at' => date('Y-m-d H:i:s'), 'decided_at' => date('Y-m-d H:i:s'),
         ]);
         $this->db->table('tickets')->where('id', $rejected['id'])->update(['status' => 'Closed']);
         $this->assertApiError(
             $this->apiJson($this->admin)->patch('api/tickets/SR-4379', ['status' => 'Open']),
             409,
-            'This request was rejected, so it stays closed; raise a new request instead'
+            'This request was rejected, so it stays closed; raise a new request instead',
         );
         $this->assertSame('Closed', $this->ticket('SR-4379')['status']);
     }
@@ -176,7 +176,7 @@ final class ApiTicketsTest extends FeatureTestCase
         $this->assertApiError($result, 400, 'Invalid JSON body');
     }
 
-    /* ---------------------------------------------- requester token scope */
+    // ---------------------------------------------- requester token scope
 
     public function testRequesterTokenListsOnlyTheirOwnTickets(): void
     {
@@ -207,7 +207,7 @@ final class ApiTicketsTest extends FeatureTestCase
         $this->assertApiError(
             $this->apiJson($this->requester)->post('api/tickets', ['subject' => 'For Camille', 'body' => 'x', 'requester_id' => 8]),
             403,
-            'You can only raise tickets as yourself'
+            'You can only raise tickets as yourself',
         );
         $this->assertApiError($this->apiJson($this->requester)->post('api/tickets/INC-2097/reply', ['body' => 'psst', 'kind' => 'note']), 403, 'Only agents can add private notes');
         $this->assertApiError($this->apiJson($this->requester)->post('api/tickets/INC-2098/reply', ['body' => 'hello?']), 404, 'Ticket not found');
@@ -217,7 +217,7 @@ final class ApiTicketsTest extends FeatureTestCase
         $this->assertSame(7, $this->body($own)['requester_id']);
     }
 
-    /* ------------------------------------------------------ api/me, tokens */
+    // ------------------------------------------------------ api/me, tokens
 
     public function testMeDescribesTheTokensUser(): void
     {
@@ -259,7 +259,7 @@ final class ApiTicketsTest extends FeatureTestCase
         $this->withHeaders(['Authorization' => 'bearer ' . $this->admin])->get('api/me')->assertStatus(200);
     }
 
-    /* ------------------------------------------------------- rate limiting */
+    // ------------------------------------------------------- rate limiting
 
     public function testEachTokenIsLimitedTo120RequestsAMinute(): void
     {
@@ -270,6 +270,7 @@ final class ApiTicketsTest extends FeatureTestCase
         // Real requests draw from the same bucket as the rest.
         $this->api($this->agent)->get('api/me')->assertStatus(200);
         $this->api($this->agent)->get('api/me')->assertStatus(200);
+
         for ($i = 0; $i < 118; $i++) {
             $this->assertTrue($throttler->check($key, 120, MINUTE), 'request ' . ($i + 3) . ' of 120');
         }

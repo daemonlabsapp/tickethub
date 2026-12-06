@@ -41,12 +41,14 @@ final class ReplyGuardFlowTest extends FeatureTestCase
         return $this->db->table('ticket_messages')->where('ticket_id', (int) $this->ticket()['id'])->countAllResults();
     }
 
-    /** Someone else's message lands on the ticket "while Devin is writing". */
+    /**
+     * Someone else's message lands on the ticket "while Devin is writing".
+     */
     private function addMessage(string $kind, int $userId, string $body): void
     {
         $this->db->table('ticket_messages')->insert([
             'ticket_id' => (int) $this->ticket()['id'], 'kind' => $kind, 'user_id' => $userId,
-            'body' => $body, 'attachments' => '[]', 'created_at' => date('Y-m-d H:i:s'),
+            'body'      => $body, 'attachments' => '[]', 'created_at' => date('Y-m-d H:i:s'),
         ]);
     }
 
@@ -65,7 +67,7 @@ final class ReplyGuardFlowTest extends FeatureTestCase
         return $json['others'];
     }
 
-    /* ------------------------------------------------------------ presence */
+    // ------------------------------------------------------------ presence
 
     public function testPresenceListsOnlyTheOtherAgents(): void
     {
@@ -100,7 +102,7 @@ final class ReplyGuardFlowTest extends FeatureTestCase
         $this->withSession($this->sessionFor(1))->get('app/tickets/NOPE-1/presence')->assertStatus(404);
     }
 
-    /* --------------------------------------------------- send-time check */
+    // --------------------------------------------------- send-time check
 
     private function reply(array $fields)
     {

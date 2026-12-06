@@ -15,7 +15,7 @@ final class ImapClientTest extends CIUnitTestCase
     public function testAFullPollConversation(): void
     {
         $message = "From: Jordan <jordan@example.com>\r\nSubject: Printer\r\n\r\nIt jams.\r\n";
-        $t = new ScriptedImapTransport([
+        $t       = new ScriptedImapTransport([
             ['/^A0001 CAPABILITY\r\n$/', "* CAPABILITY IMAP4rev1 AUTH=PLAIN\r\nA0001 OK done\r\n"],
             ['/^A0002 LOGIN "desk@example.com" "s3cret"\r\n$/', "A0002 OK logged in\r\n"],
             ['/^A0003 SELECT "INBOX"\r\n$/', "* 3 EXISTS\r\n* OK [UIDVALIDITY 7] ok\r\nA0003 OK [READ-WRITE] done\r\n"],

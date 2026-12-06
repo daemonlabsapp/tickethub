@@ -4,7 +4,9 @@ namespace App\Database\Migrations;
 
 use CodeIgniter\Database\Migration;
 
-/** Optional expiry for API tokens; NULL means the token lives until revoked. */
+/**
+ * Optional expiry for API tokens; NULL means the token lives until revoked.
+ */
 class ApiTokenExpiry extends Migration
 {
     public function up()

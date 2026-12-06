@@ -4,12 +4,14 @@ namespace App\Controllers\Api;
 
 use App\Libraries\Audit;
 
-/** Knowledge base. Non-agent tokens only ever see published articles; agents write. */
+/**
+ * Knowledge base. Non-agent tokens only ever see published articles; agents write.
+ */
 class ArticlesApiController extends ApiController
 {
     public function index()
     {
-        $b = $this->db->table('articles');
+        $b      = $this->db->table('articles');
         $status = (string) $this->request->getGet('status');
         if (! $this->isAgent()) {
             $b->where('status', 'Published');
@@ -53,11 +55,11 @@ class ArticlesApiController extends ApiController
         }
         $now = date('Y-m-d H:i:s');
         $this->db->table('articles')->insert([
-            'title' => mb_substr($title, 0, 255), 'category' => mb_substr(trim((string) ($in['category'] ?? '')), 0, 60) ?: 'Accounts & access',
-            'status' => ($in['status'] ?? '') === 'Published' ? 'Published' : 'Draft',
+            'title'     => mb_substr($title, 0, 255), 'category' => mb_substr(trim((string) ($in['category'] ?? '')), 0, 60) ?: 'Accounts & access',
+            'status'    => ($in['status'] ?? '') === 'Published' ? 'Published' : 'Draft',
             'author_id' => (int) $this->me['id'], 'body' => $this->html($body),
-            'tags' => json_encode($this->tags($in['tags'] ?? null)),
-            'views' => 0, 'up_votes' => 0, 'down_votes' => 0, 'created_at' => $now, 'updated_at' => $now,
+            'tags'      => json_encode($this->tags($in['tags'] ?? null)),
+            'views'     => 0, 'up_votes' => 0, 'down_votes' => 0, 'created_at' => $now, 'updated_at' => $now,
         ]);
         $id = (int) $this->db->insertID();
         Audit::log('api.article_created', $title);
@@ -115,7 +117,9 @@ class ArticlesApiController extends ApiController
         return $this->ok($this->shape($this->db->table('articles')->where('id', $id)->get()->getRowArray(), true));
     }
 
-    /** Same treatment as the UI: HTML is sanitised, plain text becomes paragraphs. */
+    /**
+     * Same treatment as the UI: HTML is sanitised, plain text becomes paragraphs.
+     */
     private function html(string $body): string
     {
         return preg_match('/<(p|h2|ul|ol|div)\b/i', $body)
@@ -127,6 +131,7 @@ class ArticlesApiController extends ApiController
     {
         $list = is_array($raw) ? $raw : preg_split('/[,\n]+/', (string) $raw);
         $tags = [];
+
         foreach ($list ?: [] as $t) {
             $t = mb_strtolower(trim((string) $t));
             if ($t !== '' && mb_strlen($t) <= 30 && ! in_array($t, $tags, true)) {
@@ -140,12 +145,12 @@ class ArticlesApiController extends ApiController
     protected function shape(array $a, bool $withBody): array
     {
         $out = [
-            'id' => (int) $a['id'], 'title' => $a['title'], 'category' => $a['category'], 'status' => $a['status'],
-            'author' => $this->userRef((int) $a['author_id']),
-            'tags' => json_decode($a['tags'] ?? '[]', true) ?: [],
-            'views' => (int) $a['views'], 'up_votes' => (int) $a['up_votes'], 'down_votes' => (int) $a['down_votes'],
+            'id'         => (int) $a['id'], 'title' => $a['title'], 'category' => $a['category'], 'status' => $a['status'],
+            'author'     => $this->userRef((int) $a['author_id']),
+            'tags'       => json_decode($a['tags'] ?? '[]', true) ?: [],
+            'views'      => (int) $a['views'], 'up_votes' => (int) $a['up_votes'], 'down_votes' => (int) $a['down_votes'],
             'created_at' => $a['created_at'], 'updated_at' => $a['updated_at'],
-            'url' => site_url(($this->isAgent() ? 'app' : 'portal') . '/kb/' . $a['id']),
+            'url'        => site_url(($this->isAgent() ? 'app' : 'portal') . '/kb/' . $a['id']),
         ];
         if ($withBody) {
             $out['body'] = $a['body'];

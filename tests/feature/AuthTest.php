@@ -13,8 +13,8 @@ use Tests\Support\FeatureTestCase;
  */
 final class AuthTest extends FeatureTestCase
 {
-    private const ADMIN_EMAIL = 'maya.ortiz@tickethub.co';
-    private const AGENT_EMAIL = 'devin.park@tickethub.co';
+    private const ADMIN_EMAIL   = 'maya.ortiz@tickethub.co';
+    private const AGENT_EMAIL   = 'devin.park@tickethub.co';
     private const DEMO_PASSWORD = 'password';
 
     public function testLoginPageRenders(): void
@@ -119,7 +119,9 @@ final class AuthTest extends FeatureTestCase
             ->assertRedirectTo('/account/new-password');
     }
 
-    /** The admin's `sso_required_roles` policy blocks even a correct local password for roles in scope. */
+    /**
+     * The admin's `sso_required_roles` policy blocks even a correct local password for roles in scope.
+     */
     public function testSsoRequiredPolicyBlocksLocalPasswordForRolesInScope(): void
     {
         $admin = $this->userByEmail(self::ADMIN_EMAIL);
@@ -133,7 +135,9 @@ final class AuthTest extends FeatureTestCase
         $this->assertSame(1, $this->db->table('audit_log')->where('action', 'login.sso_required')->countAllResults());
     }
 
-    /** Administrators are the break-glass exemption: the policy never locks them out, even at its strictest. */
+    /**
+     * Administrators are the break-glass exemption: the policy never locks them out, even at its strictest.
+     */
     public function testSsoRequiredPolicyAlwaysExemptsAdministrators(): void
     {
         $admin = $this->userByEmail(self::ADMIN_EMAIL);
@@ -161,7 +165,9 @@ final class AuthTest extends FeatureTestCase
         $this->assertSame(1, $this->db->table('audit_log')->where('action', 'login.account_paused')->countAllResults());
     }
 
-    /** A failure is counted; a successful sign-in clears the count. */
+    /**
+     * A failure is counted; a successful sign-in clears the count.
+     */
     public function testFailureCountResetsOnSuccess(): void
     {
         $key = 'loginfail_' . md5(self::AGENT_EMAIL);

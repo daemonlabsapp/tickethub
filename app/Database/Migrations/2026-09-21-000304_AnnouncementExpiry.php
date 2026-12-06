@@ -4,7 +4,9 @@ namespace App\Database\Migrations;
 
 use CodeIgniter\Database\Migration;
 
-/** Announcements can carry an expiry so stale notices drop off on their own. */
+/**
+ * Announcements can carry an expiry so stale notices drop off on their own.
+ */
 class AnnouncementExpiry extends Migration
 {
     public function up()

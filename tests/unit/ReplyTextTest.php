@@ -21,6 +21,7 @@ final class ReplyTextTest extends CIUnitTestCase
             'French'          => "Still broken after the restart.\n\nLe lun. 7 déc. 2026 à 09:14, TicketHub <desk@example.com> a écrit :\n> Merci",
             'Apple Mail'      => "Still broken after the restart.\n\n> On 7 Dec 2026, at 09:14, TicketHub <desk@example.com> wrote:\n>\n> Please restart",
         ];
+
         foreach ($cases as $client => $mail) {
             $this->assertSame('Still broken after the restart.', TicketIntake::replyText($mail, 'Re: Update on INC-2107'), $client);
         }

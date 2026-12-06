@@ -2,12 +2,14 @@
 
 namespace App\Controllers;
 
+use App\Libraries\Audit;
+
 class KnowledgeController extends BaseController
 {
     public function index()
     {
-        $q = trim((string) $this->request->getGet('q'));
-        $all = $this->db->table('articles')->orderBy('updated_at', 'DESC')->get()->getResultArray();
+        $q        = trim((string) $this->request->getGet('q'));
+        $all      = $this->db->table('articles')->orderBy('updated_at', 'DESC')->get()->getResultArray();
         $articles = $all;
         if ($q !== '') {
             // Search narrows the list; the category rail keeps counting the full set.
@@ -17,17 +19,20 @@ class KnowledgeController extends BaseController
         }
 
         return view('agent/kb', $this->agentShared() + [
-            'title' => lang('Kb.list.title'), 'nav' => 'kb',
+            'title'    => lang('Kb.list.title'), 'nav' => 'kb',
             'articles' => $articles, 'allArticles' => $all, 'q' => $q,
-            'cat' => (string) ($this->request->getGet('cat') ?: 'All'),
-            'users' => $this->users(),
+            'cat'      => (string) ($this->request->getGet('cat') ?: 'All'),
+            'users'    => $this->users(),
         ]);
     }
 
-    /** "vpn, remote access" → ["vpn", "remote access"], de-duplicated, capped. */
+    /**
+     * "vpn, remote access" → ["vpn", "remote access"], de-duplicated, capped.
+     */
     private static function parseTags(?string $raw): array
     {
         $tags = [];
+
         foreach (preg_split('/[,\n]+/', (string) $raw) ?: [] as $t) {
             $t = mb_strtolower(trim($t));
             if ($t !== '' && mb_strlen($t) <= 30 && ! in_array($t, $tags, true)) {
@@ -51,7 +56,7 @@ class KnowledgeController extends BaseController
 
         return view('agent/article', $this->agentShared() + [
             'title' => $a['title'], 'nav' => 'kb',
-            'a' => $a, 'related' => $related, 'users' => $this->users(),
+            'a'     => $a, 'related' => $related, 'users' => $this->users(),
         ]);
     }
 
@@ -72,10 +77,10 @@ class KnowledgeController extends BaseController
             return redirect()->back();
         }
         $this->db->table('articles')->where('id', $id)->update([
-            'title' => $p['title'], 'category' => ($p['category'] ?? '') ?: $a['category'],
-            'status' => ($p['status'] ?? '') === 'Published' ? 'Published' : 'Draft',
-            'body' => th_sanitize_html($p['body']),
-            'tags' => json_encode(self::parseTags($p['tags'] ?? null)),
+            'title'      => $p['title'], 'category' => ($p['category'] ?? '') ?: $a['category'],
+            'status'     => ($p['status'] ?? '') === 'Published' ? 'Published' : 'Draft',
+            'body'       => th_sanitize_html($p['body']),
+            'tags'       => json_encode(self::parseTags($p['tags'] ?? null)),
             'updated_at' => date('Y-m-d H:i:s'),
         ]);
         $this->toast(lang('Kb.toast.saved'));
@@ -96,14 +101,16 @@ class KnowledgeController extends BaseController
         $a = $this->db->table('articles')->where('id', $id)->get()->getRowArray();
         if ($a) {
             $this->db->table('articles')->where('id', $id)->delete();
-            \App\Libraries\Audit::log('article.deleted', $a['title']);
+            Audit::log('article.deleted', $a['title']);
             $this->toast(lang('Kb.toast.deleted'), 'bad');
         }
 
         return redirect()->to('/app/kb');
     }
 
-    /** Articles that might answer a request before it becomes a ticket. */
+    /**
+     * Articles that might answer a request before it becomes a ticket.
+     */
     public function suggest()
     {
         return $this->kbSuggestions((string) $this->request->getGet('q'), 'app/kb/');
@@ -120,15 +127,15 @@ class KnowledgeController extends BaseController
         $now = date('Y-m-d H:i:s');
         // Plain text typed into the create form is wrapped into paragraphs; anything
         // that already looks like HTML is kept (and sanitised) so both forms agree.
-        $body = trim($p['body']);
+        $body  = trim($p['body']);
         $paras = preg_match('/<(p|h2|ul|ol|div)\b/i', $body)
             ? th_sanitize_html($body)
             : '<p>' . str_replace("\n", '</p><p>', esc($body)) . '</p>';
         $this->db->table('articles')->insert([
-            'title' => $p['title'], 'category' => ($p['category'] ?? '') ?: 'Accounts & access',
-            'status' => ($p['status'] ?? '') === 'Published' ? 'Published' : 'Draft',
-            'author_id' => $this->me['id'], 'body' => $paras, 'tags' => json_encode(self::parseTags($p['tags'] ?? null)),
-            'views' => 0, 'up_votes' => 0, 'down_votes' => 0,
+            'title'      => $p['title'], 'category' => ($p['category'] ?? '') ?: 'Accounts & access',
+            'status'     => ($p['status'] ?? '') === 'Published' ? 'Published' : 'Draft',
+            'author_id'  => $this->me['id'], 'body' => $paras, 'tags' => json_encode(self::parseTags($p['tags'] ?? null)),
+            'views'      => 0, 'up_votes' => 0, 'down_votes' => 0,
             'created_at' => $now, 'updated_at' => $now,
         ]);
         $this->toast(lang('Kb.toast.saved'));

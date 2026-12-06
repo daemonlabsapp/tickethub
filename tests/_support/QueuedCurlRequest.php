@@ -28,10 +28,14 @@ use LogicException;
  */
 final class QueuedCurlRequest extends MockCURLRequest
 {
-    /** @var list<array{status: int, body: string}> */
+    /**
+     * @var list<array{status: int, body: string}>
+     */
     private array $queue = [];
 
-    /** @var list<array{method: string, url: string, body: string, headers: list<string>}> */
+    /**
+     * @var list<array{method: string, url: string, body: string, headers: list<string>}>
+     */
     public array $sent = [];
 
     public static function install(): self
@@ -48,7 +52,9 @@ final class QueuedCurlRequest extends MockCURLRequest
         Services::resetSingle('curlrequest');
     }
 
-    /** @param array<mixed>|string $body arrays are sent as JSON */
+    /**
+     * @param list<mixed>|string $body arrays are sent as JSON
+     */
     public function queue(int $status, array|string $body): self
     {
         $this->queue[] = [
@@ -68,7 +74,7 @@ final class QueuedCurlRequest extends MockCURLRequest
     {
         parent::sendRequest($curlOptions);
 
-        $url = (string) ($curlOptions[CURLOPT_URL] ?? '');
+        $url          = (string) ($curlOptions[CURLOPT_URL] ?? '');
         $this->sent[] = [
             'method'  => (string) ($curlOptions[CURLOPT_CUSTOMREQUEST] ?? 'GET'),
             'url'     => $url,

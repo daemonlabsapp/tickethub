@@ -4,7 +4,9 @@ namespace App\Database\Migrations;
 
 use CodeIgniter\Database\Migration;
 
-/** A known error points at the article that documents its workaround. */
+/**
+ * A known error points at the article that documents its workaround.
+ */
 class ProblemKbArticle extends Migration
 {
     public function up()

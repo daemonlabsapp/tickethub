@@ -4,7 +4,9 @@ namespace App\Controllers\Api;
 
 use App\Libraries\Audit;
 
-/** Assets. Agents see and edit everything; a requester token sees only assets assigned to it. */
+/**
+ * Assets. Agents see and edit everything; a requester token sees only assets assigned to it.
+ */
 class AssetsApiController extends ApiController
 {
     private const TYPES = ['Laptop', 'Mobile', 'Printer', 'Server', 'Switch', 'Dock', 'License', 'Desktop', 'Monitor', 'Other'];
@@ -19,6 +21,7 @@ class AssetsApiController extends ApiController
         if ($q !== '') {
             $b->groupStart()->like('name', $q)->orLike('tag', $q)->orLike('serial', $q)->orLike('model', $q)->groupEnd();
         }
+
         foreach (['type', 'status', 'site'] as $f) {
             if (($v = trim((string) $this->request->getGet($f))) !== '') {
                 $b->where($f, $v);
@@ -58,12 +61,13 @@ class AssetsApiController extends ApiController
         if (is_object($row)) {
             return $row;
         }
+
         do {
             $tag = 'AST-' . random_int(1000, 9999);
         } while ($this->db->table('assets')->where('tag', $tag)->countAllResults());
         $row += [
-            'tag' => $tag, 'type' => 'Laptop', 'model' => '—', 'serial' => '—', 'site' => '—', 'os' => '—',
-            'status' => ! empty($row['user_id']) ? 'In use' : 'In stock',
+            'tag'            => $tag, 'type' => 'Laptop', 'model' => '—', 'serial' => '—', 'site' => '—', 'os' => '—',
+            'status'         => ! empty($row['user_id']) ? 'In use' : 'In stock',
             'warranty_until' => date('Y-m-d H:i:s', time() + 365 * 86400),
         ];
         $this->db->table('assets')->insert($row);
@@ -99,10 +103,13 @@ class AssetsApiController extends ApiController
         return $this->ok($this->shape($this->db->table('assets')->where('id', $id)->get()->getRowArray()));
     }
 
-    /** Validated writable fields present in $in; error response on a bad value. */
+    /**
+     * Validated writable fields present in $in; error response on a bad value.
+     */
     private function fields(array $in, array $current)
     {
         $out = [];
+
         foreach (['name' => 100, 'model' => 100, 'serial' => 80, 'site' => 60, 'os' => 60, 'status' => 30] as $k => $max) {
             if (array_key_exists($k, $in)) {
                 $v = mb_substr(trim((string) $in[$k]), 0, $max);
@@ -146,12 +153,12 @@ class AssetsApiController extends ApiController
     protected function shape(array $a): array
     {
         return [
-            'id' => (int) $a['id'], 'tag' => $a['tag'], 'name' => $a['name'], 'type' => $a['type'],
-            'model' => $a['model'], 'serial' => $a['serial'], 'site' => $a['site'], 'status' => $a['status'], 'os' => $a['os'],
-            'assigned_to' => $this->userRef($a['user_id'] ? (int) $a['user_id'] : null),
+            'id'             => (int) $a['id'], 'tag' => $a['tag'], 'name' => $a['name'], 'type' => $a['type'],
+            'model'          => $a['model'], 'serial' => $a['serial'], 'site' => $a['site'], 'status' => $a['status'], 'os' => $a['os'],
+            'assigned_to'    => $this->userRef($a['user_id'] ? (int) $a['user_id'] : null),
             'warranty_until' => $a['warranty_until'],
-            'pdq_device_id' => $a['pdq_device_id'] ?? null,
-            'url' => site_url('app/assets/' . $a['id']),
+            'pdq_device_id'  => $a['pdq_device_id'] ?? null,
+            'url'            => site_url('app/assets/' . $a['id']),
         ];
     }
 }

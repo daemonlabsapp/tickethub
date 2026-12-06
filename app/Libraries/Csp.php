@@ -21,13 +21,17 @@ final class Csp
         return self::$nonce ??= rtrim(strtr(base64_encode(random_bytes(18)), '+/', '-_'), '=');
     }
 
-    /** ` nonce="…"` for an inline <script> tag. */
+    /**
+     * ` nonce="…"` for an inline <script> tag.
+     */
     public static function attr(): string
     {
         return ' nonce="' . self::nonce() . '"';
     }
 
-    /** For tests: forget the current request's nonce. */
+    /**
+     * For tests: forget the current request's nonce.
+     */
     public static function reset(): void
     {
         self::$nonce = null;

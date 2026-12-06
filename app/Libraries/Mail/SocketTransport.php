@@ -2,10 +2,14 @@
 
 namespace App\Libraries\Mail;
 
-/** A TCP connection for ImapClient. Certificates are always verified. */
+/**
+ * A TCP connection for ImapClient. Certificates are always verified.
+ */
 final class SocketTransport implements ImapTransport
 {
-    /** @var resource */
+    /**
+     * @var resource
+     */
     private $stream;
 
     private function __construct($stream)
@@ -54,6 +58,7 @@ final class SocketTransport implements ImapTransport
     public function read(int $length): ?string
     {
         $out = '';
+
         while (strlen($out) < $length) {
             $chunk = fread($this->stream, min(65536, $length - strlen($out)));
             if ($chunk === false || $chunk === '') {
@@ -72,6 +77,7 @@ final class SocketTransport implements ImapTransport
     public function write(string $data): void
     {
         $len = strlen($data);
+
         for ($written = 0; $written < $len; $written += $n) {
             $n = fwrite($this->stream, substr($data, $written));
             if ($n === false || $n === 0) {

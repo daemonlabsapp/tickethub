@@ -2,6 +2,8 @@
 
 namespace App\Libraries;
 
+use Throwable;
+
 /**
  * Per-user notification preferences (user_notification_prefs). A missing row
  * means "yes, notify me"; the daily-digest flag on the user turns every
@@ -13,7 +15,9 @@ namespace App\Libraries;
  */
 class NotificationPrefs
 {
-    /** In-app notification kinds (notifications.kind) and their labels. */
+    /**
+     * In-app notification kinds (notifications.kind) and their labels.
+     */
     public const IN_APP = [
         'reply'     => 'Someone replies on my ticket',
         'assigned'  => 'A ticket is assigned to me',
@@ -29,11 +33,11 @@ class NotificationPrefs
      */
     public const BELL_ITEMS = [
         // stored notifications.kind
-        'reply'           => 'reply',
-        'assigned'        => 'assigned',
-        'escalated'       => 'escalated',
-        'approval'        => 'approval',
-        'task'            => null,
+        'reply'     => 'reply',
+        'assigned'  => 'assigned',
+        'escalated' => 'escalated',
+        'approval'  => 'approval',
+        'task'      => null,
         // computed by the notifications panel
         'change_approval' => 'approval',
         'sla_breach'      => null,
@@ -41,10 +45,14 @@ class NotificationPrefs
         'announcement'    => null,
     ];
 
-    /** @var array<int, array<string, array{email:int,in_app:int}>> rows per user, loaded once per request */
+    /**
+     * @var array<int, array<string, array{email:int,in_app:int}>> rows per user, loaded once per request
+     */
     private static array $rows = [];
 
-    /** @var array<int, bool> */
+    /**
+     * @var array<int, bool>
+     */
     private static array $digest = [];
 
     /**
@@ -81,16 +89,21 @@ class NotificationPrefs
         return (bool) ($prefs[$trigger]['in_app'] ?? 1);
     }
 
-    /** Pure: keep the rows whose $typeKey (notifications.kind by default) the user has not switched off in-app. */
+    /**
+     * Pure: keep the rows whose $typeKey (notifications.kind by default) the user has not switched off in-app.
+     */
     public static function filterInApp(array $rows, array $prefs, string $typeKey = 'kind'): array
     {
         return array_values(array_filter($rows, static fn ($r) => self::inAppAllowed((string) ($r[$typeKey] ?? ''), $prefs)));
     }
 
-    /** Pure: the stored notification kinds hidden by these preferences (for a NOT IN filter). */
+    /**
+     * Pure: the stored notification kinds hidden by these preferences (for a NOT IN filter).
+     */
     public static function mutedKinds(array $prefs): array
     {
         $muted = [];
+
         foreach (self::IN_APP as $kind => $label) {
             if (! self::inAppAllowed($kind, $prefs)) {
                 $muted[] = $kind;
@@ -104,6 +117,8 @@ class NotificationPrefs
      * Narrow a query on the notifications table to the kinds this user still
      * wants in-app. The bell badge and the panel both go through this so they
      * count the same rows.
+     *
+     * @param mixed $builder
      */
     public static function excludeMuted($builder, int $userId)
     {
@@ -112,21 +127,25 @@ class NotificationPrefs
         return $muted ? $builder->whereNotIn('kind', $muted) : $builder;
     }
 
-    /** Forget the per-request caches (tests reset the database between cases). */
+    /**
+     * Forget the per-request caches (tests reset the database between cases).
+     */
     public static function flush(): void
     {
-        self::$rows = [];
+        self::$rows   = [];
         self::$digest = [];
     }
 
-    /** True when the user asked for a daily digest instead of instant email. */
+    /**
+     * True when the user asked for a daily digest instead of instant email.
+     */
     public static function digest(int $userId): bool
     {
         if (! array_key_exists($userId, self::$digest)) {
             try {
-                $row = db_connect()->table('users')->select('notify_digest')->where('id', $userId)->get()->getRowArray();
+                $row                   = db_connect()->table('users')->select('notify_digest')->where('id', $userId)->get()->getRowArray();
                 self::$digest[$userId] = (bool) ($row['notify_digest'] ?? 0);
-            } catch (\Throwable $e) {
+            } catch (Throwable $e) {
                 self::$digest[$userId] = false; // column not migrated yet
             }
         }
@@ -134,7 +153,9 @@ class NotificationPrefs
         return self::$digest[$userId];
     }
 
-    /** All preference rows for a user, keyed by trigger. */
+    /**
+     * All preference rows for a user, keyed by trigger.
+     */
     public static function load(int $userId): array
     {
         if (! array_key_exists($userId, self::$rows)) {
@@ -144,7 +165,7 @@ class NotificationPrefs
                 foreach (db_connect()->table('user_notification_prefs')->where('user_id', $userId)->get()->getResultArray() as $r) {
                     self::$rows[$userId][$r['trigger_event']] = ['email' => (int) $r['email'], 'in_app' => (int) $r['in_app']];
                 }
-            } catch (\Throwable $e) {
+            } catch (Throwable $e) {
                 // table not migrated yet — everything defaults to on
             }
         }
@@ -152,14 +173,17 @@ class NotificationPrefs
         return self::$rows[$userId];
     }
 
-    /** Replace a user's preferences. $prefs = [trigger => ['email' => bool, 'in_app' => bool]]. */
+    /**
+     * Replace a user's preferences. $prefs = [trigger => ['email' => bool, 'in_app' => bool]].
+     */
     public static function save(int $userId, array $prefs, bool $digest): void
     {
         $db = db_connect();
         $db->table('user_notification_prefs')->where('user_id', $userId)->delete();
         $rows = [];
+
         foreach (self::triggers() as $trigger => $label) {
-            $p = $prefs[$trigger] ?? [];
+            $p      = $prefs[$trigger] ?? [];
             $rows[] = [
                 'user_id'       => $userId,
                 'trigger_event' => $trigger,
@@ -190,9 +214,10 @@ class NotificationPrefs
             foreach (db_connect()->table('email_templates')->select('trigger_event, name')->orderBy('id')->get()->getResultArray() as $t) {
                 $list[$t['trigger_event']] = self::label($t['trigger_event'], $t['name']);
             }
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             // no templates table — in-app kinds only
         }
+
         foreach (self::IN_APP as $k => $label) {
             $list[$k] = $label;
         }
@@ -200,7 +225,9 @@ class NotificationPrefs
         return $list;
     }
 
-    /** Which channels make sense for a trigger (email templates → email, in-app kinds → in_app). */
+    /**
+     * Which channels make sense for a trigger (email templates → email, in-app kinds → in_app).
+     */
     public static function channelsFor(string $trigger): array
     {
         return isset(self::IN_APP[$trigger]) ? ['in_app'] : ['email'];

@@ -15,7 +15,9 @@ use ReflectionProperty;
  */
 final class SettingsStub
 {
-    /** @param array<string, string> $values */
+    /**
+     * @param array<string, string> $values
+     */
     public static function use(array $values): void
     {
         (new ReflectionProperty(Settings::class, 'cache'))->setValue(null, $values);

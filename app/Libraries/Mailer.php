@@ -2,6 +2,12 @@
 
 namespace App\Libraries;
 
+use Closure;
+use Config\Services;
+use InvalidArgumentException;
+use JsonException;
+use Throwable;
+
 /**
  * Sends notification emails using the (editable) rows in email_templates,
  * through the transport chosen in Admin → Email settings:
@@ -17,19 +23,20 @@ namespace App\Libraries;
  */
 class Mailer
 {
-    public const TRANSPORTS = ['smtp', 'graph'];
-
+    public const TRANSPORTS     = ['smtp', 'graph'];
     public const GRAPH_ENDPOINT = 'https://graph.microsoft.com/v1.0/users/';
 
     /**
      * Test seam: fn (string $url, array $headers, string $json): array{status:int, body:string}
      * replaces the HTTP POST to Graph's sendMail.
      */
-    public static ?\Closure $graphSender = null;
+    public static ?Closure $graphSender = null;
 
     private static ?string $lastError = null;
 
-    /** 'smtp' or 'graph' for these settings; anything unknown means SMTP, today's behaviour. */
+    /**
+     * 'smtp' or 'graph' for these settings; anything unknown means SMTP, today's behaviour.
+     */
     public static function transportFor(array $settings): string
     {
         return ($settings['mail_transport'] ?? '') === 'graph' ? 'graph' : 'smtp';
@@ -64,13 +71,17 @@ class Mailer
         return self::configuredFor(Settings::all());
     }
 
-    /** Why the last send() returned false (null after a success). Safe to show an admin. */
+    /**
+     * Why the last send() returned false (null after a success). Safe to show an admin.
+     */
     public static function lastError(): ?string
     {
         return self::$lastError;
     }
 
-    /** A single bare address (no display name, no list), at most 254 characters. */
+    /**
+     * A single bare address (no display name, no list), at most 254 characters.
+     */
     public static function validAddress(string $address): bool
     {
         return $address !== '' && strlen($address) <= 254
@@ -84,31 +95,34 @@ class Mailer
      *
      * @return array{0: string, 1: list<string>}
      *
-     * @throws \InvalidArgumentException naming the offending address
+     * @throws InvalidArgumentException naming the offending address
      */
     public static function normaliseRecipients(string $to, array $cc): array
     {
         $to = trim($to);
         if (! self::validAddress($to)) {
-            throw new \InvalidArgumentException('Invalid recipient address: ' . self::printable($to));
+            throw new InvalidArgumentException('Invalid recipient address: ' . self::printable($to));
         }
         $seen = [strtolower($to) => true];
         $out  = [];
+
         foreach ($cc as $addr) {
             $addr = is_string($addr) ? trim($addr) : '';
             if (! self::validAddress($addr)) {
-                throw new \InvalidArgumentException('Invalid Cc address: ' . self::printable($addr));
+                throw new InvalidArgumentException('Invalid Cc address: ' . self::printable($addr));
             }
             if (! isset($seen[strtolower($addr)])) {
                 $seen[strtolower($addr)] = true;
-                $out[] = $addr;
+                $out[]                   = $addr;
             }
         }
 
         return [$to, $out];
     }
 
-    /** One header line: no CR/LF/tab runs (header injection), trimmed. */
+    /**
+     * One header line: no CR/LF/tab runs (header injection), trimmed.
+     */
     public static function headerText(string $value): string
     {
         return trim((string) preg_replace('/[\r\n\t]+/', ' ', $value));
@@ -121,14 +135,14 @@ class Mailer
      *
      * @param list<string> $cc
      *
-     * @throws \InvalidArgumentException for an invalid To, Cc or From address
+     * @throws InvalidArgumentException for an invalid To, Cc or From address
      */
     public static function graphPayload(string $to, string $subject, string $text, ?string $html, array $cc, string $fromEmail, string $fromName = ''): array
     {
         [$to, $cc] = self::normaliseRecipients($to, $cc);
         $fromEmail = trim($fromEmail);
         if (! self::validAddress($fromEmail)) {
-            throw new \InvalidArgumentException('Invalid From address: ' . self::printable($fromEmail));
+            throw new InvalidArgumentException('Invalid From address: ' . self::printable($fromEmail));
         }
         $addr = static fn (string $a): array => ['emailAddress' => ['address' => $a]];
         $from = ['address' => $fromEmail];
@@ -137,8 +151,8 @@ class Mailer
         }
 
         $message = [
-            'subject'      => self::headerText($subject),
-            'body'         => $html !== null
+            'subject' => self::headerText($subject),
+            'body'    => $html !== null
                 ? ['contentType' => 'HTML', 'content' => $html]
                 : ['contentType' => 'Text', 'content' => $text],
             'from'         => ['emailAddress' => $from],
@@ -151,7 +165,9 @@ class Mailer
         return ['message' => $message, 'saveToSentItems' => false];
     }
 
-    /** Encode a sendMail payload; invalid UTF-8 is substituted rather than failing the send. */
+    /**
+     * Encode a sendMail payload; invalid UTF-8 is substituted rather than failing the send.
+     */
     public static function graphJson(array $payload): string
     {
         return json_encode($payload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR);
@@ -168,7 +184,7 @@ class Mailer
     public static function send(string $to, string $subject, string $body, ?string $html = null, array $cc = []): bool
     {
         self::$lastError = null;
-        $settings = Settings::all();
+        $settings        = Settings::all();
         if (! self::configuredFor($settings)) {
             self::$lastError = 'Email sending is not enabled or not fully configured.';
             log_message('info', 'Mailer: skipped "{subject}" to {to} — email not enabled/configured.', ['subject' => $subject, 'to' => $to]);
@@ -178,7 +194,7 @@ class Mailer
 
         try {
             [$to, $cc] = self::normaliseRecipients($to, $cc);
-        } catch (\InvalidArgumentException $e) {
+        } catch (InvalidArgumentException $e) {
             self::$lastError = $e->getMessage();
             log_message('error', 'Mailer: not sending "{subject}": {msg}', ['subject' => $subject, 'msg' => $e->getMessage()]);
 
@@ -190,13 +206,16 @@ class Mailer
             : self::sendViaSmtp($to, $subject, $body, $html, $cc);
     }
 
-    /** @param list<string> $cc already validated */
+    /**
+     * @param list<string> $cc already validated
+     */
     private static function sendViaGraph(string $to, string $subject, string $body, ?string $html, array $cc): bool
     {
         $fromEmail = trim(Settings::get('mail_from_email'));
+
         try {
             $json = self::graphJson(self::graphPayload($to, $subject, $body, $html, $cc, $fromEmail, (Settings::get('mail_from_name') ?: Branding::name())));
-        } catch (\InvalidArgumentException|\JsonException $e) {
+        } catch (InvalidArgumentException|JsonException $e) {
             self::$lastError = $e->getMessage();
             log_message('error', 'Mailer: not sending "{subject}" via Graph: {msg}', ['subject' => $subject, 'msg' => $e->getMessage()]);
 
@@ -213,11 +232,12 @@ class Mailer
 
         $url     = self::GRAPH_ENDPOINT . rawurlencode($fromEmail) . '/sendMail';
         $headers = ['Authorization' => 'Bearer ' . $token, 'Content-Type' => 'application/json', 'Accept' => 'application/json'];
+
         try {
             $res = self::$graphSender !== null
                 ? (self::$graphSender)($url, $headers, $json)
                 : self::graphPost($url, $headers, $json);
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             self::$lastError = 'Could not reach Microsoft Graph: ' . $e->getMessage();
             log_message('error', 'Mailer: Graph send of "{subject}" to {to} failed: {msg}', ['subject' => $subject, 'to' => $to, 'msg' => $e->getMessage()]);
 
@@ -231,9 +251,9 @@ class Mailer
 
         // Graph's error body is {"error": {"code", "message", "innerError": {ids}}}:
         // no secrets, but only the code and message are worth keeping.
-        $err  = json_decode((string) ($res['body'] ?? ''), true);
-        $code = is_string($err['error']['code'] ?? null) ? $err['error']['code'] : 'HTTP ' . $status;
-        $msg  = is_string($err['error']['message'] ?? null) ? self::headerText($err['error']['message']) : '';
+        $err             = json_decode((string) ($res['body'] ?? ''), true);
+        $code            = is_string($err['error']['code'] ?? null) ? $err['error']['code'] : 'HTTP ' . $status;
+        $msg             = is_string($err['error']['message'] ?? null) ? self::headerText($err['error']['message']) : '';
         self::$lastError = $code . ($msg !== '' ? ': ' . $msg : '');
         log_message('error', 'Mailer: Graph sendMail failed for "{subject}" to {to} (HTTP {status}) {err}', [
             'subject' => $subject, 'to' => $to, 'status' => $status, 'err' => self::$lastError,
@@ -242,35 +262,41 @@ class Mailer
         return false;
     }
 
-    /** @return array{status:int, body:string} */
+    /**
+     * @return array{status:int, body:string}
+     */
     private static function graphPost(string $url, array $headers, string $json): array
     {
-        $http = \Config\Services::curlrequest(['timeout' => 15, 'http_errors' => false], null, null, false);
+        $http = Services::curlrequest(['timeout' => 15, 'http_errors' => false], null, null, false);
         $res  = $http->post($url, ['headers' => $headers, 'body' => $json]);
 
         return ['status' => $res->getStatusCode(), 'body' => (string) $res->getBody()];
     }
 
-    /** Show an address in an error without letting it carry control characters. */
+    /**
+     * Show an address in an error without letting it carry control characters.
+     */
     private static function printable(string $value): string
     {
         return '"' . mb_strimwidth(self::headerText($value), 0, 80, '…') . '"';
     }
 
-    /** @param list<string> $cc already validated */
+    /**
+     * @param list<string> $cc already validated
+     */
     private static function sendViaSmtp(string $to, string $subject, string $body, ?string $html, array $cc): bool
     {
         $email = service('email', null, false);
         $email->initialize([
-            'protocol'   => 'smtp',
-            'SMTPHost'   => Settings::get('mail_host'),
-            'SMTPPort'   => (int) Settings::get('mail_port', '587'),
-            'SMTPUser'   => Settings::get('mail_username'),
-            'SMTPPass'   => Settings::get('mail_password'),
-            'SMTPCrypto' => Settings::get('mail_encryption', 'tls') === 'none' ? '' : Settings::get('mail_encryption', 'tls'),
+            'protocol'    => 'smtp',
+            'SMTPHost'    => Settings::get('mail_host'),
+            'SMTPPort'    => (int) Settings::get('mail_port', '587'),
+            'SMTPUser'    => Settings::get('mail_username'),
+            'SMTPPass'    => Settings::get('mail_password'),
+            'SMTPCrypto'  => Settings::get('mail_encryption', 'tls') === 'none' ? '' : Settings::get('mail_encryption', 'tls'),
             'SMTPTimeout' => 5,
-            'mailType'   => $html !== null ? 'html' : 'text',
-            'newline'    => "\r\n",
+            'mailType'    => $html !== null ? 'html' : 'text',
+            'newline'     => "\r\n",
         ]);
 
         try {
@@ -293,7 +319,7 @@ class Mailer
             log_message('error', 'Mailer: send failed for "{subject}" to {to}: {debug}', [
                 'subject' => $subject, 'to' => $to, 'debug' => strip_tags($email->printDebugger(['headers'])),
             ]);
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             self::$lastError = 'SMTP error: ' . $e->getMessage();
             log_message('error', 'Mailer: exception sending to {to}: {msg}', ['to' => $to, 'msg' => $e->getMessage()]);
         }
@@ -301,7 +327,9 @@ class Mailer
         return false;
     }
 
-    /** Placeholder map shared by templates and automation actions. */
+    /**
+     * Placeholder map shared by templates and automation actions.
+     */
     public static function vars(array $ticket, array $requester, ?array $agent, array $extra = []): array
     {
         // Rating links only exist for a resolved ticket with a token; elsewhere
@@ -309,6 +337,7 @@ class Mailer
         $token   = $ticket['csat_token'] ?? null;
         $rateUrl = $token ? site_url('portal/rate/' . $token . '/0') : site_url('portal/tickets/' . $ticket['code']);
         $lines   = [];
+
         foreach ([1 => 'Poor', 2 => 'Fair', 3 => 'OK', 4 => 'Good', 5 => 'Excellent'] as $n => $label) {
             $lines[] = $n . ' — ' . $label . ': ' . ($token ? site_url('portal/rate/' . $token . '/' . $n) : $rateUrl);
         }
@@ -386,18 +415,21 @@ class Mailer
         return array_values(array_unique(array_filter($emails)));
     }
 
-    /** Email addresses of everyone copied on a ticket. */
+    /**
+     * Email addresses of everyone copied on a ticket.
+     */
     public static function watchers(int $ticketId): array
     {
         if (! $ticketId) {
             return [];
         }
+
         try {
             $rows = db_connect()->query(
                 'SELECT u.email FROM ticket_watchers w JOIN users u ON u.id = w.user_id WHERE w.ticket_id = ? AND u.active = 1',
-                [$ticketId]
+                [$ticketId],
             )->getResultArray();
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             log_message('error', 'Watcher lookup failed: {msg}', ['msg' => $e->getMessage()]);
 
             return [];
@@ -429,7 +461,7 @@ class Mailer
         // template addresses — that is the whole point of watching.
         $to = array_values(array_unique(array_filter(array_merge(
             isset($extra['to']) ? (array) $extra['to'] : self::recipients($tpl, $ticket, $requester, $agent),
-            self::watchers((int) ($ticket['id'] ?? 0))
+            self::watchers((int) ($ticket['id'] ?? 0)),
         ))));
         if (! $to) {
             return;
@@ -468,6 +500,7 @@ class Mailer
         $cc = self::filterByPrefs($cc, $trigger);
 
         $requesterAddr = strtolower(trim((string) ($requester['email'] ?? '')));
+
         foreach ($to as $addr) {
             $copy = [];
             if ($cc && $requesterAddr !== '' && strtolower(trim($addr)) === $requesterAddr) {
@@ -482,22 +515,26 @@ class Mailer
         }
     }
 
-    /** Drop recipients who turned this trigger off in their notification preferences. */
+    /**
+     * Drop recipients who turned this trigger off in their notification preferences.
+     */
     private static function filterByPrefs(array $to, string $trigger): array
     {
-        if (! $to || ! class_exists(\App\Libraries\NotificationPrefs::class)) {
+        if (! $to || ! class_exists(NotificationPrefs::class)) {
             return $to;
         }
         $ids = [];
+
         foreach (db_connect()->table('users')->select('id, email')->whereIn('email', $to)->get()->getResultArray() as $u) {
             $ids[strtolower($u['email'])] = (int) $u['id'];
         }
 
         return array_values(array_filter($to, static function ($addr) use ($ids, $trigger) {
             $id = $ids[strtolower($addr)] ?? null;
+
             try {
-                return $id === null || \App\Libraries\NotificationPrefs::wants($id, $trigger);
-            } catch (\Throwable $e) {
+                return $id === null || NotificationPrefs::wants($id, $trigger);
+            } catch (Throwable $e) {
                 return true;
             }
         }));
@@ -512,17 +549,19 @@ class Mailer
     {
         helper('tickethub');
         $htmlVars = [];
+
         foreach ($vars as $k => $v) {
             $htmlVars[$k] = nl2br(esc((string) $v));
         }
+
         foreach (['{{ticket.url}}', '{{ticket.agent_url}}', '{{rate_url}}'] as $k) {
             if (isset($vars[$k])) {
                 $htmlVars[$k] = '<a href="' . esc($vars[$k], 'attr') . '">' . esc($vars[$k]) . '</a>';
             }
         }
         // Brand colour (Admin -> Branding) for links and the quoted-message rule.
-        $brand     = Branding::color() ?? Branding::DEFAULT_COLOR;
-        $brandSoft = Branding::rgbToHex(Branding::palette($brand)['light']['brand100']);
+        $brand                   = Branding::color() ?? Branding::DEFAULT_COLOR;
+        $brandSoft               = Branding::rgbToHex(Branding::palette($brand)['light']['brand100']);
         $htmlVars['{{message}}'] = '<div style="margin:12px 0;padding:12px 14px;border-left:3px solid ' . $brandSoft . ';background:#F7FAF9">'
             . th_markdown($markdown) . '</div>';
 

@@ -3,6 +3,10 @@
 namespace App\Controllers;
 
 use App\Libraries\TicketAccess;
+use App\Libraries\TicketCc;
+use App\Libraries\TicketIntake;
+use App\Libraries\TicketValues;
+use Throwable;
 
 class PortalController extends CatalogController
 {
@@ -57,7 +61,7 @@ class PortalController extends CatalogController
 
         return view('portal/home', $this->portalShared() + [
             'title' => lang('Nav.portal.home'), 'pnav' => 'home',
-            'mine' => $mine, 'popular' => $popular, 'announcements' => $announcements,
+            'mine'  => $mine, 'popular' => $popular, 'announcements' => $announcements,
         ]);
     }
 
@@ -66,7 +70,7 @@ class PortalController extends CatalogController
         return view('portal/catalog', $this->portalShared() + [
             'title' => lang('Portal.catalog.title'), 'pnav' => 'catalog',
             'items' => $this->db->table('catalog_items')->orderBy('id')->get()->getResultArray(),
-            'cat' => (string) ($this->request->getGet('cat') ?: 'All'),
+            'cat'   => (string) ($this->request->getGet('cat') ?: 'All'),
         ]);
     }
 
@@ -88,9 +92,9 @@ class PortalController extends CatalogController
     public function kb()
     {
         return view('portal/kb', $this->portalShared() + [
-            'title' => lang('Portal.kb.title'), 'pnav' => 'kb',
+            'title'    => lang('Portal.kb.title'), 'pnav' => 'kb',
             'articles' => $this->db->table('articles')->where('status', 'Published')->orderBy('views', 'DESC')->get()->getResultArray(),
-            'cat' => (string) ($this->request->getGet('cat') ?: 'All'),
+            'cat'      => (string) ($this->request->getGet('cat') ?: 'All'),
         ]);
     }
 
@@ -128,7 +132,7 @@ class PortalController extends CatalogController
     {
         return view('portal/new', $this->portalShared() + [
             // 'new' is not a nav section, so no portal tab is highlighted on this page.
-            'title' => lang('Portal.new.title'), 'pnav' => 'new',
+            'title'        => lang('Portal.new.title'), 'pnav' => 'new',
             'customFields' => $this->db->table('ticket_fields')->where('portal', 1)->orderBy('id')->get()->getResultArray(),
             // The requester's own assigned devices, offered for an "Affected asset" lookup field.
             'myAssets' => $this->db->table('assets')->select('id, tag, name, type, model')
@@ -145,6 +149,7 @@ class PortalController extends CatalogController
 
             return redirect()->back();
         }
+
         // Enforce required portal custom fields.
         foreach ($this->db->table('ticket_fields')->where('portal', 1)->where('required', 1)->get()->getResultArray() as $f) {
             if ($f['type'] !== 'Checkbox' && trim((string) $this->request->getPost('cf_' . $f['id'])) === '') {
@@ -154,12 +159,12 @@ class PortalController extends CatalogController
             }
         }
         $t = $this->createTicket([
-            'subject' => $p['subject'], 'body' => $p['body'],
+            'subject'      => $p['subject'], 'body' => $p['body'],
             'requester_id' => (int) $this->me['id'],
             // Optional selects: a request without them must not error, just default.
-            'priority' => in_array($p['priority'] ?? '', ['Urgent', 'High', 'Medium', 'Low'], true) ? $p['priority'] : 'Medium',
-            'category' => in_array($p['category'] ?? '', th_categories(), true) ? $p['category'] : \App\Libraries\TicketValues::defaultCategory(),
-            'type' => 'Incident', 'source' => 'Portal',
+            'priority'    => in_array($p['priority'] ?? '', ['Urgent', 'High', 'Medium', 'Low'], true) ? $p['priority'] : 'Medium',
+            'category'    => in_array($p['category'] ?? '', th_categories(), true) ? $p['category'] : TicketValues::defaultCategory(),
+            'type'        => 'Incident', 'source' => 'Portal',
             'attachments' => $this->storeUploads(),
         ]);
         $this->saveCustomFields((int) $t['id'], 'portal');
@@ -173,16 +178,16 @@ class PortalController extends CatalogController
         // "My organization" is offered only while the organization shares
         // tickets; asking for it otherwise quietly falls back to "Mine".
         $orgAvailable = TicketAccess::sharedOrgId($this->me) > 0;
-        $scope = $orgAvailable && $this->request->getGet('scope') === 'org' ? 'org' : 'mine';
-        $all = TicketAccess::scope($this->db->table('tickets'), $this->me, '', $scope === 'org' ? TicketAccess::ALL : TicketAccess::MINE)
+        $scope        = $orgAvailable && $this->request->getGet('scope') === 'org' ? 'org' : 'mine';
+        $all          = TicketAccess::scope($this->db->table('tickets'), $this->me, '', $scope === 'org' ? TicketAccess::ALL : TicketAccess::MINE)
             ->orderBy('updated_at', 'DESC')->get()->getResultArray();
         $open = array_values(array_filter($all, 'th_is_open'));
         $done = array_values(array_filter($all, static fn ($t) => ! th_is_open($t)));
 
         return view('portal/mytickets', $this->portalShared() + [
             'title' => lang('Portal.mytickets.title'), 'pnav' => 'mytickets',
-            'open' => $open, 'done' => $done,
-            'tab' => $this->request->getGet('tab') === 'closed' ? 'closed' : 'open',
+            'open'  => $open, 'done' => $done,
+            'tab'   => $this->request->getGet('tab') === 'closed' ? 'closed' : 'open',
             'scope' => $scope, 'orgAvailable' => $orgAvailable,
         ]);
     }
@@ -201,20 +206,20 @@ class PortalController extends CatalogController
         $messages = array_values(array_filter($messages, 'th_requester_visible'));
 
         return view('portal/ticket', $this->portalShared() + [
-            'title' => $t['code'], 'pnav' => 'mytickets', 't' => $t, 'messages' => $messages,
+            'title'       => $t['code'], 'pnav' => 'mytickets', 't' => $t, 'messages' => $messages,
             'asColleague' => $this->viewingAsColleague($t),
             // Read-only here: only agents change who is copied.
-            'ccList' => \App\Libraries\TicketCc::emails((int) $t['id']),
+            'ccList'      => TicketCc::emails((int) $t['id']),
             'fieldValues' => $this->db->query(
                 'SELECT f.label, v.value FROM ticket_field_values v JOIN ticket_fields f ON f.id = v.field_id WHERE v.ticket_id = ? AND f.portal = 1 ORDER BY f.id',
-                [(int) $t['id']]
+                [(int) $t['id']],
             )->getResultArray(),
         ]);
     }
 
     public function reply(string $code)
     {
-        $t = $this->myTicketByCode($code);
+        $t    = $this->myTicketByCode($code);
         $body = trim((string) $this->request->getPost('body'));
         if (! $t) {
             return redirect()->to('/portal/tickets');
@@ -223,7 +228,7 @@ class PortalController extends CatalogController
         // admin's reopen window (and never a rejected request) — enforced here,
         // not just by hiding the form. A colleague (organization sharing) may
         // reply to an open ticket but never reopen someone else's.
-        if (! th_is_open($t) && ($this->viewingAsColleague($t) || ! \App\Libraries\TicketIntake::requesterCanReopen($t))) {
+        if (! th_is_open($t) && ($this->viewingAsColleague($t) || ! TicketIntake::requesterCanReopen($t))) {
             $this->toast(lang('Portal.toast.closed', [$t['code']]), 'warn');
 
             return redirect()->to('/portal/tickets/' . $code);
@@ -240,9 +245,9 @@ class PortalController extends CatalogController
         $now = date('Y-m-d H:i:s');
         $row = [
             'ticket_id' => $t['id'], 'kind' => 'reply', 'user_id' => $this->me['id'],
-            'body' => $body, 'attachments' => json_encode($atts), 'created_at' => $now,
+            'body'      => $body, 'attachments' => json_encode($atts), 'created_at' => $now,
         ];
-        if (\App\Libraries\TicketIntake::hasMessageFormat()) {
+        if (TicketIntake::hasMessageFormat()) {
             $row['format'] = 'markdown';
         }
         $this->db->table('ticket_messages')->insert($row);
@@ -251,7 +256,7 @@ class PortalController extends CatalogController
             $upd['status'] = 'Open';
         }
         if (! th_is_open($t)) {
-            $upd['status'] = 'Open';
+            $upd['status']      = 'Open';
             $upd['resolved_at'] = null;
         }
         $this->db->table('tickets')->where('id', $t['id'])->update(th_status_change($t, $upd));
@@ -266,8 +271,8 @@ class PortalController extends CatalogController
 
     public function rate(string $code)
     {
-        $t = $this->myTicketByCode($code);
-        $score = (int) $this->request->getPost('score');
+        $t       = $this->myTicketByCode($code);
+        $score   = (int) $this->request->getPost('score');
         $comment = trim((string) $this->request->getPost('comment'));
 
         // The rating is the requester's own say; a colleague who can see the
@@ -296,13 +301,17 @@ class PortalController extends CatalogController
         return redirect()->to('/portal/tickets/' . $code);
     }
 
-    /** Article suggestions while a requester types — same scorer, portal links. */
+    /**
+     * Article suggestions while a requester types — same scorer, portal links.
+     */
     public function kbSuggest()
     {
         return $this->kbSuggestions((string) $this->request->getGet('q'), 'portal/kb/');
     }
 
-    /** HTML fragment for the portal home live search. */
+    /**
+     * HTML fragment for the portal home live search.
+     */
     public function search()
     {
         $q = mb_strtolower(trim((string) $this->request->getGet('q')));
@@ -311,11 +320,11 @@ class PortalController extends CatalogController
         }
         $arts = array_values(array_filter(
             $this->db->table('articles')->where('status', 'Published')->get()->getResultArray(),
-            static fn ($a) => str_contains(mb_strtolower($a['title'] . $a['category'] . ($a['tags'] ?? '')), $q)
+            static fn ($a) => str_contains(mb_strtolower($a['title'] . $a['category'] . ($a['tags'] ?? '')), $q),
         ));
         $items = array_values(array_filter(
             $this->db->table('catalog_items')->get()->getResultArray(),
-            static fn ($c) => str_contains(mb_strtolower($c['name'] . $c['category'] . $c['description']), $q)
+            static fn ($c) => str_contains(mb_strtolower($c['name'] . $c['category'] . $c['description']), $q),
         ));
 
         // Tickets this person may see: their own, plus their organization's when shared.
@@ -328,7 +337,7 @@ class PortalController extends CatalogController
         ]);
     }
 
-    /* ---------- Markdown editor (portal reply box) ---------- */
+    // ---------- Markdown editor (portal reply box) ----------
 
     public function preview()
     {
@@ -349,9 +358,11 @@ class PortalController extends CatalogController
         return $this->editorJson(['url' => '/files/' . $name, 'name' => $name]);
     }
 
-    /* ---------- CSAT from the resolution email (no sign-in) ---------- */
+    // ---------- CSAT from the resolution email (no sign-in) ----------
 
-    /** The ticket behind a rating token, or null when the token is unknown. */
+    /**
+     * The ticket behind a rating token, or null when the token is unknown.
+     */
     private function ticketByCsatToken(string $token): ?array
     {
         if (! preg_match('/^[a-f0-9]{48}$/', $token) || ! $this->db->fieldExists('csat_token', 'tickets')) {
@@ -361,7 +372,9 @@ class PortalController extends CatalogController
         return $this->db->table('tickets')->where('csat_token', $token)->get()->getRowArray();
     }
 
-    /** Render the standalone rating page. */
+    /**
+     * Render the standalone rating page.
+     */
     private function ratePage(array $vars)
     {
         if (($vars['state'] ?? '') === 'invalid') {
@@ -393,7 +406,9 @@ class PortalController extends CatalogController
         return $this->ratePage(['state' => 'pick', 't' => $t, 'token' => $token, 'preselect' => ($score >= 1 && $score <= 5) ? $score : 0]);
     }
 
-    /** POST from the picker: the one place a score is actually recorded. */
+    /**
+     * POST from the picker: the one place a score is actually recorded.
+     */
     public function rateSubmit(string $token)
     {
         $score = (int) $this->request->getPost('score');
@@ -421,19 +436,22 @@ class PortalController extends CatalogController
         }
         $t['csat_score']    = $score;
         $t['csat_rated_at'] = date('Y-m-d H:i:s');
+
         try {
             $this->db->table('ticket_messages')->insert([
                 'ticket_id' => $t['id'], 'kind' => 'system', 'user_id' => null,
-                'body' => 'Rated ' . $score . '/5 by email', 'attachments' => '[]', 'created_at' => date('Y-m-d H:i:s'),
+                'body'      => 'Rated ' . $score . '/5 by email', 'attachments' => '[]', 'created_at' => date('Y-m-d H:i:s'),
             ]);
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             // cosmetic
         }
 
         return $this->ratePage(['state' => 'thanks', 't' => $t, 'token' => $token, 'canComment' => true]);
     }
 
-    /** A comment may be added once, within seven days of the rating. */
+    /**
+     * A comment may be added once, within seven days of the rating.
+     */
     private function canComment(array $t): bool
     {
         if ($t['csat_score'] === null || ! empty($t['csat_comment'])) {
@@ -444,7 +462,9 @@ class PortalController extends CatalogController
         return $at === null || (time() - $at) <= 7 * 86400;
     }
 
-    /** POST portal/rate/(token) — the optional comment after a rating. */
+    /**
+     * POST portal/rate/(token) — the optional comment after a rating.
+     */
     public function rateComment(string $token)
     {
         $t = $this->ticketByCsatToken($token);

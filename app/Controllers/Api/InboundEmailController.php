@@ -5,6 +5,7 @@ namespace App\Controllers\Api;
 use App\Controllers\BaseController;
 use App\Libraries\Settings;
 use App\Libraries\TicketIntake;
+use Throwable;
 
 /**
  * Inbound email webhook. It accepts ONE format only: TicketHub's own JSON body,
@@ -65,7 +66,7 @@ class InboundEmailController extends BaseController
 
         try {
             $payload = $this->request->getJSON(true) ?? [];
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             // Malformed JSON (or non-UTF-8 bytes in it) is the sender's error, not ours.
             return $this->response->setStatusCode(400)->setJSON(['error' => 'Invalid JSON body']);
         }
@@ -96,6 +97,7 @@ class InboundEmailController extends BaseController
         };
 
         $headers = [];
+
         foreach ((array) ($payload['headers'] ?? []) as $k => $v) {
             if (is_string($k) && is_scalar($v)) {
                 $headers[$k] = (string) $v;
@@ -126,7 +128,7 @@ class InboundEmailController extends BaseController
                 'headers'     => $headers,
                 'to'          => $addressList($payload['to'] ?? null),
                 'cc'          => $addressList($payload['cc'] ?? null),
-            ]
+            ],
         );
 
         if (! $result['ok']) {
@@ -138,7 +140,7 @@ class InboundEmailController extends BaseController
         }
 
         return $this->response->setJSON([
-            'ok' => true, 'ticket' => $result['ticket'], 'action' => $result['action'],
+            'ok'          => true, 'ticket' => $result['ticket'], 'action' => $result['action'],
             'attachments' => count($stored),
         ]);
     }

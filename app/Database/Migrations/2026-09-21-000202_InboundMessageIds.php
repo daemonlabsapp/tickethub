@@ -24,6 +24,7 @@ class InboundMessageIds extends Migration
             'inbound_reopen_days'    => '5',      // replies to tickets resolved longer ago than this open a new ticket
             'inbound_unknown_policy' => 'create', // create | drop
         ];
+
         foreach ($defaults as $k => $v) {
             if (! $this->db->table('settings')->where('skey', $k)->countAllResults()) {
                 $this->db->table('settings')->insert(['skey' => $k, 'svalue' => $v]);

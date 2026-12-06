@@ -28,14 +28,16 @@ final class ApprovalSelfDecisionTest extends FeatureTestCase
         return $t;
     }
 
-    /** A pending approval on SR-4379 raised by $raisedBy; returns its id. */
+    /**
+     * A pending approval on SR-4379 raised by $raisedBy; returns its id.
+     */
     private function pendingApprovalRaisedBy(int $raisedBy): int
     {
         $this->db->table('ticket_approvals')->where('ticket_id', (int) $this->ticket()['id'])->delete();
         $this->db->table('tickets')->where('code', self::CODE)->update(['status' => 'Pending']);
         $this->db->table('ticket_approvals')->insert([
             'ticket_id' => (int) $this->ticket()['id'], 'required_of' => 'Manager', 'requested_by' => $raisedBy,
-            'status' => 'Pending', 'created_at' => date('Y-m-d H:i:s'),
+            'status'    => 'Pending', 'created_at' => date('Y-m-d H:i:s'),
         ]);
 
         return (int) $this->db->insertID();
@@ -48,8 +50,8 @@ final class ApprovalSelfDecisionTest extends FeatureTestCase
 
     public function testRaiserCannotApproveTheirOwnOnBehalfRequest(): void
     {
-        $maya = (int) $this->userByEmail('maya.ortiz@tickethub.co')['id'];
-        $id   = $this->pendingApprovalRaisedBy($maya);
+        $maya    = (int) $this->userByEmail('maya.ortiz@tickethub.co')['id'];
+        $id      = $this->pendingApprovalRaisedBy($maya);
         $session = $this->sessionFor($maya);
 
         $this->postForm('app/tickets/' . self::CODE . '/approve', [], $session)

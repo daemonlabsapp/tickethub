@@ -24,7 +24,7 @@ class MustChangePassword implements FilterInterface
             return null;
         }
 
-        $path = trim($request->getUri()->getPath(), '/');
+        $path    = trim($request->getUri()->getPath(), '/');
         $allowed = ['account/new-password', 'account/password', 'logout'];
         if (in_array($path, $allowed, true)) {
             return null;

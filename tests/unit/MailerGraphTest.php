@@ -71,28 +71,35 @@ final class MailerGraphTest extends CIUnitTestCase
         $this->assertIsArray(json_decode($json, true));
     }
 
-    /**
-     * @return iterable<string, array{string, list<string>, string, string}>
-     */
-    public static function invalidAddresses(): iterable
-    {
-        yield 'empty To'             => ['', [], 'desk@example.com', 'Invalid recipient'];
-        yield 'To with display name' => ['Jordan <jordan@example.com>', [], 'desk@example.com', 'Invalid recipient'];
-        yield 'two To addresses'     => ['a@example.com, b@example.com', [], 'desk@example.com', 'Invalid recipient'];
-        yield 'header injection'     => ["a@example.com\r\nBcc: x@example.com", [], 'desk@example.com', 'Invalid recipient'];
-        yield 'bad Cc'               => ['a@example.com', ['b@example.com', 'not-an-address'], 'desk@example.com', 'Invalid Cc'];
-        yield 'blank Cc'             => ['a@example.com', [''], 'desk@example.com', 'Invalid Cc'];
-        yield 'non-string Cc'        => ['a@example.com', [['x@example.com']], 'desk@example.com', 'Invalid Cc'];
-        yield 'bad From'             => ['a@example.com', [], 'desk', 'Invalid From'];
-    }
-
-    #[DataProvider('invalidAddresses')]
+    #[DataProvider('provideInvalidAddressesAreRejected')]
     public function testInvalidAddressesAreRejected(string $to, array $cc, string $from, string $expected): void
     {
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage($expected);
 
         Mailer::graphPayload($to, 'S', 'b', null, $cc, $from);
+    }
+
+    /**
+     * @return iterable<string, array{string, list<string>, string, string}>
+     */
+    public static function provideInvalidAddressesAreRejected(): iterable
+    {
+        yield 'empty To' => ['', [], 'desk@example.com', 'Invalid recipient'];
+
+        yield 'To with display name' => ['Jordan <jordan@example.com>', [], 'desk@example.com', 'Invalid recipient'];
+
+        yield 'two To addresses' => ['a@example.com, b@example.com', [], 'desk@example.com', 'Invalid recipient'];
+
+        yield 'header injection' => ["a@example.com\r\nBcc: x@example.com", [], 'desk@example.com', 'Invalid recipient'];
+
+        yield 'bad Cc' => ['a@example.com', ['b@example.com', 'not-an-address'], 'desk@example.com', 'Invalid Cc'];
+
+        yield 'blank Cc' => ['a@example.com', [''], 'desk@example.com', 'Invalid Cc'];
+
+        yield 'non-string Cc' => ['a@example.com', [['x@example.com']], 'desk@example.com', 'Invalid Cc'];
+
+        yield 'bad From' => ['a@example.com', [], 'desk', 'Invalid From'];
     }
 
     public function testRejectedAddressIsQuotedWithoutControlCharacters(): void

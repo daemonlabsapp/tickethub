@@ -26,36 +26,39 @@ use CodeIgniter\CLI\CLI;
  */
 class Retention extends BaseCommand
 {
+    public const ORPHAN_DAYS  = 7;
+    public const SETTING_KEYS = [
+        'retention_closed_days', 'retention_purge_attachments', 'retention_audit_days',
+        'retention_webhook_delivery_days', 'retention_notification_days',
+    ];
+
+    /**
+     * Tables holding rows that belong to a ticket, keyed by their ticket column.
+     */
+    private const DEPENDENTS = [
+        'ticket_messages' => 'ticket_id', 'ticket_tasks' => 'ticket_id', 'ticket_time_entries' => 'ticket_id',
+        'ticket_watchers' => 'ticket_id', 'ticket_approvals' => 'ticket_id', 'ticket_field_values' => 'ticket_id',
+        'ticket_assets'   => 'ticket_id', 'notifications' => 'ticket_id', 'automation_runs' => 'ticket_id',
+        'automation_log'  => 'ticket_id',
+    ];
+
     protected $group       = 'TicketHub';
     protected $name        = 'tickethub:retention';
     protected $description = 'Purges closed tickets, audit rows, webhook deliveries, read notifications and orphaned uploads per the retention settings.';
     protected $usage       = 'tickethub:retention [--dry-run]';
     protected $options     = ['--dry-run' => 'Report what would be removed without deleting anything.'];
 
-    public const ORPHAN_DAYS = 7;
-
-    public const SETTING_KEYS = [
-        'retention_closed_days', 'retention_purge_attachments', 'retention_audit_days',
-        'retention_webhook_delivery_days', 'retention_notification_days',
-    ];
-
-    /** Tables holding rows that belong to a ticket, keyed by their ticket column. */
-    private const DEPENDENTS = [
-        'ticket_messages' => 'ticket_id', 'ticket_tasks' => 'ticket_id', 'ticket_time_entries' => 'ticket_id',
-        'ticket_watchers' => 'ticket_id', 'ticket_approvals' => 'ticket_id', 'ticket_field_values' => 'ticket_id',
-        'ticket_assets' => 'ticket_id', 'notifications' => 'ticket_id', 'automation_runs' => 'ticket_id',
-        'automation_log' => 'ticket_id',
-    ];
-
-    /** Current settings as ints. */
+    /**
+     * Current settings as ints.
+     */
     public static function settings(): array
     {
         return [
-            'closed_days'        => max(0, (int) Settings::get('retention_closed_days', '0')),
-            'purge_attachments'  => Settings::get('retention_purge_attachments', '0') === '1',
-            'audit_days'         => max(0, (int) Settings::get('retention_audit_days', '0')),
-            'webhook_days'       => max(0, (int) Settings::get('retention_webhook_delivery_days', '0')),
-            'notification_days'  => max(0, (int) Settings::get('retention_notification_days', '0')),
+            'closed_days'       => max(0, (int) Settings::get('retention_closed_days', '0')),
+            'purge_attachments' => Settings::get('retention_purge_attachments', '0') === '1',
+            'audit_days'        => max(0, (int) Settings::get('retention_audit_days', '0')),
+            'webhook_days'      => max(0, (int) Settings::get('retention_webhook_delivery_days', '0')),
+            'notification_days' => max(0, (int) Settings::get('retention_notification_days', '0')),
         ];
     }
 
@@ -65,25 +68,26 @@ class Retention extends BaseCommand
      */
     public static function plan(): array
     {
-        $db = db_connect();
-        $s  = self::settings();
+        $db     = db_connect();
+        $s      = self::settings();
         $cutoff = static fn (int $days) => date('Y-m-d H:i:s', time() - $days * 86400);
-        $plan = [
-            'settings' => $s,
-            'tickets' => 0, 'ticket_ids' => [], 'messages' => 0, 'attachment_files' => 0, 'attachment_bytes' => 0,
-            'audit_rows' => 0, 'webhook_deliveries' => 0, 'notifications' => 0,
+        $plan   = [
+            'settings'     => $s,
+            'tickets'      => 0, 'ticket_ids' => [], 'messages' => 0, 'attachment_files' => 0, 'attachment_bytes' => 0,
+            'audit_rows'   => 0, 'webhook_deliveries' => 0, 'notifications' => 0,
             'orphan_files' => [], 'orphan_bytes' => 0,
         ];
 
         if ($s['closed_days'] > 0) {
             $ids = array_map('intval', array_column(
                 $db->table('tickets')->select('id')->where('status', 'Closed')->where('updated_at <', $cutoff($s['closed_days']))->get()->getResultArray(),
-                'id'
+                'id',
             ));
             $plan['ticket_ids'] = $ids;
             $plan['tickets']    = count($ids);
             if ($ids) {
                 $plan['messages'] = (int) $db->table('ticket_messages')->whereIn('ticket_id', $ids)->countAllResults();
+
                 foreach ($db->table('ticket_messages')->select('attachments')->whereIn('ticket_id', $ids)->where('attachments IS NOT NULL', null, false)->get()->getResultArray() as $m) {
                     foreach (json_decode($m['attachments'] ?? '[]', true) ?: [] as $a) {
                         if (! empty($a['f'])) {
@@ -109,6 +113,7 @@ class Retention extends BaseCommand
         $dir = WRITEPATH . 'uploads/tickets';
         if (is_dir($dir)) {
             $referenced = [];
+
             foreach ($db->table('ticket_messages')->select('attachments')->where('attachments IS NOT NULL', null, false)->where('attachments !=', '[]')->get()->getResultArray() as $m) {
                 foreach (json_decode($m['attachments'] ?? '[]', true) ?: [] as $a) {
                     if (! empty($a['f'])) {
@@ -117,6 +122,7 @@ class Retention extends BaseCommand
                 }
             }
             $limit = time() - self::ORPHAN_DAYS * 86400;
+
             foreach (scandir($dir) ?: [] as $f) {
                 $path = $dir . DIRECTORY_SEPARATOR . $f;
                 if ($f === '.' || $f === '..' || $f === 'index.html' || $f === '.htaccess' || ! is_file($path)) {
@@ -124,7 +130,7 @@ class Retention extends BaseCommand
                 }
                 if (! isset($referenced[$f]) && filemtime($path) < $limit) {
                     $plan['orphan_files'][] = $f;
-                    $plan['orphan_bytes']  += (int) filesize($path);
+                    $plan['orphan_bytes'] += (int) filesize($path);
                 }
             }
         }
@@ -146,13 +152,13 @@ class Retention extends BaseCommand
             . ', audit ' . $d($s['audit_days']) . ', webhook deliveries ' . $d($s['webhook_days'])
             . ', read notifications ' . $d($s['notification_days']), 'yellow');
 
-        $done = [];
-        $now  = date('Y-m-d H:i:s');
+        $done   = [];
+        $now    = date('Y-m-d H:i:s');
         $cutoff = static fn (int $days) => date('Y-m-d H:i:s', time() - $days * 86400);
 
         // 1. Closed tickets and everything hanging off them.
         if ($p['tickets']) {
-            $ids = $p['ticket_ids'];
+            $ids   = $p['ticket_ids'];
             $files = [];
             if ($s['purge_attachments']) {
                 foreach ($db->table('ticket_messages')->select('attachments')->whereIn('ticket_id', $ids)->get()->getResultArray() as $m) {
@@ -177,6 +183,7 @@ class Retention extends BaseCommand
                     $db->table('tickets')->whereIn('id', $chunk)->delete();
                 }
                 $removed = 0;
+
                 foreach (array_unique($files) as $f) {
                     $path = WRITEPATH . 'uploads/tickets/' . $f;
                     if (is_file($path) && @unlink($path)) {
@@ -217,6 +224,7 @@ class Retention extends BaseCommand
         // 5. Orphaned uploads.
         if ($p['orphan_files']) {
             $n = 0;
+
             foreach ($p['orphan_files'] as $f) {
                 if ($dry || @unlink(WRITEPATH . 'uploads/tickets/' . $f)) {
                     $n++;
@@ -230,6 +238,7 @@ class Retention extends BaseCommand
 
             return;
         }
+
         foreach ($done as $line) {
             CLI::write('• ' . ($dry ? 'would remove ' : 'removed ') . $line, $dry ? 'yellow' : 'green');
         }

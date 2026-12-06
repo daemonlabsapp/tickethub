@@ -19,7 +19,9 @@ use Tests\Support\FeatureTestCase;
  */
 final class MailTransportTest extends FeatureTestCase
 {
-    /** @var list<array{url: string, headers: array, json: array}> */
+    /**
+     * @var list<array{url: string, headers: array, json: array}>
+     */
     private array $graphCalls = [];
 
     private int $tokenCalls = 0;
@@ -28,8 +30,8 @@ final class MailTransportTest extends FeatureTestCase
     {
         parent::setUp();
         GraphToken::flush();
-        $this->graphCalls = [];
-        $this->tokenCalls = 0;
+        $this->graphCalls    = [];
+        $this->tokenCalls    = 0;
         GraphToken::$fetcher = function (): array {
             $this->tokenCalls++;
 
@@ -53,8 +55,8 @@ final class MailTransportTest extends FeatureTestCase
     private function graphSettings(): void
     {
         Settings::saveMany([
-            'mail_enabled' => '1', 'mail_transport' => 'graph', 'mail_host' => '', 'mail_from_email' => 'desk@tickethub.co',
-            'mail_from_name' => 'TicketHub Desk', 'azure_tenant_id' => '11111111-2222-3333-4444-555555555555',
+            'mail_enabled'    => '1', 'mail_transport' => 'graph', 'mail_host' => '', 'mail_from_email' => 'desk@tickethub.co',
+            'mail_from_name'  => 'TicketHub Desk', 'azure_tenant_id' => '11111111-2222-3333-4444-555555555555',
             'azure_client_id' => 'client-id', 'azure_client_secret' => 'client-secret',
         ]);
     }
@@ -126,7 +128,7 @@ final class MailTransportTest extends FeatureTestCase
     {
         $this->graphSettings();
         Mailer::$graphSender = static fn (): array => ['status' => 403, 'body' => json_encode(['error' => [
-            'code' => 'ErrorAccessDenied', 'message' => 'Access is denied. Check credentials and try again.',
+            'code'       => 'ErrorAccessDenied', 'message' => 'Access is denied. Check credentials and try again.',
             'innerError' => ['request-id' => 'abc'],
         ]])];
 

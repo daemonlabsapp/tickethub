@@ -27,7 +27,7 @@ class Digest extends BaseCommand
     {
         helper(['tickethub', 'url']);
         $dry   = array_key_exists('dry-run', $params) || CLI::getOption('dry-run') !== null;
-        $all   = array_key_exists('all', $params) || CLI::getOption('all') !== null;
+        $all   = array_key_exists('all', $params)     || CLI::getOption('all') !== null;
         $hours = (int) ($params['hours'] ?? CLI::getOption('hours') ?? 24) ?: 24;
         $since = date('Y-m-d H:i:s', time() - $hours * 3600);
         $db    = db_connect();
@@ -48,8 +48,9 @@ class Digest extends BaseCommand
             return;
         }
 
-        $sent = 0;
+        $sent    = 0;
         $skipped = 0;
+
         foreach ($users as $u) {
             $rows = $db->table('notifications')->where('user_id', (int) $u['id'])->where('read_at', null)
                 ->where('created_at >=', $since)->orderBy('created_at', 'DESC')->limit(50)->get()->getResultArray();
@@ -62,6 +63,7 @@ class Digest extends BaseCommand
             $body    = $this->render($u, $rows, $hours);
             if ($dry) {
                 CLI::write('— ' . $u['email'] . ': ' . $subject, 'yellow');
+
                 foreach ($rows as $r) {
                     CLI::write('    • ' . $r['title'] . ($r['body'] ? ' — ' . $r['body'] : ''));
                 }
@@ -81,14 +83,17 @@ class Digest extends BaseCommand
 
     private function render(array $user, array $rows, int $hours): string
     {
-        $lines = ['Hi ' . explode(' ', trim($user['name']))[0] . ',', '', 'Here is what happened in TicketHub in the last ' . $hours . ' hours:', ''];
+        $lines  = ['Hi ' . explode(' ', trim($user['name']))[0] . ',', '', 'Here is what happened in TicketHub in the last ' . $hours . ' hours:', ''];
         $byKind = [];
+
         foreach ($rows as $r) {
             $byKind[$r['kind']][] = $r;
         }
         $labels = ['reply' => 'Replies', 'assigned' => 'Assigned to you', 'escalated' => 'Escalations', 'approval' => 'Approvals waiting'];
+
         foreach ($byKind as $kind => $items) {
             $lines[] = strtoupper($labels[$kind] ?? ucfirst($kind));
+
             foreach ($items as $r) {
                 $lines[] = '  • ' . $r['title'] . ($r['body'] ? ' — ' . mb_substr($r['body'], 0, 120) : '') . ($r['url'] ? "\n    " . $r['url'] : '');
             }

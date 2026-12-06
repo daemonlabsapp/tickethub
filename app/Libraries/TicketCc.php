@@ -2,6 +2,8 @@
 
 namespace App\Libraries;
 
+use Throwable;
+
 /**
  * Cc on tickets: email addresses (with or without an account) copied on the
  * emails the requester gets, as other help desks do.
@@ -21,14 +23,18 @@ namespace App\Libraries;
  */
 class TicketCc
 {
-    /** Most addresses one ticket may copy. */
+    /**
+     * Most addresses one ticket may copy.
+     */
     public const MAX = 10;
 
     public const STAFF_ROLES = ['Administrator', 'Supervisor', 'Agent'];
 
-    /* ---------------------------------------------------------- pure helpers */
+    // ---------------------------------------------------------- pure helpers
 
-    /** One address, trimmed, unwrapped from <…> and lower-cased; '' when it is not a valid single address. */
+    /**
+     * One address, trimmed, unwrapped from <…> and lower-cased; '' when it is not a valid single address.
+     */
     public static function normalise(string $address): string
     {
         $address = mb_strtolower(trim(trim($address), '<>'), 'UTF-8');
@@ -44,9 +50,10 @@ class TicketCc
      *
      * @return list<string> not yet validated or de-duplicated
      */
-    public static function parseList(string|array|null $raw): array
+    public static function parseList(array|string|null $raw): array
     {
         $out = [];
+
         foreach (is_array($raw) ? $raw : [$raw] as $item) {
             if (is_array($item)) {
                 $item = $item['emailAddress']['address'] ?? $item['address'] ?? '';
@@ -57,6 +64,7 @@ class TicketCc
             // Quoted display names and (comments) out first: they may hold commas
             // or something that looks like an address. Then one entry per comma.
             $value = (string) preg_replace(['/[\r\n\t]+/', '/"(?:[^"\\\\]|\\\\.)*"/', '/\([^()]*\)/'], ' ', $item);
+
             foreach (explode(',', $value) as $entry) {
                 if (preg_match('/<\s*([^<>\s]+@[^<>\s]+?)\s*>/', $entry, $m)) {
                     $out[] = mb_strtolower($m[1], 'UTF-8');
@@ -86,12 +94,14 @@ class TicketCc
             return [];
         }
         $skip = [];
+
         foreach ($exclude as $e) {
             if (is_string($e) && ($e = self::normalise($e)) !== '') {
                 $skip[$e] = true;
             }
         }
         $out = [];
+
         foreach ($candidates as $c) {
             $c = is_string($c) ? self::normalise($c) : '';
             if ($c === '' || isset($skip[$c])) {
@@ -118,6 +128,7 @@ class TicketCc
     {
         $settings ??= Settings::all();
         $out = [];
+
         foreach (['mail_from_email', 'graph_mailbox', 'imap_username', 'mail_username'] as $key) {
             if (($a = self::normalise((string) ($settings[$key] ?? ''))) !== '') {
                 $out[] = $a;
@@ -127,7 +138,7 @@ class TicketCc
         return array_values(array_unique($out));
     }
 
-    /* ---------------------------------------------------------- database */
+    // ---------------------------------------------------------- database
 
     /**
      * Staff accounts' addresses among these (compared exactly, like
@@ -142,6 +153,7 @@ class TicketCc
             return [];
         }
         $out = [];
+
         foreach (db_connect()->table('users')->select('email')->whereIn('email', $emails)->whereIn('role', self::STAFF_ROLES)->get()->getResultArray() as $u) {
             $e = Users::normalize((string) $u['email']);
             if (in_array($e, $emails, true)) {
@@ -171,28 +183,35 @@ class TicketCc
         return self::filter($first, self::staffAmong($first));
     }
 
-    /** Rows for a ticket: id, email, user_id, added_by, created_at, ordered by when they were added. */
+    /**
+     * Rows for a ticket: id, email, user_id, added_by, created_at, ordered by when they were added.
+     */
     public static function forTicket(int $ticketId): array
     {
         if ($ticketId <= 0) {
             return [];
         }
+
         try {
             return db_connect()->table('ticket_cc')->where('ticket_id', $ticketId)->orderBy('id')->get()->getResultArray();
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             log_message('error', 'Cc lookup failed: {msg}', ['msg' => $e->getMessage()]);
 
             return [];
         }
     }
 
-    /** @return list<string> */
+    /**
+     * @return list<string>
+     */
     public static function emails(int $ticketId): array
     {
         return array_values(array_column(self::forTicket($ticketId), 'email'));
     }
 
-    /** Is this (exact, lower-cased) address on the ticket's Cc list? */
+    /**
+     * Is this (exact, lower-cased) address on the ticket's Cc list?
+     */
     public static function has(int $ticketId, string $email): bool
     {
         $email = self::normalise($email);
@@ -243,18 +262,20 @@ class TicketCc
         $db      = db_connect();
         $now     = date('Y-m-d H:i:s');
         $added   = [];
+
         foreach ($emails as $e) {
             $e = is_string($e) ? self::normalise($e) : '';
             if ($e === '' || in_array($e, $current, true) || count($current) >= self::MAX) {
                 continue;
             }
             $user = Users::byEmail($e);
+
             try {
                 $db->table('ticket_cc')->insert([
                     'ticket_id' => $ticketId, 'email' => $e, 'user_id' => $user ? (int) $user['id'] : null,
-                    'added_by' => $addedBy ?: null, 'created_at' => $now,
+                    'added_by'  => $addedBy ?: null, 'created_at' => $now,
                 ]);
-            } catch (\Throwable $ex) {
+            } catch (Throwable $ex) {
                 // Unique key: added at the same moment by someone else.
                 continue;
             }
@@ -265,7 +286,9 @@ class TicketCc
         return $added;
     }
 
-    /** Remove one address; true when it was there. */
+    /**
+     * Remove one address; true when it was there.
+     */
     public static function remove(int $ticketId, string $email): bool
     {
         $email = mb_strtolower(trim($email), 'UTF-8');
@@ -291,6 +314,7 @@ class TicketCc
             return ['cc must be an array of email addresses', []];
         }
         $want = [];
+
         foreach ($emails as $e) {
             if (! is_string($e)) {
                 return ['cc must be an array of email addresses', []];
@@ -324,6 +348,7 @@ class TicketCc
         $id      = (int) $ticket['id'];
         $current = self::emails($id);
         $removed = array_values(array_diff($current, $want));
+
         foreach ($removed as $e) {
             self::remove($id, $e);
         }

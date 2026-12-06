@@ -38,6 +38,36 @@ jobs:
           done < <(find app tests -name '*.php' -print0)
           exit $status
 
+  standards:
+    name: Coding standard
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: "8.4"
+          extensions: intl, mbstring, mysqli, gd, ldap, zip, curl, json
+          coverage: none
+          tools: composer:v2
+
+      - name: Get Composer cache directory
+        id: composer-cache
+        run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.composer-cache.outputs.dir }}
+          key: composer-${{ runner.os }}-${{ hashFiles('composer.lock') }}
+          restore-keys: composer-${{ runner.os }}-
+
+      - name: Install dependencies
+        run: composer install --no-interaction --no-progress --prefer-dist
+
+      # .php-cs-fixer.dist.php is the CodeIgniter coding standard; `composer cs:fix` applies it.
+      - name: php-cs-fixer (dry run)
+        run: composer cs
+
   css:
     name: Built CSS is current
     runs-on: ubuntu-latest
@@ -349,7 +379,7 @@ jobs:
   publish:
     name: Publish images (${{ matrix.image.name }})
     if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
-    needs: [lint, css, tests, stack, docker-build]
+    needs: [lint, standards, css, tests, stack, docker-build]
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:

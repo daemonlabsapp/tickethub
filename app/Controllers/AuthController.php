@@ -3,6 +3,7 @@
 namespace App\Controllers;
 
 use App\Libraries\Audit;
+use App\Libraries\Branding;
 use App\Libraries\Ldap;
 use App\Libraries\Mailer;
 use App\Libraries\Oidc;
@@ -12,9 +13,21 @@ use App\Libraries\Settings;
 use App\Libraries\SsoErrors;
 use App\Libraries\Totp;
 use App\Libraries\Users;
+use CodeIgniter\Exceptions\PageNotFoundException;
+use RuntimeException;
+use Throwable;
 
 class AuthController extends BaseController
 {
+    // ---------- Microsoft Entra ID (Azure AD) SSO ----------
+
+    /**
+     * A bcrypt hash of a random string, used so a login attempt against an
+     * unknown email costs the same as one against a real account. Without it
+     * the response time reveals which emails exist.
+     */
+    private const DUMMY_HASH = '$2y$10$u8XEVazbiqADTLzbsqloiu7ioInWHMpb45SzZbky2LoF/95rYTr5i';
+
     public function index()
     {
         if ($this->me) {
@@ -45,15 +58,6 @@ class AuthController extends BaseController
             'samlLabel'    => Saml::buttonLabel(),
         ]);
     }
-
-    /* ---------- Microsoft Entra ID (Azure AD) SSO ---------- */
-
-    /**
-     * A bcrypt hash of a random string, used so a login attempt against an
-     * unknown email costs the same as one against a real account. Without it
-     * the response time reveals which emails exist.
-     */
-    private const DUMMY_HASH = '$2y$10$u8XEVazbiqADTLzbsqloiu7ioInWHMpb45SzZbky2LoF/95rYTr5i';
 
     /**
      * The tenant segment of the Microsoft login URL: a directory GUID only.
@@ -125,7 +129,9 @@ class AuthController extends BaseController
         return redirect()->to('https://login.microsoftonline.com/' . $tenant . '/oauth2/v2.0/authorize?' . $params);
     }
 
-    /** Decode a JWT payload without verifying (transport trust is established below). */
+    /**
+     * Decode a JWT payload without verifying (transport trust is established below).
+     */
     private function jwtPayload(string $jwt): array
     {
         $parts = explode('.', $jwt);
@@ -212,7 +218,7 @@ class AuthController extends BaseController
                 'headers' => ['Authorization' => 'Bearer ' . $token['access_token']],
             ]);
             $profile = json_decode((string) $meRes->getBody(), true) ?: [];
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             log_message('error', 'Azure SSO exception: {msg}', ['msg' => $e->getMessage()]);
             $this->session->setFlashdata('error', 'Microsoft sign-in failed: could not reach Microsoft. Check the network and try again.');
 
@@ -272,13 +278,13 @@ class AuthController extends BaseController
             $now  = date('Y-m-d H:i:s');
             $role = $mappedRole ?? 'Requester';
             $this->db->table('users')->insert([
-                'name' => $name, 'email' => $email,
+                'name'          => $name, 'email' => $email,
                 'password_hash' => password_hash(bin2hex(random_bytes(24)), PASSWORD_DEFAULT),
-                'role' => $role, 'title' => $role === 'Requester' ? 'Employee' : 'Support Analyst',
-                'group_id' => $role === 'Requester' ? null : ((int) Settings::get('default_group_id', '1') ?: null),
-                'color' => ['brand', 'ink', 'violet', 'signal'][random_int(0, 3)],
-                'active' => 1, 'azure_oid' => $azureOid ?: null,
-                'created_at' => $now, 'updated_at' => $now,
+                'role'          => $role, 'title' => $role === 'Requester' ? 'Employee' : 'Support Analyst',
+                'group_id'      => $role === 'Requester' ? null : ((int) Settings::get('default_group_id', '1') ?: null),
+                'color'         => ['brand', 'ink', 'violet', 'signal'][random_int(0, 3)],
+                'active'        => 1, 'azure_oid' => $azureOid ?: null,
+                'created_at'    => $now, 'updated_at' => $now,
             ]);
             $user = $this->db->table('users')->where('id', $this->db->insertID())->get()->getRowArray();
             Audit::log('sso.provisioned', $email . ' as ' . $role, (int) $user['id']);
@@ -320,8 +326,8 @@ class AuthController extends BaseController
         // (password spraying across accounts), and — independent of IP — a cap on
         // failed passwords per account (PasswordFailures, shared with the
         // "current password" checks).
-        $throttler = service('throttler');
-        $ip        = $this->request->getIPAddress();
+        $throttler  = service('throttler');
+        $ip         = $this->request->getIPAddress();
         $perAccount = $throttler->check('login_' . md5($ip . '|' . $email), 5, MINUTE);
         $perIp      = $throttler->check('loginip_' . md5($ip), 20, 15 * MINUTE);
         if ($perAccount === false || $perIp === false) {
@@ -342,12 +348,12 @@ class AuthController extends BaseController
 
         // Directory accounts: when LDAP is on and this is not a local account,
         // the directory decides. Local users keep their local password.
-        $provider     = 'local';
+        $provider      = 'local';
         $directoryOwns = Ldap::enabled() && $user && ($user['auth_provider'] ?? '') === 'ldap';
         if (Ldap::enabled() && (! $user || ($user['auth_provider'] ?? '') === 'ldap')) {
             try {
                 $entry = Ldap::authenticate($email, $password);
-            } catch (\Throwable $e) {
+            } catch (Throwable $e) {
                 log_message('error', 'LDAP login error: {msg}', ['msg' => $e->getMessage()]);
                 Audit::log('login.failed', $email . ' (directory unreachable)');
                 $this->session->setFlashdata('error', 'The directory could not be reached. Try again shortly or contact an administrator.');
@@ -426,7 +432,7 @@ class AuthController extends BaseController
         return Users::localPasswordBlocked($user);
     }
 
-    /* ---------- shared login completion + two-factor ---------- */
+    // ---------- shared login completion + two-factor ----------
 
     /**
      * Credentials have been verified. Either finish the login, or — when the
@@ -451,7 +457,9 @@ class AuthController extends BaseController
         return $this->finishLogin($user, $remember, $provider);
     }
 
-    /** The one place a session is minted: session_epoch, remember cookie, audit, landing page. */
+    /**
+     * The one place a session is minted: session_epoch, remember cookie, audit, landing page.
+     */
     private function finishLogin(array $user, bool $remember, string $provider)
     {
         $this->session->regenerate();
@@ -468,7 +476,7 @@ class AuthController extends BaseController
         if (($user['auth_provider'] ?? null) !== $provider) {
             try {
                 $this->db->table('users')->where('id', $user['id'])->update(['auth_provider' => $provider]);
-            } catch (\Throwable $e) {
+            } catch (Throwable $e) {
                 // column not migrated yet
             }
         }
@@ -482,7 +490,9 @@ class AuthController extends BaseController
         return redirect()->to($agent ? '/app/dashboard' : '/portal')->withCookies();
     }
 
-    /** The user parked by beginLogin(), or null when there is none / it went stale. */
+    /**
+     * The user parked by beginLogin(), or null when there is none / it went stale.
+     */
     private function pendingTwoFactorUser(): ?array
     {
         $p = $this->session->get('pending_2fa');
@@ -579,7 +589,7 @@ class AuthController extends BaseController
         return $this->finishLogin($user, ! empty($p['remember']), (string) ($p['provider'] ?? 'local'));
     }
 
-    /* ---------- LDAP / Active Directory ---------- */
+    // ---------- LDAP / Active Directory ----------
 
     /**
      * Create or refresh the local account for a directory user who has just
@@ -628,13 +638,13 @@ class AuthController extends BaseController
             }
             $role = $mappedRole ?? 'Requester';
             $this->db->table('users')->insert($profile + [
-                'name' => $email, 'email' => $email,
+                'name'          => $email, 'email' => $email,
                 'password_hash' => password_hash(bin2hex(random_bytes(24)), PASSWORD_DEFAULT),
-                'role' => $role, 'title' => $role === 'Requester' ? 'Employee' : 'Support Analyst',
-                'group_id' => $role === 'Requester' ? null : ((int) Settings::get('default_group_id', '1') ?: null),
-                'color' => ['brand', 'ink', 'violet', 'signal'][random_int(0, 3)],
-                'active' => 1, 'auth_provider' => 'ldap',
-                'created_at' => $now, 'updated_at' => $now,
+                'role'          => $role, 'title' => $role === 'Requester' ? 'Employee' : 'Support Analyst',
+                'group_id'      => $role === 'Requester' ? null : ((int) Settings::get('default_group_id', '1') ?: null),
+                'color'         => ['brand', 'ink', 'violet', 'signal'][random_int(0, 3)],
+                'active'        => 1, 'auth_provider' => 'ldap',
+                'created_at'    => $now, 'updated_at' => $now,
             ]);
             $user = $this->db->table('users')->where('id', $this->db->insertID())->get()->getRowArray();
             Audit::log('ldap.provisioned', $email . ' as ' . $role, (int) $user['id']);
@@ -713,7 +723,7 @@ class AuthController extends BaseController
         ]);
     }
 
-    /* ---------- generic OpenID Connect (Google, Okta, Keycloak, …) ---------- */
+    // ---------- generic OpenID Connect (Google, Okta, Keycloak, …) ----------
 
     public function oidc()
     {
@@ -725,7 +735,7 @@ class AuthController extends BaseController
 
         try {
             return redirect()->to(Oidc::authorizationUrl(site_url('auth/oidc/callback')));
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             log_message('error', 'OIDC start failed: {msg}', ['msg' => $e->getMessage()]);
             $this->session->setFlashdata('error', 'Single sign-on failed: ' . $e->getMessage());
 
@@ -751,14 +761,14 @@ class AuthController extends BaseController
             $claims = Oidc::handleCallback(
                 (string) $this->request->getGet('code'),
                 (string) $this->request->getGet('state'),
-                site_url('auth/oidc/callback')
+                site_url('auth/oidc/callback'),
             );
-        } catch (\RuntimeException $e) {
+        } catch (RuntimeException $e) {
             log_message('error', 'OIDC callback rejected: {msg}', ['msg' => $e->getMessage()]);
             $this->session->setFlashdata('error', $label . ' failed: ' . $e->getMessage());
 
             return redirect()->to('/login');
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             log_message('error', 'OIDC exception: {msg}', ['msg' => $e->getMessage()]);
             $this->session->setFlashdata('error', $label . ' failed: could not reach the identity provider.');
 
@@ -787,7 +797,7 @@ class AuthController extends BaseController
             $label,
             // Linking to an account that already exists needs a positive
             // verification from the provider, not just the absence of a "no".
-            filter_var($claims['email_verified'] ?? false, FILTER_VALIDATE_BOOLEAN)
+            filter_var($claims['email_verified'] ?? false, FILTER_VALIDATE_BOOLEAN),
         );
     }
 
@@ -811,7 +821,7 @@ class AuthController extends BaseController
         $email   = Users::normalize($email);
         $allowed = array_values(array_filter(array_map(
             static fn ($d) => strtolower(ltrim(trim($d), '@')),
-            explode(',', Settings::get($provider . '_allowed_domains'))
+            explode(',', Settings::get($provider . '_allowed_domains')),
         )));
         $domain = strtolower((string) substr((string) strrchr($email, '@'), 1));
         if ($allowed && ! in_array($domain, $allowed, true)) {
@@ -880,13 +890,13 @@ class AuthController extends BaseController
             $now  = date('Y-m-d H:i:s');
             $role = $mappedRole ?? 'Requester';
             $row  = [
-                'name' => mb_substr($name, 0, 100), 'email' => $email,
+                'name'          => mb_substr($name, 0, 100), 'email' => $email,
                 'password_hash' => password_hash(bin2hex(random_bytes(24)), PASSWORD_DEFAULT),
-                'role' => $role, 'title' => $role === 'Requester' ? 'Employee' : 'Support Analyst',
-                'group_id' => $role === 'Requester' ? null : ((int) Settings::get('default_group_id', '1') ?: null),
-                'color' => ['brand', 'ink', 'violet', 'signal'][random_int(0, 3)],
-                'active' => 1, 'auth_provider' => $provider,
-                'created_at' => $now, 'updated_at' => $now,
+                'role'          => $role, 'title' => $role === 'Requester' ? 'Employee' : 'Support Analyst',
+                'group_id'      => $role === 'Requester' ? null : ((int) Settings::get('default_group_id', '1') ?: null),
+                'color'         => ['brand', 'ink', 'violet', 'signal'][random_int(0, 3)],
+                'active'        => 1, 'auth_provider' => $provider,
+                'created_at'    => $now, 'updated_at' => $now,
             ];
             if ($hasColumn) {
                 $row['sso_subject'] = $subject;
@@ -905,7 +915,7 @@ class AuthController extends BaseController
         return $this->beginLogin($user, false, $provider);
     }
 
-    /* ---------- SAML 2.0 ---------- */
+    // ---------- SAML 2.0 ----------
 
     public function saml()
     {
@@ -923,13 +933,13 @@ class AuthController extends BaseController
             // SameSite=None — and browsers only accept that on a Secure cookie,
             // so the binding applies on HTTPS (always, in production).
             $this->response->setCookie([
-                'name' => 'th_saml', 'value' => $start['nonce'], 'expire' => 900,
-                'path' => '/', 'httponly' => true, 'secure' => $secure,
+                'name'     => 'th_saml', 'value' => $start['nonce'], 'expire' => 900,
+                'path'     => '/', 'httponly' => true, 'secure' => $secure,
                 'samesite' => $secure ? 'None' : 'Lax',
             ]);
 
             return redirect()->to($start['url'])->withCookies();
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             log_message('error', 'SAML start failed: {msg}', ['msg' => $e->getMessage()]);
             $this->session->setFlashdata('error', 'Single sign-on failed: could not build the sign-in request.');
 
@@ -937,7 +947,9 @@ class AuthController extends BaseController
         }
     }
 
-    /** Assertion Consumer Service — the IdP POSTs the signed response here. */
+    /**
+     * Assertion Consumer Service — the IdP POSTs the signed response here.
+     */
     public function samlAcs()
     {
         $label = Saml::buttonLabel();
@@ -948,12 +960,12 @@ class AuthController extends BaseController
         try {
             $result = Saml::processAcs((string) ($this->request->getCookie('th_saml') ?? ''), $this->request->isSecure());
             $this->response->deleteCookie('th_saml');
-        } catch (\RuntimeException $e) {
+        } catch (RuntimeException $e) {
             log_message('error', 'SAML sign-in rejected: {msg}', ['msg' => $e->getMessage()]);
             $this->session->setFlashdata('error', $label . ' failed: ' . $e->getMessage());
 
             return redirect()->to('/login');
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             log_message('error', 'SAML exception: {msg}', ['msg' => $e->getMessage()]);
             $this->session->setFlashdata('error', $label . ' failed: could not reach the identity provider.');
 
@@ -968,20 +980,22 @@ class AuthController extends BaseController
             $email,
             $result['name'] !== '' ? $result['name'] : $email,
             Saml::roleFromAttributes($result['attributes']),
-            $label
+            $label,
         );
     }
 
-    /** SP metadata for the IdP to import — public, no session, no secrets. */
+    /**
+     * SP metadata for the IdP to import — public, no session, no secrets.
+     */
     public function samlMetadata()
     {
         if (! Saml::available()) {
-            throw \CodeIgniter\Exceptions\PageNotFoundException::forPageNotFound();
+            throw PageNotFoundException::forPageNotFound();
         }
 
         try {
             $xml = Saml::metadataXml();
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             log_message('error', 'SAML metadata generation failed: {msg}', ['msg' => $e->getMessage()]);
 
             return $this->response->setStatusCode(500)->setBody('Could not generate metadata.');
@@ -1012,7 +1026,7 @@ class AuthController extends BaseController
         return redirect()->to('/login')->withCookies();
     }
 
-    /* ---------- forgot / reset password ---------- */
+    // ---------- forgot / reset password ----------
 
     public function forgot()
     {
@@ -1065,11 +1079,14 @@ class AuthController extends BaseController
                 'expires_at' => date('Y-m-d H:i:s', time() + 3600),
                 'created_at' => date('Y-m-d H:i:s'),
             ]);
-            $service = \App\Libraries\Branding::name();
-            Mailer::send($to, 'Reset your ' . $service . ' password',
+            $service = Branding::name();
+            Mailer::send(
+                $to,
+                'Reset your ' . $service . ' password',
                 'Hi ' . explode(' ', $user['name'])[0] . ",\n\nSomeone (hopefully you) asked to reset your " . $service . ' password.'
                 . " The link below works once and expires in an hour:\n\n" . site_url('reset/' . $token)
-                . "\n\nIf this was not you, ignore this message — nothing changes.\n\n— " . $service);
+                . "\n\nIf this was not you, ignore this message — nothing changes.\n\n— " . $service,
+            );
             Audit::log('password.reset_requested', $email, (int) $user['id']);
         }
         // Same response whether or not the account exists.
@@ -1129,8 +1146,8 @@ class AuthController extends BaseController
         // By id: exactly the account the link was issued for, nothing the
         // collation happens to consider equal.
         $this->db->table('users')->where('id', $user['id'])->update([
-            'password_hash' => password_hash($pass, PASSWORD_DEFAULT),
-            'remember_selector' => null, 'remember_validator' => null, 'remember_expires' => null,
+            'password_hash'        => password_hash($pass, PASSWORD_DEFAULT),
+            'remember_selector'    => null, 'remember_validator' => null, 'remember_expires' => null,
             'must_change_password' => 0,
         ]);
         // Every existing session for this account is now stale (see App\Filters\SessionEpoch).

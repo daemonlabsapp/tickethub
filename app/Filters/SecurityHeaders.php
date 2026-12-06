@@ -4,6 +4,7 @@ namespace App\Filters;
 
 use App\Libraries\Csp;
 use CodeIgniter\Filters\FilterInterface;
+use CodeIgniter\HTTP\IncomingRequest;
 use CodeIgniter\HTTP\RequestInterface;
 use CodeIgniter\HTTP\ResponseInterface;
 
@@ -55,7 +56,7 @@ class SecurityHeaders implements FilterInterface
         if (! $response->hasHeader('Content-Security-Policy')) {
             $response->setHeader('Content-Security-Policy', self::policy());
         }
-        if (ENVIRONMENT === 'production' && $request instanceof \CodeIgniter\HTTP\IncomingRequest && $request->isSecure()) {
+        if (ENVIRONMENT === 'production' && $request instanceof IncomingRequest && $request->isSecure()) {
             $response->setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
         }
         $response->setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=()');

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Libraries;
 
+use RuntimeException;
 use Throwable;
 
 /**
@@ -30,29 +31,36 @@ final class Branding
 {
     public const DEFAULT_NAME  = 'TicketHub';
     public const DEFAULT_COLOR = '#0E7C6B';
-
-    public const KEYS = [
+    public const KEYS          = [
         'brand_name', 'brand_subtitle', 'brand_subtitle_hide', 'brand_headline', 'brand_tagline',
         'brand_color', 'brand_logo', 'brand_favicon',
     ];
 
-    /** Field limits (characters). */
-    public const MAX_NAME     = 60;
-    public const MAX_SUBTITLE = 40;
-    public const MAX_HEADLINE = 120;
-    public const MAX_TAGLINE  = 300;
+    /**
+     * Field limits (characters).
+     */
+    public const MAX_NAME = 60;
 
-    public const MAX_BYTES      = 512 * 1024;
-    public const MAX_DIMENSION  = 2048;
-    public const MIN_DIMENSION  = 16;
+    public const MAX_SUBTITLE  = 40;
+    public const MAX_HEADLINE  = 120;
+    public const MAX_TAGLINE   = 300;
+    public const MAX_BYTES     = 512 * 1024;
+    public const MAX_DIMENSION = 2048;
+    public const MIN_DIMENSION = 16;
 
-    /** Brand as text/fill against the light page background (WCAG 1.4.11 / large text). */
+    /**
+     * Brand as text/fill against the light page background (WCAG 1.4.11 / large text).
+     */
     public const MIN_PAGE_CONTRAST = 3.0;
 
-    /** Text on a brand fill, and the dark-theme brand against the dark surface. */
+    /**
+     * Text on a brand fill, and the dark-theme brand against the dark surface.
+     */
     public const MIN_TEXT_CONTRAST = 4.5;
 
-    /** Stored file names: what we generate, nothing else is ever served or deleted. */
+    /**
+     * Stored file names: what we generate, nothing else is ever served or deleted.
+     */
     public const NAME_PATTERN = '/^(logo|favicon)-[a-f0-9]{32}\.(png|jpg|webp)$/';
 
     private const WHITE        = [255, 255, 255];
@@ -62,7 +70,9 @@ final class Branding
     private const DARK_SURFACE = [23, 28, 38];
     private const DARK_CANVAS  = [15, 19, 26];
 
-    /** IMAGETYPE_* => [extension, MIME type]. */
+    /**
+     * IMAGETYPE_* => [extension, MIME type].
+     */
     private const IMAGE_TYPES = [
         IMAGETYPE_PNG  => ['png', 'image/png'],
         IMAGETYPE_JPEG => ['jpg', 'image/jpeg'],
@@ -71,7 +81,7 @@ final class Branding
 
     private const EXT_MIME = ['png' => 'image/png', 'jpg' => 'image/jpeg', 'webp' => 'image/webp'];
 
-    /* ================================================================ settings */
+    // ================================================================ settings
 
     private static function setting(string $key): string
     {
@@ -92,7 +102,9 @@ final class Branding
         return self::name() === self::DEFAULT_NAME;
     }
 
-    /** Subtitle under the wordmark; '' when the admin hid it. */
+    /**
+     * Subtitle under the wordmark; '' when the admin hid it.
+     */
     public static function subtitle(): string
     {
         if (self::setting('brand_subtitle_hide') === '1') {
@@ -112,7 +124,9 @@ final class Branding
         return self::setting('brand_tagline') ?: lang('Auth.login.pitchBody');
     }
 
-    /** The custom brand colour as #RRGGBB, or null for the built-in palette. */
+    /**
+     * The custom brand colour as #RRGGBB, or null for the built-in palette.
+     */
     public static function color(): ?string
     {
         $hex = self::normalizeHex(self::setting('brand_color'));
@@ -120,7 +134,9 @@ final class Branding
         return $hex === self::DEFAULT_COLOR ? null : $hex;
     }
 
-    /** "TicketHub v1.2" — or "Powered by TicketHub v1.2" once the service is renamed. */
+    /**
+     * "TicketHub v1.2" — or "Powered by TicketHub v1.2" once the service is renamed.
+     */
     public static function versionLabel(): string
     {
         $version = defined('TICKETHUB_VERSION') ? TICKETHUB_VERSION : '';
@@ -151,7 +167,9 @@ final class Branding
         return $n ? site_url('branding/' . $n) : null;
     }
 
-    /** The favicon, or the logo when no separate favicon was uploaded; null = the stock favicon.ico. */
+    /**
+     * The favicon, or the logo when no separate favicon was uploaded; null = the stock favicon.ico.
+     */
     public static function faviconUrl(): ?string
     {
         $n = self::faviconName() ?? self::logoName();
@@ -159,7 +177,9 @@ final class Branding
         return $n ? site_url('branding/' . $n) : null;
     }
 
-    /** Up to two letters for the default mark: "TicketHub" → TH, "Acme IT" → AI. */
+    /**
+     * Up to two letters for the default mark: "TicketHub" → TH, "Acme IT" → AI.
+     */
     public static function initials(?string $name = null): string
     {
         $name  = trim($name ?? self::name());
@@ -196,7 +216,9 @@ final class Branding
             . esc(self::initials()) . '</span>';
     }
 
-    /** Favicon link and the brand-colour style block for <head>; '' when nothing is customised. */
+    /**
+     * Favicon link and the brand-colour style block for <head>; '' when nothing is customised.
+     */
     public static function headTags(): string
     {
         $out = '';
@@ -207,13 +229,15 @@ final class Branding
         if (($hex = self::color()) !== null && ($css = self::css($hex)) !== '') {
             // style-src allows inline styles today; the nonce keeps this working if
             // the policy is ever tightened to nonces only. The CSS holds integers only.
-            $out .= '<style' . Csp::attr() . '>' . $css . '</style>' . "\n";
+            $out .= '<style' . Csp::attr() . '>' . $css . "</style>\n";
         }
 
         return $out;
     }
 
-    /** One-line text for a setting: no control characters, collapsed spaces, capped. */
+    /**
+     * One-line text for a setting: no control characters, collapsed spaces, capped.
+     */
     public static function cleanText(string $value, int $max): string
     {
         $value = preg_replace('/[\p{Cc}\p{Cf}]+/u', ' ', $value) ?? '';
@@ -222,9 +246,11 @@ final class Branding
         return mb_substr($value, 0, $max);
     }
 
-    /* ============================================================ colour maths */
+    // ============================================================ colour maths
 
-    /** '#0e7c6b', '0E7C6B' or '#abc' → '#0E7C6B' / '#AABBCC'; anything else → null. */
+    /**
+     * '#0e7c6b', '0E7C6B' or '#abc' → '#0E7C6B' / '#AABBCC'; anything else → null.
+     */
     public static function normalizeHex(string $value): ?string
     {
         $v = ltrim(trim($value), '#');
@@ -238,7 +264,9 @@ final class Branding
         return '#' . strtoupper($v);
     }
 
-    /** @return array{0:int,1:int,2:int} */
+    /**
+     * @return array{0:int,1:int,2:int}
+     */
     public static function hexToRgb(string $hex): array
     {
         $h = ltrim((string) self::normalizeHex($hex), '#') ?: '000000';
@@ -251,7 +279,9 @@ final class Branding
         return sprintf('#%02X%02X%02X', $rgb[0], $rgb[1], $rgb[2]);
     }
 
-    /** WCAG 2 relative luminance, 0 (black) … 1 (white). */
+    /**
+     * WCAG 2 relative luminance, 0 (black) … 1 (white).
+     */
     public static function luminance(array $rgb): float
     {
         $lin = static function (int $c): float {
@@ -263,7 +293,9 @@ final class Branding
         return 0.2126 * $lin((int) $rgb[0]) + 0.7152 * $lin((int) $rgb[1]) + 0.0722 * $lin((int) $rgb[2]);
     }
 
-    /** WCAG contrast ratio, 1 … 21. */
+    /**
+     * WCAG contrast ratio, 1 … 21.
+     */
     public static function contrast(array $a, array $b): float
     {
         $la = self::luminance($a);
@@ -272,7 +304,9 @@ final class Branding
         return (max($la, $lb) + 0.05) / (min($la, $lb) + 0.05);
     }
 
-    /** $a moved towards $b by $t (0 … 1). */
+    /**
+     * $a moved towards $b by $t (0 … 1).
+     */
     public static function mix(array $a, array $b, float $t): array
     {
         $t = max(0.0, min(1.0, $t));
@@ -303,7 +337,7 @@ final class Branding
                 '%s is too light to read on the page background or behind white text (%.1f:1 against the page; it needs at least %.0f:1). Pick a darker shade.',
                 $hex,
                 floor($page * 10) / 10,
-                self::MIN_PAGE_CONTRAST
+                self::MIN_PAGE_CONTRAST,
             );
         }
 
@@ -339,6 +373,7 @@ final class Branding
         // Dark theme: lighten until it reads on the dark surface (text on dark
         // brand fills is the dark surface colour there, so that contrast is the same).
         $dark = $rgb;
+
         for ($t = 0.05; self::contrast($dark, self::DARK_SURFACE) < self::MIN_TEXT_CONTRAST && $t <= 1.0; $t += 0.05) {
             $dark = self::mix($rgb, self::WHITE, $t);
         }
@@ -370,7 +405,9 @@ final class Branding
         ];
     }
 
-    /** The CSS overriding the brand variables for $hex; '' for an invalid colour. */
+    /**
+     * The CSS overriding the brand variables for $hex; '' for an invalid colour.
+     */
     public static function css(?string $hex): string
     {
         if ($hex === null || self::normalizeHex($hex) === null) {
@@ -391,7 +428,7 @@ final class Branding
             . '.bg-brand.text-white{color:rgb(var(--th-on-brand))}';
     }
 
-    /* ================================================================== images */
+    // ================================================================== images
 
     public static function dir(): string
     {
@@ -406,7 +443,7 @@ final class Branding
     /**
      * Validate an uploaded image by its content and return clean bytes to store.
      *
-     * @return array{ok: true, bytes: string, ext: string, mime: string, width: int, height: int}|array{ok: false, error: string}
+     * @return array{ok: false, error: string}|array{ok: true, bytes: string, ext: string, mime: string, width: int, height: int}
      */
     public static function prepareImage(string $path, string $label = 'Logo'): array
     {
@@ -477,7 +514,9 @@ final class Branding
         return ['ok' => true, 'bytes' => $bytes, 'ext' => $ext, 'mime' => $mime, 'width' => $w, 'height' => $h];
     }
 
-    /** Write prepared bytes under a fresh random name; returns the name. */
+    /**
+     * Write prepared bytes under a fresh random name; returns the name.
+     */
     public static function storeImage(array $prepared, string $kind): string
     {
         $kind = $kind === 'favicon' ? 'favicon' : 'logo';
@@ -487,13 +526,15 @@ final class Branding
         }
         $name = $kind . '-' . bin2hex(random_bytes(16)) . '.' . $prepared['ext'];
         if (file_put_contents($dir . '/' . $name, $prepared['bytes'], LOCK_EX) === false) {
-            throw new \RuntimeException('Could not write ' . $dir . '/' . $name);
+            throw new RuntimeException('Could not write ' . $dir . '/' . $name);
         }
 
         return $name;
     }
 
-    /** Remove a stored image. Only names this class generates are touched. */
+    /**
+     * Remove a stored image. Only names this class generates are touched.
+     */
     public static function deleteImage(?string $name): void
     {
         if ($name !== null && preg_match(self::NAME_PATTERN, $name) && is_file(self::dir() . '/' . $name)) {
@@ -501,7 +542,9 @@ final class Branding
         }
     }
 
-    /** Filesystem path of a file the public route may serve: the current logo or favicon only. */
+    /**
+     * Filesystem path of a file the public route may serve: the current logo or favicon only.
+     */
     public static function servablePath(string $name): ?string
     {
         if (! preg_match(self::NAME_PATTERN, $name) || ! in_array($name, [self::logoName(), self::faviconName()], true)) {

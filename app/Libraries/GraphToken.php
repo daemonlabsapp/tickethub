@@ -2,6 +2,10 @@
 
 namespace App\Libraries;
 
+use Closure;
+use Config\Services;
+use Throwable;
+
 /**
  * App-only (client-credentials) access token for Microsoft Graph, from the
  * Entra app registration configured under Admin → Single sign-on
@@ -21,9 +25,11 @@ class GraphToken
      * Test seam: fn (string $tenant, string $clientId, string $secret): array{status:int, body:string}
      * replaces the HTTP call to the Entra token endpoint.
      */
-    public static ?\Closure $fetcher = null;
+    public static ?Closure $fetcher = null;
 
-    /** @var array<string, array{token: string, expires: int}> */
+    /**
+     * @var array<string, array{token: string, expires: int}>
+     */
     private static array $cache = [];
 
     private static ?string $lastError = null;
@@ -35,7 +41,9 @@ class GraphToken
             && Settings::get('azure_client_secret') !== '';
     }
 
-    /** A bearer token, or null (see lastError()) when Entra refused or could not be reached. */
+    /**
+     * A bearer token, or null (see lastError()) when Entra refused or could not be reached.
+     */
     public static function get(): ?string
     {
         self::$lastError = null;
@@ -57,7 +65,7 @@ class GraphToken
             $res = self::$fetcher !== null
                 ? (self::$fetcher)($tenant, $client, $secret)
                 : self::request($tenant, $client, $secret);
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             self::$lastError = 'Could not reach Microsoft Entra: ' . $e->getMessage();
             log_message('error', 'GraphToken: token request failed: {msg}', ['msg' => $e->getMessage()]);
 
@@ -69,8 +77,8 @@ class GraphToken
         if (empty($json['access_token']) || ! is_string($json['access_token'])) {
             // Entra's error body carries a code and a description (plus trace ids),
             // never the secret; log only the two fields an admin can act on.
-            $code = is_string($json['error'] ?? null) ? $json['error'] : ('HTTP ' . (int) ($res['status'] ?? 0));
-            $desc = is_string($json['error_description'] ?? null) ? strtok($json['error_description'], "\r\n") : '';
+            $code            = is_string($json['error'] ?? null) ? $json['error'] : ('HTTP ' . (int) ($res['status'] ?? 0));
+            $desc            = is_string($json['error_description'] ?? null) ? strtok($json['error_description'], "\r\n") : '';
             self::$lastError = trim($code . ($desc !== '' ? ': ' . $desc : ''));
             log_message('error', 'GraphToken: no token from Entra — {err}', ['err' => self::$lastError]);
 
@@ -78,29 +86,35 @@ class GraphToken
         }
 
         // Refresh a minute early so a token never expires mid-call.
-        $ttl = max(60, (int) ($json['expires_in'] ?? 3600)) - 60;
+        $ttl               = max(60, (int) ($json['expires_in'] ?? 3600)) - 60;
         self::$cache[$key] = ['token' => $json['access_token'], 'expires' => time() + $ttl];
 
         return $json['access_token'];
     }
 
-    /** Why the last get() returned null; null after a success. */
+    /**
+     * Why the last get() returned null; null after a success.
+     */
     public static function lastError(): ?string
     {
         return self::$lastError;
     }
 
-    /** Drop cached tokens (tests, or after the credentials change in a long-lived process). */
+    /**
+     * Drop cached tokens (tests, or after the credentials change in a long-lived process).
+     */
     public static function flush(): void
     {
         self::$cache     = [];
         self::$lastError = null;
     }
 
-    /** @return array{status:int, body:string} */
+    /**
+     * @return array{status:int, body:string}
+     */
     private static function request(string $tenant, string $clientId, string $secret): array
     {
-        $http = \Config\Services::curlrequest(['timeout' => 15, 'http_errors' => false], null, null, false);
+        $http = Services::curlrequest(['timeout' => 15, 'http_errors' => false], null, null, false);
         $res  = $http->post(
             'https://login.microsoftonline.com/' . rawurlencode($tenant) . '/oauth2/v2.0/token',
             ['form_params' => [
@@ -108,7 +122,7 @@ class GraphToken
                 'client_secret' => $secret,
                 'grant_type'    => 'client_credentials',
                 'scope'         => self::SCOPE,
-            ]]
+            ]],
         );
 
         return ['status' => $res->getStatusCode(), 'body' => (string) $res->getBody()];

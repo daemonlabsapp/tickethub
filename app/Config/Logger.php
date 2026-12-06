@@ -41,14 +41,6 @@ class Logger extends BaseConfig
      */
     public $threshold = 9;
 
-    public function __construct()
-    {
-        parent::__construct();
-
-        // Production: errors and above only (4). Everything else: log it all (9).
-        $this->threshold = ENVIRONMENT === 'production' ? 4 : 9;
-    }
-
     /**
      * --------------------------------------------------------------------------
      * Date Format for Logs
@@ -156,4 +148,12 @@ class Logger extends BaseConfig
         //     'messageType' => 0,
         // ],
     ];
+
+    public function __construct()
+    {
+        parent::__construct();
+
+        // Production: errors and above only (4). Everything else: log it all (9).
+        $this->threshold = ENVIRONMENT === 'production' ? 4 : 9;
+    }
 }

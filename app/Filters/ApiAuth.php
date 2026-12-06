@@ -23,7 +23,9 @@ use CodeIgniter\HTTP\ResponseInterface;
  */
 class ApiAuth implements FilterInterface
 {
-    /** Requests per minute, per token. */
+    /**
+     * Requests per minute, per token.
+     */
     private const RATE_LIMIT = 120;
 
     public function before(RequestInterface $request, $arguments = null)

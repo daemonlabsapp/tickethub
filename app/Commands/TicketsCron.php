@@ -4,8 +4,13 @@ namespace App\Commands;
 
 use App\Libraries\AutomationEngine;
 use App\Libraries\GraphMail;
+use App\Libraries\ImapMail;
+use App\Libraries\PdqConnect;
+use App\Libraries\TicketIntake;
+use App\Libraries\Webhooks;
 use CodeIgniter\CLI\BaseCommand;
 use CodeIgniter\CLI\CLI;
+use Throwable;
 
 class TicketsCron extends BaseCommand
 {
@@ -23,7 +28,7 @@ class TicketsCron extends BaseCommand
         if (! is_dir(dirname($lockPath))) {
             @mkdir(dirname($lockPath), 0775, true);
         }
-        $lock = fopen($lockPath, 'c');
+        $lock = fopen($lockPath, 'cb');
         if (! $lock) {
             CLI::error('Could not open ' . $lockPath . ' — check writable/cache permissions.');
 
@@ -38,34 +43,36 @@ class TicketsCron extends BaseCommand
 
         try {
             $actions = (new AutomationEngine())->run();
+
             // Recurring tickets: due schedules raise a ticket from their template.
             // Inside the lock so an overlapping run cannot double-raise.
             try {
-                $actions = array_merge($actions, \App\Libraries\TicketIntake::runDueRecurring());
-            } catch (\Throwable $e) {
+                $actions = array_merge($actions, TicketIntake::runDueRecurring());
+            } catch (Throwable $e) {
                 log_message('error', 'Recurring tickets failed: {msg}', ['msg' => $e->getMessage()]);
                 $actions[] = 'Recurring tickets failed: ' . $e->getMessage();
             }
             if (GraphMail::configured()) {
                 $actions = array_merge($actions, GraphMail::poll());
             }
-            if (\App\Libraries\ImapMail::configured()) {
+            if (ImapMail::configured()) {
                 try {
-                    $actions = array_merge($actions, \App\Libraries\ImapMail::poll());
-                } catch (\Throwable $e) {
+                    $actions = array_merge($actions, ImapMail::poll());
+                } catch (Throwable $e) {
                     log_message('error', 'IMAP poll failed: {msg}', ['msg' => $e->getMessage()]);
                     $actions[] = 'IMAP poll failed: ' . $e->getMessage();
                 }
             }
-            if ($pdq = \App\Libraries\PdqConnect::maybeAutoSync()) {
+            if ($pdq = PdqConnect::maybeAutoSync()) {
                 $actions[] = $pdq;
             }
+
             // Failed webhook deliveries retry on a backoff schedule.
             try {
-                if ($retried = \App\Libraries\Webhooks::retryDue()) {
+                if ($retried = Webhooks::retryDue()) {
                     $actions[] = $retried . ' webhook delivery attempt(s)';
                 }
-            } catch (\Throwable $e) {
+            } catch (Throwable $e) {
                 log_message('error', 'Webhook retries failed: {msg}', ['msg' => $e->getMessage()]);
             }
         } finally {
@@ -78,6 +85,7 @@ class TicketsCron extends BaseCommand
 
             return;
         }
+
         foreach ($actions as $a) {
             CLI::write('• ' . $a, 'yellow');
         }

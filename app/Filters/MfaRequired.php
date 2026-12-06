@@ -6,6 +6,7 @@ use App\Libraries\Settings;
 use CodeIgniter\Filters\FilterInterface;
 use CodeIgniter\HTTP\RequestInterface;
 use CodeIgniter\HTTP\ResponseInterface;
+use Throwable;
 
 /**
  * Enforces the admin's `mfa_required_roles` policy (none | agents | all): a
@@ -27,6 +28,7 @@ class MfaRequired implements FilterInterface
         }
 
         $path = trim($request->getUri()->getPath(), '/');
+
         foreach (['login', 'logout', 'account/security', 'account/new-password', 'account/password', 'files', 'api', 'auth'] as $prefix) {
             if ($path === $prefix || str_starts_with($path, $prefix . '/')) {
                 return null;
@@ -35,7 +37,7 @@ class MfaRequired implements FilterInterface
 
         try {
             $user = db_connect()->table('users')->select('role, totp_enabled_at')->where('id', $uid)->get()->getRowArray();
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             return null; // column not migrated yet
         }
         if (! $user || ! empty($user['totp_enabled_at'])) {

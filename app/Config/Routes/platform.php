@@ -1,10 +1,12 @@
 <?php
 
+use CodeIgniter\Router\RouteCollection;
+
 /**
  * Platform routes: organizations, outbound webhooks, extended JSON API,
  * OpenAPI docs and data-lifecycle admin actions. Auto-included by Routes.php.
  *
- * @var \CodeIgniter\Router\RouteCollection $routes
+ * @var RouteCollection $routes
  */
 
 // Public: the API description and a Swagger UI page for it (no auth).

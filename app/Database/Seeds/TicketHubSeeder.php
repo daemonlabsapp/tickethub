@@ -3,6 +3,7 @@
 namespace App\Database\Seeds;
 
 use CodeIgniter\Database\Seeder;
+use RuntimeException;
 
 class TicketHubSeeder extends Seeder
 {
@@ -21,10 +22,10 @@ class TicketHubSeeder extends Seeder
         // Demo data (shared password, fictional people, sample tickets) has no
         // business on a live desk. Explicit opt-in only.
         if (ENVIRONMENT === 'production' && (string) getenv('TICKETHUB_ALLOW_DEMO_SEED') !== '1') {
-            throw new \RuntimeException(
+            throw new RuntimeException(
                 'TicketHubSeeder refuses to run with CI_ENVIRONMENT=production. '
                 . 'Use "php spark tickethub:setup" to create the first administrator, '
-                . 'or set TICKETHUB_ALLOW_DEMO_SEED=1 if you really want demo data.'
+                . 'or set TICKETHUB_ALLOW_DEMO_SEED=1 if you really want demo data.',
             );
         }
 
@@ -48,7 +49,7 @@ class TicketHubSeeder extends Seeder
         // 1-6 agents, 7-14 requesters. Everyone must replace the shared demo
         // password at first sign-in (users.must_change_password, see AuthHardening).
         $userDefaults = ['group_id' => null, 'dept' => null, 'site' => null, 'phone' => null, 'must_change_password' => 1];
-        $userRows = [
+        $userRows     = [
             ['name' => 'Maya Ortiz', 'email' => 'maya.ortiz@tickethub.co', 'password_hash' => $pw, 'role' => 'Administrator', 'title' => 'Service Desk Lead', 'group_id' => 1, 'color' => 'brand', 'active' => 1, 'created_at' => $now, 'updated_at' => $now],
             ['name' => 'Devin Park', 'email' => 'devin.park@tickethub.co', 'password_hash' => $pw, 'role' => 'Agent', 'title' => 'Support Analyst', 'group_id' => 1, 'color' => 'violet', 'active' => 1, 'created_at' => $now, 'updated_at' => $now],
             ['name' => 'Priya Raman', 'email' => 'priya.raman@tickethub.co', 'password_hash' => $pw, 'role' => 'Agent', 'title' => 'Network Engineer', 'group_id' => 2, 'color' => 'signal', 'active' => 1, 'created_at' => $now, 'updated_at' => $now],
@@ -64,6 +65,7 @@ class TicketHubSeeder extends Seeder
             ['name' => 'Sam Nguyen', 'email' => 'sam.nguyen@tickethub.co', 'password_hash' => $pw, 'role' => 'Requester', 'title' => 'Counsel', 'dept' => 'Legal', 'site' => 'Vancouver', 'phone' => '+1 604 555 0121', 'color' => 'violet', 'active' => 1, 'created_at' => $now, 'updated_at' => $now],
             ['name' => 'Rafi Haddad', 'email' => 'rafi.haddad@tickethub.co', 'password_hash' => $pw, 'role' => 'Requester', 'title' => 'Facilities Coord.', 'dept' => 'Facilities', 'site' => 'Mississauga', 'phone' => '+1 905 555 0154', 'color' => 'signal', 'active' => 1, 'created_at' => $now, 'updated_at' => $now],
         ];
+
         foreach ($userRows as $row) {
             $db->table('users')->insert($row + $userDefaults);
         }
@@ -82,19 +84,19 @@ class TicketHubSeeder extends Seeder
         ]);
 
         $db->table('articles')->insertBatch([
-            ['title' => 'Reset your TicketHub password', 'category' => 'Accounts & access', 'status' => 'Published', 'author_id' => 5, 'views' => 2841, 'up_votes' => 0, 'down_votes' => 0, 'tags' => json_encode(['password', 'sso']), 'created_at' => $this->ago(600), 'updated_at' => $this->ago(72),
+            ['title'   => 'Reset your TicketHub password', 'category' => 'Accounts & access', 'status' => 'Published', 'author_id' => 5, 'views' => 2841, 'up_votes' => 0, 'down_votes' => 0, 'tags' => json_encode(['password', 'sso']), 'created_at' => $this->ago(600), 'updated_at' => $this->ago(72),
                 'body' => '<p>You can reset your own password at any time from the identity portal — no ticket needed. The change applies to email, VPN, and every app behind single sign-on within about a minute.</p><h2>Reset it yourself</h2><ul><li>Go to <code>id.tickethub.co/reset</code> on any device.</li><li>Enter your work email and approve the push notification on your phone.</li><li>Choose a new passphrase of at least 14 characters.</li></ul><h2>If the push never arrives</h2><p>Your enrolled device may have changed. Open a ticket with the Service Desk and an analyst will re-enrol you after an identity check. Bring photo ID if you are on site.</p><h2>Password rules</h2><ul><li>14 characters minimum, no expiry</li><li>Cannot reuse your last 5 passphrases</li><li>Blocked if it appears in a known breach list</li></ul>'],
-            ['title' => 'Connect to VPN from a personal network', 'category' => 'Network', 'status' => 'Published', 'author_id' => 3, 'views' => 1930, 'up_votes' => 0, 'down_votes' => 0, 'tags' => json_encode(['vpn', 'remote']), 'created_at' => $this->ago(700), 'updated_at' => $this->ago(30),
+            ['title'   => 'Connect to VPN from a personal network', 'category' => 'Network', 'status' => 'Published', 'author_id' => 3, 'views' => 1930, 'up_votes' => 0, 'down_votes' => 0, 'tags' => json_encode(['vpn', 'remote']), 'created_at' => $this->ago(700), 'updated_at' => $this->ago(30),
                 'body' => '<p>The company VPN uses certificate-based authentication. The certificate installs automatically the first time you connect from a managed laptop.</p><h2>First connection</h2><ul><li>Open the VPN client from your applications folder.</li><li>Select the gateway closest to you — <code>tor-vpn-01</code> for Canada, <code>ams-vpn-02</code> for Europe.</li><li>Approve the MFA prompt.</li></ul><h2>Common errors</h2><p><code>Error 812</code> means your certificate has expired. Reconnect on the office network once, or raise a ticket and we will push a fresh certificate.</p><p>Slow throughput on home Wi-Fi is usually a 2.4GHz band issue. Move to the 5GHz SSID before opening a ticket.</p>'],
-            ['title' => 'Request software that is not in the catalog', 'category' => 'Software', 'status' => 'Published', 'author_id' => 6, 'views' => 864, 'up_votes' => 0, 'down_votes' => 0, 'tags' => json_encode(['software', 'procurement']), 'created_at' => $this->ago(900), 'updated_at' => $this->ago(190),
+            ['title'   => 'Request software that is not in the catalog', 'category' => 'Software', 'status' => 'Published', 'author_id' => 6, 'views' => 864, 'up_votes' => 0, 'down_votes' => 0, 'tags' => json_encode(['software', 'procurement']), 'created_at' => $this->ago(900), 'updated_at' => $this->ago(190),
                 'body' => '<p>Anything not listed in the service catalog needs a security and licensing review before it can be installed. Plan for three to five business days.</p><h2>What to include in your request</h2><ul><li>Vendor name and product page</li><li>What the tool does that catalog software cannot</li><li>Whether it stores customer or employee data</li><li>Your cost centre for the licence</li></ul><h2>What happens next</h2><p>Applications reviews the request, Security reviews data handling, and your manager approves the spend. You will see each approval on the ticket as it clears.</p>'],
-            ['title' => 'Set up a new starter on day one', 'category' => 'Onboarding', 'status' => 'Published', 'author_id' => 1, 'views' => 1204, 'up_votes' => 0, 'down_votes' => 0, 'tags' => json_encode(['onboarding', 'hr']), 'created_at' => $this->ago(500), 'updated_at' => $this->ago(14),
+            ['title'   => 'Set up a new starter on day one', 'category' => 'Onboarding', 'status' => 'Published', 'author_id' => 1, 'views' => 1204, 'up_votes' => 0, 'down_votes' => 0, 'tags' => json_encode(['onboarding', 'hr']), 'created_at' => $this->ago(500), 'updated_at' => $this->ago(14),
                 'body' => '<p>Hiring managers raise the onboarding request at least five working days before the start date so hardware can be imaged and shipped.</p><h2>What we provision</h2><ul><li>Laptop, dock, and one external monitor</li><li>Email, calendar, and directory entry</li><li>Access to the apps assigned to the person\'s role profile</li></ul><h2>Day one</h2><p>The starter collects their laptop from the Service Desk on floor 3, or receives it by courier if remote. Sign-in uses the temporary passphrase sent to the hiring manager.</p>'],
-            ['title' => 'Printing from a personal device', 'category' => 'Hardware', 'status' => 'Published', 'author_id' => 4, 'views' => 512, 'up_votes' => 0, 'down_votes' => 0, 'tags' => json_encode(['printing']), 'created_at' => $this->ago(1000), 'updated_at' => $this->ago(240),
+            ['title'   => 'Printing from a personal device', 'category' => 'Hardware', 'status' => 'Published', 'author_id' => 4, 'views' => 512, 'up_votes' => 0, 'down_votes' => 0, 'tags' => json_encode(['printing']), 'created_at' => $this->ago(1000), 'updated_at' => $this->ago(240),
                 'body' => '<p>Personal devices cannot print directly to office printers. Use secure release printing instead.</p><h2>How it works</h2><ul><li>Email your document to <code>print@tickethub.co</code> from your work address.</li><li>Tap your badge on any printer within four hours.</li><li>Select the job and press release.</li></ul><p>Jobs older than four hours are deleted automatically.</p>'],
-            ['title' => 'Recognising a phishing email', 'category' => 'Security', 'status' => 'Published', 'author_id' => 5, 'views' => 1670, 'up_votes' => 0, 'down_votes' => 0, 'tags' => json_encode(['security', 'phishing']), 'created_at' => $this->ago(800), 'updated_at' => $this->ago(56),
+            ['title'   => 'Recognising a phishing email', 'category' => 'Security', 'status' => 'Published', 'author_id' => 5, 'views' => 1670, 'up_votes' => 0, 'down_votes' => 0, 'tags' => json_encode(['security', 'phishing']), 'created_at' => $this->ago(800), 'updated_at' => $this->ago(56),
                 'body' => '<p>Report anything suspicious with the Report Phish button in Outlook. Reporting a legitimate message costs nothing; ignoring a real one can cost a great deal.</p><h2>Signals worth a second look</h2><ul><li>Urgency about money, payroll, or gift cards</li><li>A reply-to address that differs from the sender</li><li>Links that resolve to a domain you do not recognise</li><li>A first-time sender asking you to break a process</li></ul><h2>If you already clicked</h2><p>Disconnect from the network and call the Service Desk on extension 4400. Speed matters more than tidiness here.</p>'],
-            ['title' => 'Meeting room AV troubleshooting', 'category' => 'Hardware', 'status' => 'Draft', 'author_id' => 4, 'views' => 0, 'up_votes' => 0, 'down_votes' => 0, 'tags' => json_encode(['av', 'rooms']), 'created_at' => $this->ago(6), 'updated_at' => $this->ago(6),
+            ['title'   => 'Meeting room AV troubleshooting', 'category' => 'Hardware', 'status' => 'Draft', 'author_id' => 4, 'views' => 0, 'up_votes' => 0, 'down_votes' => 0, 'tags' => json_encode(['av', 'rooms']), 'created_at' => $this->ago(6), 'updated_at' => $this->ago(6),
                 'body' => '<p>Draft — pending review by Facilities.</p><h2>No display on the room screen</h2><ul><li>Wake the panel with the touch controller before connecting.</li><li>Use the USB-C cable at the table, not the HDMI spur.</li></ul>'],
         ]);
 
@@ -144,13 +146,13 @@ class TicketHubSeeder extends Seeder
         // keeps this seeder correct whichever order migrate/seed run in.
         $db->table('automations')->insertBatch([
             [
-                'name' => 'Route password resets to Identity & Access', 'when_event' => 'Ticket is created',
+                'name'       => 'Route password resets to Identity & Access', 'when_event' => 'Ticket is created',
                 'conditions' => json_encode([['field' => 'subject', 'op' => 'contains', 'value' => 'password']]),
-                'actions' => json_encode([['type' => 'move_group', 'value' => '4'], ['type' => 'set_priority', 'value' => 'Medium']]),
-                'runs' => 0, 'active' => 1,
+                'actions'    => json_encode([['type' => 'move_group', 'value' => '4'], ['type' => 'set_priority', 'value' => 'Medium']]),
+                'runs'       => 0, 'active' => 1,
             ],
             [
-                'name' => 'Escalate urgent tickets at 50% SLA', 'when_event' => 'Time is reached',
+                'name'       => 'Escalate urgent tickets at 50% SLA', 'when_event' => 'Time is reached',
                 'conditions' => json_encode([
                     ['field' => 'priority', 'op' => 'equals', 'value' => 'Urgent'],
                     ['field' => 'sla_pct', 'op' => 'gte', 'value' => '50'],
@@ -164,28 +166,28 @@ class TicketHubSeeder extends Seeder
                 'runs' => 0, 'active' => 1,
             ],
             [
-                'name' => 'Auto-close resolved tickets after 5 days', 'when_event' => 'Time is reached',
+                'name'       => 'Auto-close resolved tickets after 5 days', 'when_event' => 'Time is reached',
                 'conditions' => json_encode([
                     ['field' => 'status', 'op' => 'equals', 'value' => 'Resolved'],
                     ['field' => 'hours_since_resolved', 'op' => 'gte', 'value' => '120'],
                 ]),
                 'actions' => json_encode([['type' => 'set_status', 'value' => 'Closed']]),
-                'runs' => 0, 'active' => 1,
+                'runs'    => 0, 'active' => 1,
             ],
             [
-                'name' => 'Flag VIP requesters', 'when_event' => 'Ticket is created',
+                'name'       => 'Flag VIP requesters', 'when_event' => 'Ticket is created',
                 'conditions' => json_encode([['field' => 'requester_email', 'op' => 'contains', 'value' => 'ceo@']]),
-                'actions' => json_encode([['type' => 'set_priority', 'value' => 'Urgent'], ['type' => 'escalate', 'value' => '']]),
-                'runs' => 0, 'active' => 0,
+                'actions'    => json_encode([['type' => 'set_priority', 'value' => 'Urgent'], ['type' => 'escalate', 'value' => '']]),
+                'runs'       => 0, 'active' => 0,
             ],
             [
-                'name' => 'Nudge pending tickets', 'when_event' => 'Time is reached',
+                'name'       => 'Nudge pending tickets', 'when_event' => 'Time is reached',
                 'conditions' => json_encode([
                     ['field' => 'status', 'op' => 'equals', 'value' => 'Pending'],
                     ['field' => 'hours_since_updated', 'op' => 'gte', 'value' => '72'],
                 ]),
                 'actions' => json_encode([['type' => 'email_requester', 'value' => "Hi {{requester.first}},\n\nWe are waiting on a reply from you before {{ticket.id}} \"{{ticket.subject}}\" can move forward.\n\nReply here:\n{{ticket.url}}\n\n— TicketHub Service Desk"]]),
-                'runs' => 0, 'active' => 1,
+                'runs'    => 0, 'active' => 1,
             ],
             // 'Warn assignee at 80% of resolution SLA' is NOT seeded here: the
             // AutomationEngineV2 migration inserts it unconditionally on every
@@ -213,8 +215,8 @@ class TicketHubSeeder extends Seeder
         $db->table('canned_responses')->insertBatch([
             ['title' => 'Asking for more detail', 'body' => "Thanks for getting in touch. So I can pin this down, could you tell me:\n\n1. What you were doing when it happened\n2. The exact error text, or a screenshot\n3. Whether it happens on other networks\n\nI will pick this straight back up once I hear from you."],
             ['title' => 'Password reset done', 'body' => "Your password has been reset. You will be asked to set a new one at your next sign-in, and it applies to email, VPN, and every app behind single sign-on.\n\nIf the prompt does not appear within five minutes, reply here and I will re-check the enrolment."],
-            ['title' => 'Waiting on a vendor', 'body' => "I have raised this with the vendor and have a case open with them. I will keep this ticket open and update you as soon as they come back — usually within one business day."],
-            ['title' => 'Closing after resolution', 'body' => "Glad that sorted it. I am marking this resolved, but replying to this message reopens it within five days if anything comes back."],
+            ['title' => 'Waiting on a vendor', 'body' => 'I have raised this with the vendor and have a case open with them. I will keep this ticket open and update you as soon as they come back — usually within one business day.'],
+            ['title' => 'Closing after resolution', 'body' => 'Glad that sorted it. I am marking this resolved, but replying to this message reopens it within five days if anything comes back.'],
         ]);
 
         $this->seedTickets();
@@ -230,14 +232,14 @@ class TicketHubSeeder extends Seeder
                 'Since yesterday afternoon I get error 812 every time I try to connect from home. It works fine when I am in the Montréal office. I have restarted twice and reinstalled the client.',
                 [['Check certificate expiry', 1, 3], ['Verify MTU on new ISP link', 0, 3]],
                 [['reply', 3, 4.6, 'Thanks Camille — error 812 usually means the client certificate has expired. I am checking your enrolment record now. In the meantime, are you on the 5GHz band at home, and does it fail on a phone hotspot too?'],
-                 ['reply', 8, 3.9, 'Same failure on my phone hotspot. 5GHz at home. Two colleagues here in Montréal are seeing it as well.'],
-                 ['note', 3, 3.4, 'Third Montréal report today. Fragmentation on the new ISP link is the likely cause — linking to PRB-0044 rather than treating these as isolated.']]],
+                    ['reply', 8, 3.9, 'Same failure on my phone hotspot. 5GHz at home. Two colleagues here in Montréal are seeing it as well.'],
+                    ['note', 3, 3.4, 'Third Montréal report today. Fragmentation on the new ISP link is the likely cause — linking to PRB-0044 rather than treating these as isolated.']]],
             ['INC-2097', 'Payroll system rejecting my sign-in after password change', 7, 5, 4, 'Pending', 'Medium', 'Incident', 'Access', 'Email', 9, 5, -20, 7.5, null, ['sso', 'workday'], [1], 0, null,
                 'I reset my password this morning using the new self-service page. Everything else works but Workday keeps saying my credentials are invalid.',
                 [],
                 [['reply', 5, 7.5, 'Hi Jordan — Workday caches credentials separately for about 30 minutes after a reset. Could you sign out fully, close the browser, and try again? If it still fails I will force a directory sync.'],
-                 ['reply', 7, 6.2, 'Tried that, still no luck. I need to approve timesheets before Friday.'],
-                 ['note', 5, 6.0, 'Forced sync queued. Waiting on the next Workday connector run at the top of the hour.']]],
+                    ['reply', 7, 6.2, 'Tried that, still no luck. I need to approve timesheets before Friday.'],
+                    ['note', 5, 6.0, 'Forced sync queued. Waiting on the next Workday connector run at the top of the hour.']]],
             ['INC-2096', 'Floor 2 printer jams on every job', 11, 4, 3, 'Open', 'Low', 'Incident', 'Printing', 'Phone', 26, 18, -62, 22, null, ['printing', 'mississauga'], [6], 0, null,
                 'The printer outside the warehouse office jams on every job, even single pages. Paper tray 2. We are printing shipping labels by hand at the moment.',
                 [['Order fuser replacement', 1, 4], ['Schedule engineer visit', 0, 4]],
@@ -250,7 +252,7 @@ class TicketHubSeeder extends Seeder
                 'Every pipeline dashboard times out after about 30 seconds. The whole sales team is affected and we have a board review at 4pm.',
                 [],
                 [['reply', 6, 1.3, 'On it. I can reproduce the timeout on the pipeline dashboards and have opened a severity 2 case with Salesforce. Reports built on the accounts object still load, so use those for the board review if we run short of time.'],
-                 ['note', 1, 1.0, 'Vendor case escalated. Board review at 16:00 — keep updates flowing every 30 minutes.']]],
+                    ['note', 1, 1.0, 'Vendor case escalated. Board review at 16:00 — keep updates flowing every 30 minutes.']]],
             ['SR-4381', 'Figma licence for the brand team', 8, null, 5, 'New', 'Low', 'Service request', 'Software', 'Portal', 3.1, -4.9, -116, null, null, ['licence'], [], 0, null,
                 'Three of us need Figma seats for the rebrand work. Cost centre MKT-204.', [], []],
             ['INC-2094', 'Meeting room Ontario has no display', 13, null, 1, 'New', 'Medium', 'Incident', 'Hardware', 'Walk-up', 0.7, -3.3, -47, null, null, ['av', 'rooms'], [], 0, null,
@@ -259,7 +261,7 @@ class TicketHubSeeder extends Seeder
                 'I received an email that looks like it is from Payroll asking me to confirm my direct deposit details. I have not clicked anything.',
                 [],
                 [['reply', 5, 47.4, 'You did exactly the right thing. That message is a phishing attempt — Payroll never asks for banking details by email. I have blocked the sender across the tenant and pulled the message from other inboxes.'],
-                 ['system', 5, 41, 'Status changed to Resolved']]],
+                    ['system', 5, 41, 'Status changed to Resolved']]],
             ['SR-4379', 'Guest Wi-Fi for the auditors — 3 days', 7, 2, 1, 'Resolved', 'Low', 'Service request', 'Network', 'Portal', 72, 70, 60, 71, 66, ['guest-wifi'], [], 0, [4, 'Quick, though I had to chase for the second voucher.'],
                 'Four external auditors are on site Tuesday to Thursday and need network access.',
                 [],
@@ -290,48 +292,52 @@ class TicketHubSeeder extends Seeder
                 [['reply', 2, 76, 'Could you run the network report from Teams during the next large meeting and attach it here? That will show whether packets are being dropped upstream or locally.']]],
         ];
 
-        $db = $this->db;
+        $db    = $this->db;
         $sites = [7 => 'Toronto HQ', 8 => 'Montréal', 9 => 'Remote', 10 => 'Toronto HQ', 11 => 'Mississauga', 12 => 'Toronto HQ', 13 => 'Vancouver', 14 => 'Mississauga'];
 
         foreach ($tickets as $t) {
             [$code, $subject, $req, $agent, $group, $status, $priority, $type, $category, $source,
-             $createdAgo, $frAgo, $resAgo, $respAgo, $resolvedAgo, $tags, $assets, $escalated, $csat, $body, $tasks, $conv] = $t;
+                $createdAgo, $frAgo, $resAgo, $respAgo, $resolvedAgo, $tags, $assets, $escalated, $csat, $body, $tasks, $conv] = $t;
 
             $created = $this->ago($createdAgo);
             $updated = $created;
+
             foreach ($conv as $c) {
                 $updated = max($updated, $this->ago($c[2]));
             }
 
             $db->table('tickets')->insert([
-                'code' => $code, 'subject' => $subject, 'requester_id' => $req, 'agent_id' => $agent,
-                'group_id' => $group, 'status' => $status, 'priority' => $priority, 'type' => $type,
-                'category' => $category, 'source' => $source, 'site' => $sites[$req] ?? '—',
-                'tags' => json_encode($tags), 'escalated' => $escalated,
-                'csat_score' => $csat[0] ?? null, 'csat_comment' => $csat[1] ?? null,
-                'fr_due' => $frAgo < 0 ? $this->ahead(-$frAgo) : $this->ago($frAgo),
-                'res_due' => $resAgo < 0 ? $this->ahead(-$resAgo) : $this->ago($resAgo),
+                'code'         => $code, 'subject' => $subject, 'requester_id' => $req, 'agent_id' => $agent,
+                'group_id'     => $group, 'status' => $status, 'priority' => $priority, 'type' => $type,
+                'category'     => $category, 'source' => $source, 'site' => $sites[$req] ?? '—',
+                'tags'         => json_encode($tags), 'escalated' => $escalated,
+                'csat_score'   => $csat[0] ?? null, 'csat_comment' => $csat[1] ?? null,
+                'fr_due'       => $frAgo < 0 ? $this->ahead(-$frAgo) : $this->ago($frAgo),
+                'res_due'      => $resAgo < 0 ? $this->ahead(-$resAgo) : $this->ago($resAgo),
                 'responded_at' => $respAgo !== null ? $this->ago($respAgo) : null,
-                'resolved_at' => $resolvedAgo !== null ? $this->ago($resolvedAgo) : null,
-                'created_at' => $created, 'updated_at' => $updated,
+                'resolved_at'  => $resolvedAgo !== null ? $this->ago($resolvedAgo) : null,
+                'created_at'   => $created, 'updated_at' => $updated,
             ]);
             $tid = $db->insertID();
 
             $db->table('ticket_messages')->insert([
                 'ticket_id' => $tid, 'kind' => 'description', 'user_id' => $req,
-                'body' => $body, 'attachments' => '[]', 'created_at' => $created,
+                'body'      => $body, 'attachments' => '[]', 'created_at' => $created,
             ]);
+
             foreach ($conv as $c) {
                 $db->table('ticket_messages')->insert([
                     'ticket_id' => $tid, 'kind' => $c[0], 'user_id' => $c[1],
-                    'body' => $c[3], 'attachments' => '[]', 'created_at' => $this->ago($c[2]),
+                    'body'      => $c[3], 'attachments' => '[]', 'created_at' => $this->ago($c[2]),
                 ]);
             }
+
             foreach ($tasks as $task) {
                 $db->table('ticket_tasks')->insert([
                     'ticket_id' => $tid, 'title' => $task[0], 'done' => $task[1], 'owner_id' => $task[2],
                 ]);
             }
+
             foreach ($assets as $aid) {
                 $db->table('ticket_assets')->insert(['ticket_id' => $tid, 'asset_id' => $aid]);
             }

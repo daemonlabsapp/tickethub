@@ -27,7 +27,9 @@ class CategoriesController extends BaseController
         return $this->db->table('ticket_categories')->where('id', $id)->get()->getRowArray() ?: null;
     }
 
-    /** Name from the form, or null after a toast. */
+    /**
+     * Name from the form, or null after a toast.
+     */
     private function postedName(): ?string
     {
         $name = Categories::cleanName((string) $this->request->getPost('name'));
@@ -38,7 +40,9 @@ class CategoriesController extends BaseController
         return $name;
     }
 
-    /** Another row already has this name (the collation ignores case and accents). */
+    /**
+     * Another row already has this name (the collation ignores case and accents).
+     */
     private function nameTaken(string $name, int $exceptId = 0): ?array
     {
         $b = $this->db->table('ticket_categories')->where('name', $name);
@@ -104,7 +108,7 @@ class CategoriesController extends BaseController
         $this->db->table('ticket_categories')->where('id', $id)->update(['name' => $name, 'updated_at' => $now]);
         // `category = old` matches case-insensitively, so old spellings like "software" follow too.
         $this->db->table('tickets')->where('category', $old)->update(['category' => $name]);
-        $tickets = $this->db->affectedRows();
+        $tickets   = $this->db->affectedRows();
         $templates = 0;
         if ($this->db->tableExists('ticket_templates')) {
             $this->db->table('ticket_templates')->where('category', $old)->update(['category' => $name]);
@@ -118,6 +122,7 @@ class CategoriesController extends BaseController
         // differently are listed for the admin to check.
         $autoUpdated = [];
         $autoReview  = [];
+
         foreach ($this->db->table('automations')->select('id, name, conditions')->like('conditions', 'category')->get()->getResultArray() as $a) {
             [$json, $review] = Categories::renameInConditions((string) $a['conditions'], $old, $name);
             if ($json !== null) {
@@ -180,6 +185,7 @@ class CategoriesController extends BaseController
         }
         $byId = array_column($rows, null, 'id');
         $this->db->transStart();
+
         foreach ($order as $i => $rid) {
             $pos = ($i + 1) * 10;
             if ((int) $byId[$rid]['position'] !== $pos) {

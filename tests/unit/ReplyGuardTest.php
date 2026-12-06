@@ -16,7 +16,7 @@ final class ReplyGuardTest extends CIUnitTestCase
         return ['id' => (string) $id, 'kind' => $kind, 'user_id' => $userId === null ? null : (string) $userId];
     }
 
-    /* ------------------------------------------------- send-time check */
+    // ------------------------------------------------- send-time check
 
     public function testNothingNewMeansTheReplyGoesOut(): void
     {
@@ -101,7 +101,7 @@ final class ReplyGuardTest extends CIUnitTestCase
         $this->assertNull(ReplyGuard::parseSeenId(str_repeat('9', 30)));
     }
 
-    /* ---------------------------------------------------------- presence */
+    // ---------------------------------------------------------- presence
 
     public function testFirstName(): void
     {

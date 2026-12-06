@@ -2,22 +2,33 @@
 
 namespace App\Controllers;
 
+use App\Libraries\Approvals;
+use App\Libraries\Audit;
 use App\Libraries\ReplyGuard;
+use App\Libraries\SlaPolicy;
 use App\Libraries\TicketCc;
 use App\Libraries\TicketIntake;
 use App\Libraries\TicketValues;
+use DateTimeImmutable;
+use Throwable;
 
 class TicketsController extends BaseController
 {
     private const SAVED_VIEWS = ['all', 'mine', 'group', 'unassigned', 'overdue', 'escalated', 'closed', 'every'];
 
-    /** Views whose predicate lives in PHP (th_sla) rather than the query. */
+    /**
+     * Views whose predicate lives in PHP (th_sla) rather than the query.
+     */
     private const PHP_VIEWS = ['overdue'];
 
-    /** List filters carried on the query string, saved views and the export link. */
+    /**
+     * List filters carried on the query string, saved views and the export link.
+     */
     private const FILTER_KEYS = ['q', 'status', 'priority', 'type', 'category', 'source', 'group', 'agent', 'org', 'sort'];
 
-    /** Organizations exist once another module's migration has added users.org_id. */
+    /**
+     * Organizations exist once another module's migration has added users.org_id.
+     */
     private function orgFilterAvailable(): bool
     {
         static $ok = null;
@@ -25,13 +36,15 @@ class TicketsController extends BaseController
         return $ok ??= $this->db->fieldExists('org_id', 'users') && $this->db->tableExists('organizations');
     }
 
-    /** Views this agent can pick: their own, plus anything shared with the team. */
+    /**
+     * Views this agent can pick: their own, plus anything shared with the team.
+     */
     private function savedViews(): array
     {
         return $this->db->query(
             'SELECT v.*, u.name AS owner FROM saved_views v JOIN users u ON u.id = v.user_id
              WHERE v.user_id = ? OR v.shared = 1 ORDER BY v.shared ASC, v.name ASC',
-            [(int) $this->me['id']]
+            [(int) $this->me['id']],
         )->getResultArray();
     }
 
@@ -47,6 +60,7 @@ class TicketsController extends BaseController
         // Store the filter query rather than parsed columns: whatever filters the
         // list grows later are captured automatically.
         $qs = [];
+
         foreach (array_merge(['view'], self::FILTER_KEYS) as $k) {
             $v = $this->request->getPost($k);
             if ($v !== null && $v !== '') {
@@ -55,10 +69,10 @@ class TicketsController extends BaseController
         }
 
         $this->db->table('saved_views')->insert([
-            'user_id' => (int) $this->me['id'],
-            'name' => mb_substr($name, 0, 40),
-            'query' => mb_substr(http_build_query($qs), 0, 500),
-            'shared' => $this->request->getPost('shared') ? 1 : 0,
+            'user_id'    => (int) $this->me['id'],
+            'name'       => mb_substr($name, 0, 40),
+            'query'      => mb_substr(http_build_query($qs), 0, 500),
+            'shared'     => $this->request->getPost('shared') ? 1 : 0,
             'created_at' => date('Y-m-d H:i:s'),
         ]);
         $this->toast(lang('Tickets.toast.viewSaved', ['name' => $name]));
@@ -76,42 +90,61 @@ class TicketsController extends BaseController
         return redirect()->to('/app/tickets');
     }
 
-    /** Saved-view predicate as SQL. The PHP-only views get their open-state pre-filter here. */
+    /**
+     * Saved-view predicate as SQL. The PHP-only views get their open-state pre-filter here.
+     *
+     * @param mixed $b
+     */
     private function applyViewWhere($b, string $view): void
     {
         $me      = (int) $this->me['id'];
         $myGroup = (int) ($this->me['group_id'] ?? 0);
+
         switch ($view) {
-            case 'mine':       $b->whereIn('status', TH_OPEN_STATES)->where('agent_id', $me); break;
-            case 'group':      $b->whereIn('status', TH_OPEN_STATES)->where('group_id', $myGroup); break;
-            case 'unassigned': $b->whereIn('status', TH_OPEN_STATES)->where('agent_id', null); break;
-            case 'escalated':  $b->whereIn('status', TH_OPEN_STATES)->where('escalated', 1); break;
-            case 'closed':     $b->whereIn('status', ['Resolved', 'Closed']); break;
+            case 'mine':       $b->whereIn('status', TH_OPEN_STATES)->where('agent_id', $me);
+                break;
+
+            case 'group':      $b->whereIn('status', TH_OPEN_STATES)->where('group_id', $myGroup);
+                break;
+
+            case 'unassigned': $b->whereIn('status', TH_OPEN_STATES)->where('agent_id', null);
+                break;
+
+            case 'escalated':  $b->whereIn('status', TH_OPEN_STATES)->where('escalated', 1);
+                break;
+
+            case 'closed':     $b->whereIn('status', ['Resolved', 'Closed']);
+                break;
+
             case 'every':      break;
+
             default:           $b->whereIn('status', TH_OPEN_STATES); // all, overdue
         }
     }
 
-    /** One query for every saved-view badge. */
+    /**
+     * One query for every saved-view badge.
+     */
     private function viewCounts(): array
     {
         $me      = (int) $this->me['id'];
         $myGroup = (int) ($this->me['group_id'] ?? 0);
         $now     = $this->db->escape(date('Y-m-d H:i:s'));
         $open    = "status IN ('New','Open','Pending')";
-        $row = $this->scopeWhere($this->db->table('tickets'))->select(
-            "COALESCE(SUM($open),0) AS c_all,
-             COALESCE(SUM($open AND agent_id = $me),0) AS c_mine,
-             COALESCE(SUM($open AND group_id = $myGroup),0) AS c_group,
-             COALESCE(SUM($open AND agent_id IS NULL),0) AS c_unassigned,
-             COALESCE(SUM($open AND res_due <= $now),0) AS c_overdue,
-             COALESCE(SUM($open AND escalated = 1),0) AS c_escalated,
+        $row     = $this->scopeWhere($this->db->table('tickets'))->select(
+            "COALESCE(SUM({$open}),0) AS c_all,
+             COALESCE(SUM({$open} AND agent_id = {$me}),0) AS c_mine,
+             COALESCE(SUM({$open} AND group_id = {$myGroup}),0) AS c_group,
+             COALESCE(SUM({$open} AND agent_id IS NULL),0) AS c_unassigned,
+             COALESCE(SUM({$open} AND res_due <= {$now}),0) AS c_overdue,
+             COALESCE(SUM({$open} AND escalated = 1),0) AS c_escalated,
              COALESCE(SUM(status IN ('Resolved','Closed')),0) AS c_closed,
              COUNT(*) AS c_every",
-            false
+            false,
         )->get()->getRowArray() ?? [];
 
         $counts = [];
+
         foreach (self::SAVED_VIEWS as $v) {
             $counts[$v] = (int) ($row['c_' . $v] ?? 0);
         }
@@ -193,12 +226,12 @@ class TicketsController extends BaseController
 
     public function index()
     {
-        $perPage = 25;
+        $perPage                               = 25;
         [$list, $view, $counts, $total, $page] = $this->filtered(true, $perPage);
 
         // last message per ticket for the row meta
         $lastMsgs = [];
-        $ids = array_column($list, 'id');
+        $ids      = array_column($list, 'id');
         if ($ids) {
             foreach ($this->db->table('ticket_messages')->whereIn('ticket_id', $ids)->orderBy('created_at')->orderBy('id')->get()->getResultArray() as $m) {
                 $lastMsgs[(int) $m['ticket_id']] = $m;
@@ -206,19 +239,20 @@ class TicketsController extends BaseController
         }
 
         $filters = [];
+
         foreach (self::FILTER_KEYS as $k) {
             $filters[$k] = (string) $this->request->getGet($k);
         }
         $filters['sort'] = $filters['sort'] ?: 'sla';
 
         return view('agent/tickets', $this->agentShared() + [
-            'title' => lang('Tickets.list.title'), 'nav' => 'tickets',
-            'list' => $list, 'view' => $view, 'counts' => $counts,
+            'title'      => lang('Tickets.list.title'), 'nav' => 'tickets',
+            'list'       => $list, 'view' => $view, 'counts' => $counts,
             'savedViews' => $this->savedViews(),
-            'page' => $page, 'perPage' => $perPage, 'total' => $total,
-            'users' => $this->users(), 'lastMsgs' => $lastMsgs,
-            'filters' => $filters,
-            'orgs' => $this->orgFilterAvailable() ? $this->db->table('organizations')->orderBy('name')->get()->getResultArray() : [],
+            'page'       => $page, 'perPage' => $perPage, 'total' => $total,
+            'users'      => $this->users(), 'lastMsgs' => $lastMsgs,
+            'filters'    => $filters,
+            'orgs'       => $this->orgFilterAvailable() ? $this->db->table('organizations')->orderBy('name')->get()->getResultArray() : [],
         ]);
     }
 
@@ -226,8 +260,9 @@ class TicketsController extends BaseController
     {
         [$list] = $this->filtered(false);
         $users  = $this->users();
-        $out = fopen('php://temp', 'r+');
+        $out    = fopen('php://temp', 'r+b');
         fputcsv($out, ['Code', 'Subject', 'Requester', 'Assignee', 'Status', 'Priority', 'Type', 'Category', 'Source', 'Created', 'Resolution due', 'SLA state']);
+
         foreach ($list as $t) {
             // Subjects and names come from requesters (portal, inbound email):
             // neutralise anything a spreadsheet would run as a formula.
@@ -286,14 +321,14 @@ class TicketsController extends BaseController
             return redirect()->back()->withInput();
         }
         $t = $this->createTicket([
-            'subject' => $p['subject'], 'body' => $p['body'],
+            'subject'      => $p['subject'], 'body' => $p['body'],
             'requester_id' => $requesterId,
             // Coalesced: any caller that omits a key (API, a trimmed form) should
             // get the default, not a 500.
-            'agent_id' => $agentId,
-            'group_id' => $groupId,
-            'priority' => $values['priority'], 'type' => $values['type'],
-            'category' => $values['category'], 'source' => $values['source'],
+            'agent_id'    => $agentId,
+            'group_id'    => $groupId,
+            'priority'    => $values['priority'], 'type' => $values['type'],
+            'category'    => $values['category'], 'source' => $values['source'],
             'attachments' => $this->storeUploads(),
         ]);
         $this->saveCustomFields((int) $t['id'], 'agents');
@@ -320,7 +355,7 @@ class TicketsController extends BaseController
         $vocab   = ['priority' => 'Common.priority.', 'type' => 'Common.type.', 'source' => 'Modals.source.'][$field] ?? null;
         $allowed = array_map(
             static fn ($v) => $vocab !== null ? th_t($vocab . $v, (string) $v) : (string) $v,
-            TicketValues::allowed($field)
+            TicketValues::allowed($field),
         );
 
         return lang('Tickets.toast.badValue', [
@@ -337,8 +372,8 @@ class TicketsController extends BaseController
     private static function approvalProblemText(string $problem): string
     {
         $keys = [
-            'Only supervisors and administrators can decide approvals' => 'Tickets.toast.decideRole',
-            'You cannot decide an approval on your own request — another supervisor or administrator must' => 'Tickets.toast.decideOwn',
+            'Only supervisors and administrators can decide approvals'                                               => 'Tickets.toast.decideRole',
+            'You cannot decide an approval on your own request — another supervisor or administrator must'           => 'Tickets.toast.decideOwn',
             'You raised this request, so you cannot approve or reject it — another supervisor or administrator must' => 'Tickets.toast.decideRaised',
         ];
 
@@ -354,30 +389,31 @@ class TicketsController extends BaseController
             return redirect()->to('/app/tickets');
         }
 
-        $messages = $this->db->table('ticket_messages')->where('ticket_id', $t['id'])->orderBy('created_at')->orderBy('id')->get()->getResultArray();
-        $tasks    = $this->db->table('ticket_tasks')->where('ticket_id', $t['id'])->orderBy('id')->get()->getResultArray();
-        $assetIds = array_column($this->db->table('ticket_assets')->where('ticket_id', $t['id'])->get()->getResultArray(), 'asset_id');
-        $linkedAssets = $assetIds ? $this->db->table('assets')->whereIn('id', $assetIds)->get()->getResultArray() : [];
-        $allAssets = $this->db->table('assets')->orderBy('name')->get()->getResultArray();
+        $messages       = $this->db->table('ticket_messages')->where('ticket_id', $t['id'])->orderBy('created_at')->orderBy('id')->get()->getResultArray();
+        $tasks          = $this->db->table('ticket_tasks')->where('ticket_id', $t['id'])->orderBy('id')->get()->getResultArray();
+        $assetIds       = array_column($this->db->table('ticket_assets')->where('ticket_id', $t['id'])->get()->getResultArray(), 'asset_id');
+        $linkedAssets   = $assetIds ? $this->db->table('assets')->whereIn('id', $assetIds)->get()->getResultArray() : [];
+        $allAssets      = $this->db->table('assets')->orderBy('name')->get()->getResultArray();
         $requesterCount = $this->db->table('tickets')->where('requester_id', $t['requester_id'])->countAllResults();
         // Same policy th_sla_targets() takes the targets from.
-        $slaName = \App\Libraries\SlaPolicy::forPriority((string) $t['priority'])['name'] ?? 'Default policy';
+        $slaName = SlaPolicy::forPriority((string) $t['priority'])['name'] ?? 'Default policy';
 
-        $links = $this->ticketLinks((int) $t['id']);
+        $links       = $this->ticketLinks((int) $t['id']);
         $timeEntries = $this->db->query(
             'SELECT e.*, u.name AS who FROM ticket_time_entries e JOIN users u ON u.id = e.user_id
              WHERE e.ticket_id = ? ORDER BY e.spent_on DESC, e.id DESC',
-            [(int) $t['id']]
+            [(int) $t['id']],
         )->getResultArray();
         $watchers = $this->db->query(
             'SELECT u.* FROM ticket_watchers w JOIN users u ON u.id = w.user_id WHERE w.ticket_id = ? ORDER BY u.name',
-            [(int) $t['id']]
+            [(int) $t['id']],
         )->getResultArray();
-        $approval = $this->pendingApproval((int) $t['id']);
+        $approval        = $this->pendingApproval((int) $t['id']);
         $approvalHistory = $this->db->table('ticket_approvals')->where('ticket_id', $t['id'])->orderBy('id')->get()->getResultArray();
 
         // Custom-field values keyed by field id, for the editable Details card.
         $fieldValueMap = [];
+
         foreach ($this->db->table('ticket_field_values')->where('ticket_id', $t['id'])->get()->getResultArray() as $fv) {
             $fieldValueMap[(int) $fv['field_id']] = (string) $fv['value'];
         }
@@ -385,12 +421,13 @@ class TicketsController extends BaseController
         // Change linkage is another migration's column; the sidebar only offers
         // it once that has run.
         $hasChanges = $this->db->fieldExists('change_id', 'tickets');
-        $changes = $hasChanges
+        $changes    = $hasChanges
             ? $this->db->table('changes')->whereNotIn('state', ['Completed', 'Rejected', 'Cancelled'])->orderBy('code')->get()->getResultArray()
             : [];
         if ($hasChanges && ! empty($t['change_id'])) {
             // Keep the linked change selectable even when it has since closed.
             $found = false;
+
             foreach ($changes as $c) {
                 if ((int) $c['id'] === (int) $t['change_id']) {
                     $found = true;
@@ -403,31 +440,31 @@ class TicketsController extends BaseController
         }
 
         return view('agent/ticket', $this->agentShared() + [
-            'title' => $t['code'], 'nav' => 'tickets',
-            'approval' => $approval, 'approvalHistory' => $approvalHistory, 'watchers' => $watchers,
-            'ccList' => TicketCc::forTicket((int) $t['id']),
+            'title'       => $t['code'], 'nav' => 'tickets',
+            'approval'    => $approval, 'approvalHistory' => $approvalHistory, 'watchers' => $watchers,
+            'ccList'      => TicketCc::forTicket((int) $t['id']),
             'timeEntries' => $timeEntries, 'links' => $links,
-            'timeTotal' => array_sum(array_column($timeEntries, 'minutes')),
+            'timeTotal'   => array_sum(array_column($timeEntries, 'minutes')),
             // No Approve/Reject buttons for someone the decision would refuse
             // (not a supervisor, or the request is theirs / was raised by them).
             'canDecide' => $approval
-                ? \App\Libraries\Approvals::decisionProblem($this->me, $t, $approval) === null
-                : in_array($this->me['role'] ?? '', \App\Libraries\Approvals::DECIDER_ROLES, true),
-            'canTemplate' => in_array($this->me['role'] ?? '', ['Administrator', 'Supervisor'], true) && $this->db->tableExists('ticket_templates'),
-            'cannedScoped' => $this->db->fieldExists('scope', 'canned_responses'),
-            't' => $t, 'messages' => $messages, 'tasks' => $tasks,
-            'linkedAssets' => $linkedAssets, 'allAssets' => $allAssets,
-            'users' => $this->users(), 'requesterCount' => $requesterCount,
-            'slaName' => $slaName,
-            'problems' => $this->db->table('problems')->orderBy('code')->get()->getResultArray(),
-            'hasChanges' => $hasChanges, 'changes' => $changes,
+                ? Approvals::decisionProblem($this->me, $t, $approval) === null
+                : in_array($this->me['role'] ?? '', Approvals::DECIDER_ROLES, true),
+            'canTemplate'   => in_array($this->me['role'] ?? '', ['Administrator', 'Supervisor'], true) && $this->db->tableExists('ticket_templates'),
+            'cannedScoped'  => $this->db->fieldExists('scope', 'canned_responses'),
+            't'             => $t, 'messages' => $messages, 'tasks' => $tasks,
+            'linkedAssets'  => $linkedAssets, 'allAssets' => $allAssets,
+            'users'         => $this->users(), 'requesterCount' => $requesterCount,
+            'slaName'       => $slaName,
+            'problems'      => $this->db->table('problems')->orderBy('code')->get()->getResultArray(),
+            'hasChanges'    => $hasChanges, 'changes' => $changes,
             'fieldValueMap' => $fieldValueMap,
             // A reply held back by the send-time check (holdReply()): its text
             // goes back into the composer.
-            'draft' => is_array($d = $this->session->getFlashdata('composer_draft')) ? $d : null,
+            'draft'       => is_array($d = $this->session->getFlashdata('composer_draft')) ? $d : null,
             'fieldValues' => $this->db->query(
                 'SELECT f.label, v.value FROM ticket_field_values v JOIN ticket_fields f ON f.id = v.field_id WHERE v.ticket_id = ? ORDER BY f.id',
-                [(int) $t['id']]
+                [(int) $t['id']],
             )->getResultArray(),
         ]);
     }
@@ -472,7 +509,7 @@ class TicketsController extends BaseController
         }
         $row = [
             'ticket_id' => $t['id'], 'kind' => $kind, 'user_id' => $this->me['id'],
-            'body' => $body, 'attachments' => json_encode($atts), 'created_at' => $now,
+            'body'      => $body, 'attachments' => json_encode($atts), 'created_at' => $now,
         ];
         if (TicketIntake::hasMessageFormat()) {
             $row['format'] = 'markdown';
@@ -496,7 +533,7 @@ class TicketsController extends BaseController
         if ($this->request->getPost('resolve_on_send') && $this->approvalBlocksStatus((int) $t['id'], 'Resolved')) {
             $heldOpen = true;
         } elseif ($this->request->getPost('resolve_on_send')) {
-            $upd['status'] = 'Resolved';
+            $upd['status']      = 'Resolved';
             $upd['resolved_at'] = $now;
             $this->addSystemNote((int) $t['id'], 'Status changed to Resolved');
         }
@@ -559,7 +596,7 @@ class TicketsController extends BaseController
         }
         $files = array_filter(
             $this->request->getFileMultiple('files') ?? [],
-            static fn ($file) => $file && $file->getError() !== UPLOAD_ERR_NO_FILE
+            static fn ($file) => $file && $file->getError() !== UPLOAD_ERR_NO_FILE,
         );
 
         if ($stale['type'] === 'reply' && $stale['user_id'] === (int) $this->me['id']) {
@@ -659,7 +696,7 @@ class TicketsController extends BaseController
                     return $fail(lang('Tickets.toast.cannotAssignThis'));
                 }
                 $upd['agent_id'] = $agentId;
-                $notes[] = $agentId ? 'Assigned to ' . ($this->userById($agentId)['name'] ?? '?') : 'Unassigned';
+                $notes[]         = $agentId ? 'Assigned to ' . ($this->userById($agentId)['name'] ?? '?') : 'Unassigned';
                 if ($agentId && $agentId !== (int) $this->me['id']) {
                     $after[] = function () use ($t, $upd, $agentId) {
                         $fresh = array_merge($t, $upd);
@@ -675,8 +712,8 @@ class TicketsController extends BaseController
                     return $fail(lang('Tickets.toast.cannotMoveThis'));
                 }
                 $upd['group_id'] = $groupId;
-                $g = $this->db->table('groups')->where('id', $groupId)->get()->getRowArray();
-                $notes[] = 'Moved to ' . ($g['name'] ?? '?');
+                $g               = $this->db->table('groups')->where('id', $groupId)->get()->getRowArray();
+                $notes[]         = 'Moved to ' . ($g['name'] ?? '?');
                 break;
 
             case 'status':
@@ -691,7 +728,7 @@ class TicketsController extends BaseController
                 }
                 $upd['status'] = $value;
                 $upd += $this->resolvedAtFor($t, $value, $now);
-                $upd = th_status_change($t, $upd);
+                $upd     = th_status_change($t, $upd);
                 $notes[] = 'Status changed to ' . $value;
                 if ($value === 'Resolved') {
                     $after[] = fn () => $this->notify('Status → Resolved', array_merge($t, $upd));
@@ -711,7 +748,7 @@ class TicketsController extends BaseController
                     return $fail(lang('Tickets.toast.invalid.' . $field));
                 }
                 $upd[$field] = $value;
-                $notes[] = ucfirst($field) . ' set to ' . $value;
+                $notes[]     = ucfirst($field) . ' set to ' . $value;
                 break;
 
             case 'subject':
@@ -719,7 +756,7 @@ class TicketsController extends BaseController
                     return $fail(lang('Tickets.toast.subjectEmpty'));
                 }
                 $upd['subject'] = mb_substr(trim($value), 0, 250);
-                $notes[] = 'Subject edited';
+                $notes[]        = 'Subject edited';
                 break;
 
             case 'problem':
@@ -758,6 +795,7 @@ class TicketsController extends BaseController
         }
 
         $this->db->table('tickets')->where('id', $t['id'])->update($upd);
+
         foreach ($notes as $n) {
             $this->addSystemNote((int) $t['id'], $n);
         }
@@ -772,7 +810,9 @@ class TicketsController extends BaseController
         return $back;
     }
 
-    /** Custom-field values from the editable Details card (inputs cf_{id}). */
+    /**
+     * Custom-field values from the editable Details card (inputs cf_{id}).
+     */
     public function fields(string $code)
     {
         $t = $this->ticketScoped($code);
@@ -837,7 +877,7 @@ class TicketsController extends BaseController
         $t = $this->ticketScoped($code);
         if ($t) {
             $priority = $t['priority'] === 'Urgent' ? 'Urgent' : 'High';
-            $upd = ['escalated' => 1, 'priority' => $priority, 'updated_at' => date('Y-m-d H:i:s')];
+            $upd      = ['escalated' => 1, 'priority' => $priority, 'updated_at' => date('Y-m-d H:i:s')];
             $this->db->table('tickets')->where('id', $t['id'])->update($upd);
             $this->addSystemNote((int) $t['id'], 'Escalated to ' . $priority . ' priority by ' . $this->me['name']);
             // Email + bell for the group's supervisors and the assignee, then the
@@ -869,12 +909,12 @@ class TicketsController extends BaseController
         // both the single delete and the bulk action, and the conversation goes
         // with the ticket, so "who removed this?" has to stay answerable.
         $codes = array_column($this->db->table('tickets')->whereIn('id', $ids)->get()->getResultArray(), 'code');
-        \App\Libraries\Audit::log('ticket.deleted', implode(', ', $codes));
+        Audit::log('ticket.deleted', implode(', ', $codes));
 
         foreach (['ticket_messages', 'ticket_tasks', 'ticket_assets', 'ticket_field_values', 'ticket_watchers', 'ticket_cc', 'ticket_time_entries', 'ticket_approvals', 'notifications'] as $table) {
             try {
                 $this->db->table($table)->whereIn('ticket_id', $ids)->delete();
-            } catch (\Throwable $e) {
+            } catch (Throwable $e) {
                 log_message('error', 'Cleanup of {t} failed: {msg}', ['t' => $table, 'msg' => $e->getMessage()]);
             }
         }
@@ -896,14 +936,14 @@ class TicketsController extends BaseController
      */
     private function mergeInto(int $srcId, array $tgt): bool
     {
-        $tgtId = (int) $tgt['id'];
-        $src   = $this->db->table('tickets')->select('requester_id')->where('id', $srcId)->get()->getRowArray();
+        $tgtId          = (int) $tgt['id'];
+        $src            = $this->db->table('tickets')->select('requester_id')->where('id', $srcId)->get()->getRowArray();
         $crossRequester = $src !== null && (int) $src['requester_id'] !== (int) $tgt['requester_id'];
         $this->db->query(
             $crossRequester
                 ? "UPDATE ticket_messages SET ticket_id = ?, kind = IF(kind IN ('description','reply'),'note',kind) WHERE ticket_id = ?"
                 : "UPDATE ticket_messages SET ticket_id = ?, kind = IF(kind='description','reply',kind) WHERE ticket_id = ?",
-            [$tgtId, $srcId]
+            [$tgtId, $srcId],
         );
         $this->db->table('ticket_tasks')->where('ticket_id', $srcId)->update(['ticket_id' => $tgtId]);
         $this->db->table('ticket_time_entries')->where('ticket_id', $srcId)->update(['ticket_id' => $tgtId]);
@@ -918,7 +958,7 @@ class TicketsController extends BaseController
             $this->db->query(
                 'INSERT IGNORE INTO ticket_watchers (ticket_id, user_id, added_by, created_at)
                  SELECT ?, user_id, added_by, created_at FROM ticket_watchers WHERE ticket_id = ? AND user_id <> ?',
-                [$tgtId, $srcId, (int) $tgt['requester_id']]
+                [$tgtId, $srcId, (int) $tgt['requester_id']],
             );
         }
         $this->db->table('ticket_watchers')->where('ticket_id', $srcId)->delete();
@@ -933,7 +973,7 @@ class TicketsController extends BaseController
         // skipping ones that would duplicate an existing link to the target.
         $this->db->query(
             'DELETE FROM ticket_links WHERE (from_id = ? AND to_id = ?) OR (from_id = ? AND to_id = ?)',
-            [$srcId, $tgtId, $tgtId, $srcId]
+            [$srcId, $tgtId, $tgtId, $srcId],
         );
         $this->db->query('UPDATE IGNORE ticket_links SET from_id = ? WHERE from_id = ?', [$tgtId, $srcId]);
         $this->db->query('UPDATE IGNORE ticket_links SET to_id = ? WHERE to_id = ?', [$tgtId, $srcId]);
@@ -941,7 +981,7 @@ class TicketsController extends BaseController
 
         try {
             $this->db->table('notifications')->where('ticket_id', $srcId)->update(['ticket_id' => $tgtId, 'url' => site_url('app/tickets/' . $tgt['code'])]);
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             // notifications table missing — nothing to re-point
         }
         $this->db->table('tickets')->where('id', $srcId)->delete();
@@ -961,14 +1001,15 @@ class TicketsController extends BaseController
             return $this->response->setStatusCode(404, 'Not found');
         }
 
-        $q = trim((string) $this->request->getGet('q'));
+        $q          = trim((string) $this->request->getGet('q'));
         $candidates = $this->scopeWhere($this->db->table('tickets')->where('id !=', $src['id']))
             ->orderBy('updated_at', 'DESC')->limit(400)->get()->getResultArray();
 
         // Pull first messages once so we can compare descriptions too.
-        $ids = array_column($candidates, 'id');
+        $ids   = array_column($candidates, 'id');
         $ids[] = (int) $src['id'];
         $descs = [];
+
         foreach ($this->db->table('ticket_messages')->whereIn('ticket_id', $ids)->where('kind', 'description')->get()->getResultArray() as $m) {
             $descs[(int) $m['ticket_id']] = $m['body'];
         }
@@ -980,6 +1021,7 @@ class TicketsController extends BaseController
         $needle   = mb_strtolower($q);
 
         $scored = [];
+
         foreach ($candidates as $t) {
             // Explicit search filters first; without a query we rank everything.
             if ($q !== '') {
@@ -1033,9 +1075,9 @@ class TicketsController extends BaseController
         usort($scored, static fn ($a, $b) => $b['score'] <=> $a['score']);
 
         return view('agent/_merge_modal', [
-            'src' => $src, 'q' => $q,
-            'results' => array_slice($scored, 0, 12),
-            'users' => $this->users(),
+            'src'      => $src, 'q' => $q,
+            'results'  => array_slice($scored, 0, 12),
+            'users'    => $this->users(),
             'listOnly' => $this->request->getGet('list') === '1',
         ]);
     }
@@ -1051,7 +1093,7 @@ class TicketsController extends BaseController
         }
         $this->db->transStart();
         $cross = $this->mergeInto((int) $src['id'], $tgt);
-        \App\Libraries\Audit::log('ticket.merged', $src['code'] . ' → ' . $tgt['code'] . ($cross ? ' (different requesters: kept as notes)' : ''));
+        Audit::log('ticket.merged', $src['code'] . ' → ' . $tgt['code'] . ($cross ? ' (different requesters: kept as notes)' : ''));
         $this->addSystemNote((int) $tgt['id'], $src['code'] . ' merged into this ticket by ' . $this->me['name']
             . ($cross ? ' — it had a different requester, so its messages were added as internal notes' : ''));
         $this->db->transComplete();
@@ -1060,7 +1102,9 @@ class TicketsController extends BaseController
         return redirect()->to('/app/tickets/' . $tgt['code']);
     }
 
-    /** The open approval gating this ticket, if any. */
+    /**
+     * The open approval gating this ticket, if any.
+     */
     private function pendingApproval(int $ticketId): ?array
     {
         return $this->db->table('ticket_approvals')
@@ -1103,8 +1147,8 @@ class TicketsController extends BaseController
         }
         // Same rule as change approvals: nobody signs off a request that is for
         // them or that they raised on someone else's behalf.
-        if ($problem = \App\Libraries\Approvals::decisionProblem($this->me, $t, $ap)) {
-            \App\Libraries\Audit::log('approval.self_decision_refused', $t['code']);
+        if ($problem = Approvals::decisionProblem($this->me, $t, $ap)) {
+            Audit::log('approval.self_decision_refused', $t['code']);
             $this->toast(self::approvalProblemText($problem), 'warn');
 
             return redirect()->to('/app/tickets/' . $code);
@@ -1116,7 +1160,7 @@ class TicketsController extends BaseController
         $t = $this->lockTicket((int) $t['id']) ?? $t;
         $this->db->table('ticket_approvals')->where('id', $ap['id'])->update([
             'status' => $decision, 'decided_by' => (int) $this->me['id'],
-            'note' => $note, 'decided_at' => $now,
+            'note'   => $note, 'decided_at' => $now,
         ]);
 
         if ($decision === 'Approved') {
@@ -1130,9 +1174,9 @@ class TicketsController extends BaseController
                 // Targets are recomputed from this moment, so the wait for the
                 // approver is already accounted for — close the pause outright
                 // rather than letting it keep accruing against a fresh deadline.
-                'paused_at' => null,
+                'paused_at'      => null,
                 'paused_seconds' => 0,
-                'updated_at' => $now,
+                'updated_at'     => $now,
             ]);
             $this->addSystemNote((int) $t['id'], 'Approved by ' . $this->me['name']
                 . ($note ? ' — ' . $note : '') . '; SLA clock started');
@@ -1144,13 +1188,14 @@ class TicketsController extends BaseController
         }
         $this->db->transComplete();
 
-        \App\Libraries\Audit::log('request.' . strtolower($decision), $code . ' — ' . $ap['required_of']);
+        Audit::log('request.' . strtolower($decision), $code . ' — ' . $ap['required_of']);
         $fresh = array_merge($t, ['status' => $decision === 'Approved' ? 'Open' : 'Closed']);
         $this->notify($decision === 'Approved' ? 'Request approved' : 'Request rejected', $fresh, ['message' => $note ? 'Note from the approver: ' . $note : '']);
+
         // Mark read any "needs approval" bell entries for this ticket.
         try {
             $this->db->table('notifications')->where('ticket_id', $t['id'])->where('kind', 'approval')->where('read_at', null)->update(['read_at' => $now]);
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             // optional
         }
         if ($t['agent_id']) {
@@ -1177,7 +1222,7 @@ class TicketsController extends BaseController
 
     public function addWatcher(string $code)
     {
-        $t = $this->ticketScoped($code);
+        $t      = $this->ticketScoped($code);
         $userId = (int) $this->request->getPost('user_id');
         if (! $t || ! $userId) {
             return redirect()->to('/app/tickets/' . $code);
@@ -1193,15 +1238,16 @@ class TicketsController extends BaseController
 
             return redirect()->to('/app/tickets/' . $code);
         }
+
         // The unique key makes a double-add harmless; catch so it is not a 500.
         try {
             $this->db->table('ticket_watchers')->insert([
                 'ticket_id' => $t['id'], 'user_id' => $userId,
-                'added_by' => (int) $this->me['id'], 'created_at' => date('Y-m-d H:i:s'),
+                'added_by'  => (int) $this->me['id'], 'created_at' => date('Y-m-d H:i:s'),
             ]);
             $this->addSystemNote((int) $t['id'], $u['name'] . ' added as a watcher by ' . $this->me['name']);
             $this->toast(lang('Tickets.toast.watcherAdded', ['name' => $u['name']]));
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             $this->toast(lang('Tickets.toast.watcherExists', ['name' => $u['name']]), 'warn');
         }
 
@@ -1244,12 +1290,14 @@ class TicketsController extends BaseController
         $current = TicketCc::emails((int) $t['id']);
         $added   = [];
         $problem = null;
+
         foreach (array_slice($parts, 0, TicketCc::MAX + 5) as $p) {
             if ($why = TicketCc::refusal($p, $t, $current)) {
                 $problem ??= $why;
 
                 continue;
             }
+
             foreach (TicketCc::store((int) $t['id'], [$p], (int) $this->me['id']) as $e) {
                 $added[]   = $e;
                 $current[] = $e;
@@ -1257,7 +1305,7 @@ class TicketsController extends BaseController
         }
         if ($added) {
             $this->addSystemNote((int) $t['id'], implode(', ', $added) . ' added to Cc by ' . $this->me['name']);
-            \App\Libraries\Audit::log('ticket.cc_added', $t['code'] . ' — ' . implode(', ', $added));
+            Audit::log('ticket.cc_added', $t['code'] . ' — ' . implode(', ', $added));
         }
         if ($problem !== null) {
             $this->toast($added ? lang('Tickets.toast.ccPartial', ['list' => implode(', ', $added), 'problem' => $problem]) : $problem, 'warn');
@@ -1268,7 +1316,9 @@ class TicketsController extends BaseController
         return redirect()->to('/app/tickets/' . $code);
     }
 
-    /** Take an address off the Cc list (address in the POST body, not the URL). */
+    /**
+     * Take an address off the Cc list (address in the POST body, not the URL).
+     */
     public function removeCc(string $code)
     {
         $t = $this->ticketScoped($code);
@@ -1278,7 +1328,7 @@ class TicketsController extends BaseController
         $email = mb_strtolower(trim((string) $this->request->getPost('email')), 'UTF-8');
         if ($email !== '' && TicketCc::remove((int) $t['id'], $email)) {
             $this->addSystemNote((int) $t['id'], $email . ' removed from Cc by ' . $this->me['name']);
-            \App\Libraries\Audit::log('ticket.cc_removed', $t['code'] . ' — ' . $email);
+            Audit::log('ticket.cc_removed', $t['code'] . ' — ' . $email);
             $this->toast(lang('Tickets.toast.ccRemoved', [$email]));
         }
 
@@ -1302,7 +1352,7 @@ class TicketsController extends BaseController
             return redirect()->to('/app/tickets/' . $code);
         }
         $spentOn = (string) $this->request->getPost('spent_on');
-        $d = \DateTimeImmutable::createFromFormat('Y-m-d', $spentOn);
+        $d       = DateTimeImmutable::createFromFormat('!Y-m-d', $spentOn);
         if (! $d || $d->format('Y-m-d') !== $spentOn) {
             $spentOn = date('Y-m-d');
         }
@@ -1310,9 +1360,9 @@ class TicketsController extends BaseController
         $minutes = min($minutes, 60 * 24);
         $note    = trim((string) $this->request->getPost('note')) ?: null;
         $this->db->table('ticket_time_entries')->insert([
-            'ticket_id' => $t['id'], 'user_id' => (int) $this->me['id'],
-            'minutes' => $minutes, 'spent_on' => $spentOn,
-            'note' => $note,
+            'ticket_id'  => $t['id'], 'user_id' => (int) $this->me['id'],
+            'minutes'    => $minutes, 'spent_on' => $spentOn,
+            'note'       => $note,
             'created_at' => date('Y-m-d H:i:s'),
         ]);
         $this->addSystemNote((int) $t['id'], $this->me['name'] . ' logged ' . th_minutes($minutes) . ($note ? ' — ' . $note : ''));
@@ -1353,7 +1403,7 @@ class TicketsController extends BaseController
              JOIN tickets t ON t.id = IF(l.from_id = ?, l.to_id, l.from_id)
              WHERE l.from_id = ? OR l.to_id = ?
              ORDER BY l.id DESC',
-            [$id, $id, $id]
+            [$id, $id, $id],
         )->getResultArray();
 
         $labels = [
@@ -1363,7 +1413,7 @@ class TicketsController extends BaseController
         ];
 
         foreach ($rows as &$r) {
-            $outgoing  = (int) $r['from_id'] === $id;
+            $outgoing   = (int) $r['from_id'] === $id;
             $r['label'] = $labels[$r['kind']][$outgoing ? 0 : 1];
         }
 
@@ -1404,7 +1454,7 @@ class TicketsController extends BaseController
         }
 
         $this->db->table('ticket_links')->insert([
-            'from_id' => (int) $t['id'], 'to_id' => (int) $other['id'], 'kind' => $kind,
+            'from_id'    => (int) $t['id'], 'to_id' => (int) $other['id'], 'kind' => $kind,
             'created_by' => (int) $this->me['id'], 'created_at' => date('Y-m-d H:i:s'),
         ]);
         $this->addSystemNote((int) $t['id'], 'Linked as ' . $kind . ' to ' . $other['code'] . ' by ' . $this->me['name']);
@@ -1438,14 +1488,14 @@ class TicketsController extends BaseController
 
     public function addTask(string $code)
     {
-        $t = $this->ticketScoped($code);
+        $t     = $this->ticketScoped($code);
         $title = trim((string) $this->request->getPost('title'));
         if ($t && $title !== '') {
-            $owner = $this->request->getPost('owner_id');
+            $owner   = $this->request->getPost('owner_id');
             $ownerId = $owner !== '' && $owner !== null ? (int) $owner : null;
             $this->db->table('ticket_tasks')->insert([
                 'ticket_id' => $t['id'], 'title' => mb_substr($title, 0, 255), 'done' => 0,
-                'owner_id' => $ownerId,
+                'owner_id'  => $ownerId,
             ]);
             $this->addSystemNote((int) $t['id'], 'Task added: ' . $title . ($ownerId ? ' (owner ' . ($this->userById($ownerId)['name'] ?? '?') . ')' : ''));
             if ($ownerId) {
@@ -1489,7 +1539,9 @@ class TicketsController extends BaseController
         return redirect()->to('/app/tickets/' . $code);
     }
 
-    /** Tags are lowercase, single tokens; the same normalisation on add and remove. */
+    /**
+     * Tags are lowercase, single tokens; the same normalisation on add and remove.
+     */
     private static function tagFromPost(?string $raw): string
     {
         return preg_replace('/\s+/', '-', strtolower(trim((string) $raw)));
@@ -1497,7 +1549,7 @@ class TicketsController extends BaseController
 
     public function addTag(string $code)
     {
-        $t = $this->ticketScoped($code);
+        $t   = $this->ticketScoped($code);
         $tag = self::tagFromPost($this->request->getPost('tag'));
         if ($t && $tag !== '') {
             $tags = json_decode($t['tags'] ?? '[]', true) ?: [];
@@ -1515,7 +1567,7 @@ class TicketsController extends BaseController
 
     public function removeTag(string $code)
     {
-        $t = $this->ticketScoped($code);
+        $t   = $this->ticketScoped($code);
         $tag = self::tagFromPost($this->request->getPost('tag'));
         if ($t && $tag !== '') {
             $tags = json_decode($t['tags'] ?? '[]', true) ?: [];
@@ -1535,7 +1587,7 @@ class TicketsController extends BaseController
 
     public function linkAsset(string $code)
     {
-        $t = $this->ticketScoped($code);
+        $t       = $this->ticketScoped($code);
         $assetId = (int) $this->request->getPost('asset_id');
         if ($t && $assetId) {
             $asset  = $this->db->table('assets')->where('id', $assetId)->get()->getRowArray();
@@ -1578,10 +1630,12 @@ class TicketsController extends BaseController
                 $assignRows = $this->db->query('SELECT * FROM tickets WHERE id IN ?  FOR UPDATE', [$ids])->getResultArray();
                 $this->db->table('tickets')->whereIn('id', $ids)->update(['agent_id' => $agentId, 'updated_at' => $now]);
                 $name = $agentId ? ($this->userById($agentId)['name'] ?? '?') : null;
+
                 foreach ($assignRows as $row) {
                     $this->addSystemNote((int) $row['id'], $name ? 'Assigned to ' . $name : 'Unassigned');
                 }
                 $this->db->transComplete();
+
                 foreach ($assignRows as $row) {
                     if ($agentId && $agentId !== (int) $this->me['id']) {
                         $this->notify('Ticket assigned', array_merge($row, ['agent_id' => $agentId]));
@@ -1601,6 +1655,7 @@ class TicketsController extends BaseController
                 $g = $this->db->table('groups')->where('id', $groupId)->get()->getRowArray();
                 $this->db->transStart();
                 $this->db->table('tickets')->whereIn('id', $ids)->update(['group_id' => $groupId, 'updated_at' => $now]);
+
                 foreach ($ids as $id) {
                     $this->addSystemNote($id, 'Moved to ' . ($g['name'] ?? '?'));
                 }
@@ -1616,11 +1671,12 @@ class TicketsController extends BaseController
                 }
                 $this->db->transStart();
                 $statusRows = $this->db->query('SELECT * FROM tickets WHERE id IN ? FOR UPDATE', [$ids])->getResultArray();
-                $resolved = [];
+                $resolved   = [];
                 // Per row rather than one bulk statement: the reopen counter, the
                 // stop-the-clock accounting and resolved_at all depend on where
                 // each ticket was.
                 $heldBack = 0;
+
                 foreach ($statusRows as $row) {
                     if ($this->approvalBlocksStatus((int) $row['id'], $value) || $this->rejectedBlocksStatus($row, $value)) {
                         $heldBack++;
@@ -1635,6 +1691,7 @@ class TicketsController extends BaseController
                     }
                 }
                 $this->db->transComplete();
+
                 foreach ($resolved as $row) {
                     $this->notify('Status → Resolved', $row);
                 }
@@ -1651,6 +1708,7 @@ class TicketsController extends BaseController
                 }
                 $this->db->transStart();
                 $this->db->table('tickets')->whereIn('id', $ids)->update(['priority' => $value, 'updated_at' => $now]);
+
                 foreach ($ids as $id) {
                     $this->addSystemNote($id, 'Priority set to ' . $value);
                 }
@@ -1675,10 +1733,11 @@ class TicketsController extends BaseController
                 $mergedCodes = array_column($this->db->table('tickets')->whereIn('id', $ids)->get()->getResultArray(), 'code');
                 $this->db->transStart();
                 $cross = 0;
+
                 foreach ($ids as $srcId) {
                     $cross += $this->mergeInto((int) $srcId, $target) ? 1 : 0;
                 }
-                \App\Libraries\Audit::log('ticket.merged', implode(', ', $mergedCodes) . ' → ' . $target['code']);
+                Audit::log('ticket.merged', implode(', ', $mergedCodes) . ' → ' . $target['code']);
                 $this->addSystemNote((int) $targetId, 'Merged ' . implode(', ', $mergedCodes) . ' into this ticket by ' . $this->me['name']);
                 $this->db->transComplete();
                 $this->toast($cross
@@ -1696,15 +1755,19 @@ class TicketsController extends BaseController
         return redirect()->back();
     }
 
-    /* ---------- Markdown editor + canned responses ---------- */
+    // ---------- Markdown editor + canned responses ----------
 
-    /** POST app/tickets/preview — rendered HTML for the editor's Preview tab. */
+    /**
+     * POST app/tickets/preview — rendered HTML for the editor's Preview tab.
+     */
     public function preview()
     {
         return $this->markdownPreview();
     }
 
-    /** POST app/tickets/(code)/inline-image — a pasted/dropped image, as JSON {url}. */
+    /**
+     * POST app/tickets/(code)/inline-image — a pasted/dropped image, as JSON {url}.
+     */
     public function inlineImage(string $code)
     {
         $t = $this->ticketByCode($code);
@@ -1719,20 +1782,24 @@ class TicketsController extends BaseController
         return $this->editorJson(['url' => '/files/' . $name, 'name' => $name]);
     }
 
-    /** GET app/canned.json — responses this agent may insert, for the picker. */
+    /**
+     * GET app/canned.json — responses this agent may insert, for the picker.
+     */
     public function cannedJson()
     {
         $me   = (int) $this->me['id'];
         $rows = array_map(static fn ($c) => [
-            'id' => (int) $c['id'], 'title' => $c['title'], 'body' => $c['body'],
+            'id'    => (int) $c['id'], 'title' => $c['title'], 'body' => $c['body'],
             'scope' => $c['scope'] ?? 'global', 'shortcut' => $c['shortcut'] ?? null,
-            'mine' => ($c['scope'] ?? '') === 'personal' && (int) ($c['owner_id'] ?? 0) === $me,
+            'mine'  => ($c['scope'] ?? '') === 'personal' && (int) ($c['owner_id'] ?? 0) === $me,
         ], $this->cannedResponses());
 
         return $this->response->setHeader('Cache-Control', 'no-store')->setJSON(['responses' => $rows]);
     }
 
-    /** POST app/canned — "Save as response": a personal canned response from the reply box. */
+    /**
+     * POST app/canned — "Save as response": a personal canned response from the reply box.
+     */
     public function cannedCreate()
     {
         $title = trim((string) $this->request->getPost('title'));
@@ -1749,11 +1816,11 @@ class TicketsController extends BaseController
         }
         $shortcut = strtolower(trim((string) $this->request->getPost('shortcut'), " /\t"));
         $shortcut = preg_replace('/[^a-z0-9_-]+/', '-', $shortcut) ?: null;
-        $now = date('Y-m-d H:i:s');
+        $now      = date('Y-m-d H:i:s');
         $this->db->table('canned_responses')->insert([
-            'title' => mb_substr($title, 0, 80), 'body' => $body, 'scope' => 'personal',
-            'owner_id' => (int) $this->me['id'], 'group_id' => null,
-            'shortcut' => $shortcut ? mb_substr($shortcut, 0, 40) : null,
+            'title'      => mb_substr($title, 0, 80), 'body' => $body, 'scope' => 'personal',
+            'owner_id'   => (int) $this->me['id'], 'group_id' => null,
+            'shortcut'   => $shortcut ? mb_substr($shortcut, 0, 40) : null,
             'created_at' => $now, 'updated_at' => $now,
         ]);
         $this->toast(lang('Tickets.toast.cannedSaved'));
@@ -1761,7 +1828,9 @@ class TicketsController extends BaseController
         return redirect()->back();
     }
 
-    /** POST app/canned/(id)/delete — own personal responses only. */
+    /**
+     * POST app/canned/(id)/delete — own personal responses only.
+     */
     public function cannedDelete(int $id)
     {
         if ($this->db->fieldExists('scope', 'canned_responses')) {
@@ -1773,7 +1842,9 @@ class TicketsController extends BaseController
         return redirect()->back();
     }
 
-    /** POST app/tickets/(code)/save-template — turn this ticket into a reusable template (Supervisor+). */
+    /**
+     * POST app/tickets/(code)/save-template — turn this ticket into a reusable template (Supervisor+).
+     */
     public function saveAsTemplate(string $code)
     {
         $t = $this->ticketScoped($code);
@@ -1790,18 +1861,18 @@ class TicketsController extends BaseController
 
             return redirect()->to('/app/tickets/' . $code);
         }
-        $name = trim((string) $this->request->getPost('name')) ?: $t['subject'];
-        $desc = $this->db->table('ticket_messages')->where('ticket_id', $t['id'])->where('kind', 'description')->orderBy('id')->get()->getRowArray();
+        $name  = trim((string) $this->request->getPost('name')) ?: $t['subject'];
+        $desc  = $this->db->table('ticket_messages')->where('ticket_id', $t['id'])->where('kind', 'description')->orderBy('id')->get()->getRowArray();
         $tasks = array_column($this->db->table('ticket_tasks')->where('ticket_id', $t['id'])->orderBy('id')->get()->getResultArray(), 'title');
-        $now = date('Y-m-d H:i:s');
+        $now   = date('Y-m-d H:i:s');
         $this->db->table('ticket_templates')->insert([
-            'name' => mb_substr($name, 0, 100), 'subject' => $t['subject'],
-            'body' => $desc['body'] ?? '', 'type' => $t['type'], 'priority' => $t['priority'], 'category' => $t['category'],
-            'group_id' => $t['group_id'] ?: null, 'agent_id' => $t['agent_id'] ?: null,
-            'tasks' => json_encode(array_values($tasks)), 'custom' => null,
+            'name'       => mb_substr($name, 0, 100), 'subject' => $t['subject'],
+            'body'       => $desc['body'] ?? '', 'type' => $t['type'], 'priority' => $t['priority'], 'category' => $t['category'],
+            'group_id'   => $t['group_id'] ?: null, 'agent_id' => $t['agent_id'] ?: null,
+            'tasks'      => json_encode(array_values($tasks)), 'custom' => null,
             'created_by' => (int) $this->me['id'], 'created_at' => $now, 'updated_at' => $now,
         ]);
-        \App\Libraries\Audit::log('template.created', $name . ' (from ' . $code . ')');
+        Audit::log('template.created', $name . ' (from ' . $code . ')');
         $this->toast(lang('Tickets.toast.templateSaved', ['name' => $name]));
 
         return redirect()->to('/app/tickets/' . $code);

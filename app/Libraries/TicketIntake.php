@@ -2,16 +2,28 @@
 
 namespace App\Libraries;
 
+use DateTimeImmutable;
+use DateTimeZone;
+use RuntimeException;
+use Throwable;
+
 /**
  * Canonical ticket creation + email intake, shared by controllers,
  * the inbound webhook, and the Graph mailbox poller.
  */
 class TicketIntake
 {
-    /** Name of the MySQL advisory lock serialising code generation + insert. */
+    /**
+     * Name of the MySQL advisory lock serialising code generation + insert.
+     */
     public const CODE_LOCK = 'tickethub_code';
 
     private $db;
+
+    /**
+     * Inbound attachments refused since the last takeRefusedAttachments(): [['name' => ..., 'reason' => ...]].
+     */
+    private static array $refused = [];
 
     public function __construct(private ?int $actorId = null)
     {
@@ -32,9 +44,9 @@ class TicketIntake
     public static function nextTicketCode(string $type): string
     {
         $prefix = $type === 'Incident' ? 'INC' : 'SR';
-        $row = db_connect()->query(
+        $row    = db_connect()->query(
             "SELECT MAX(CAST(SUBSTRING_INDEX(code,'-',-1) AS UNSIGNED)) AS n FROM tickets WHERE code LIKE ?",
-            [$prefix . '-%']
+            [$prefix . '-%'],
         )->getRowArray();
         $n = (int) ($row['n'] ?? 0);
         if ($n === 0) {
@@ -52,42 +64,47 @@ class TicketIntake
      */
     public static function withCodeLock(callable $fn)
     {
-        $db = db_connect();
+        $db   = db_connect();
         $held = false;
+
         try {
             $row  = $db->query('SELECT GET_LOCK(?, 5) AS got', [self::CODE_LOCK])->getRowArray();
             $held = (int) ($row['got'] ?? 0) === 1;
             if (! $held) {
                 log_message('warning', 'TicketIntake: could not obtain the ticket-code lock within 5 s; proceeding unlocked.');
             }
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             log_message('warning', 'TicketIntake: GET_LOCK unavailable ({msg}); proceeding unlocked.', ['msg' => $e->getMessage()]);
         }
+
         try {
             return $fn();
         } finally {
             if ($held) {
                 try {
                     $db->query('SELECT RELEASE_LOCK(?)', [self::CODE_LOCK]);
-                } catch (\Throwable $e) {
+                } catch (Throwable $e) {
                     // connection gone — the lock died with it
                 }
             }
         }
     }
 
-    /** Insert a ticket row with a freshly generated code; retries once on a duplicate code. */
+    /**
+     * Insert a ticket row with a freshly generated code; retries once on a duplicate code.
+     */
     private function insertLocked(array $data): array
     {
         return self::withCodeLock(function () use ($data) {
             for ($attempt = 0; $attempt < 2; $attempt++) {
                 $data['code'] = self::nextTicketCode($data['type']);
+
                 try {
                     $this->db->table('tickets')->insert($data);
                     $data['id'] = (int) $this->db->insertID();
 
                     return $data;
-                } catch (\Throwable $e) {
+                } catch (Throwable $e) {
                     $dup = str_contains($e->getMessage(), 'Duplicate') || ($this->db->error()['code'] ?? 0) === 1062;
                     if (! $dup || $attempt === 1) {
                         throw $e;
@@ -96,11 +113,11 @@ class TicketIntake
                 }
             }
 
-            throw new \RuntimeException('Could not allocate a ticket code.');
+            throw new RuntimeException('Could not allocate a ticket code.');
         });
     }
 
-    /* ---------- shared notification helpers (controllers + engine + intake) ---------- */
+    // ---------- shared notification helpers (controllers + engine + intake) ----------
 
     /**
      * Persist an in-app notification for each user. Deduplicated, never throws,
@@ -117,16 +134,18 @@ class TicketIntake
         }
         $now  = date('Y-m-d H:i:s');
         $rows = [];
+
         foreach ($ids as $id) {
             $rows[] = [
                 'user_id' => $id, 'ticket_id' => $ticketId, 'kind' => mb_substr($kind, 0, 30),
-                'title' => mb_substr($title, 0, 160), 'body' => $body !== '' ? mb_substr($body, 0, 255) : null,
-                'url' => $url ? mb_substr($url, 0, 255) : null, 'created_at' => $now,
+                'title'   => mb_substr($title, 0, 160), 'body' => $body !== '' ? mb_substr($body, 0, 255) : null,
+                'url'     => $url ? mb_substr($url, 0, 255) : null, 'created_at' => $now,
             ];
         }
+
         try {
             db_connect()->table('notifications')->insertBatch($rows);
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             log_message('error', 'notifyUsers failed: {msg}', ['msg' => $e->getMessage()]);
         }
     }
@@ -161,20 +180,24 @@ class TicketIntake
             && ! self::requestRejected((int) $t['id']);
     }
 
-    /** User ids watching a ticket. */
+    /**
+     * User ids watching a ticket.
+     */
     public static function watcherIds(int $ticketId): array
     {
         try {
             return array_map('intval', array_column(
                 db_connect()->table('ticket_watchers')->select('user_id')->where('ticket_id', $ticketId)->get()->getResultArray(),
-                'user_id'
+                'user_id',
             ));
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             return [];
         }
     }
 
-    /** Supervisors and administrators in a group (active), as user rows. */
+    /**
+     * Supervisors and administrators in a group (active), as user rows.
+     */
     public static function groupApprovers(?int $groupId): array
     {
         if (! $groupId) {
@@ -208,7 +231,7 @@ class TicketIntake
 
         try {
             Mailer::sendTemplate('Ticket escalated', $t, $requester, $agent, ['to' => $emails, 'message' => $why]);
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             log_message('error', 'Escalation mail failed: {msg}', ['msg' => $e->getMessage()]);
         }
         self::notifyUsers(
@@ -218,16 +241,19 @@ class TicketIntake
             site_url('app/tickets/' . $t['code']),
             (int) $t['id'],
             $actorId,
-            $t['subject']
+            $t['subject'],
         );
+
         try {
             (new AutomationEngine())->event('Ticket is updated', (int) $t['id']);
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             log_message('error', 'Automation event failed: {msg}', ['msg' => $e->getMessage()]);
         }
     }
 
-    /** In-app notice to the assignee and watchers that a public reply landed. */
+    /**
+     * In-app notice to the assignee and watchers that a public reply landed.
+     */
     public static function notifyReply(array $t, ?int $actorId, string $who): void
     {
         $ids = self::watcherIds((int) $t['id']);
@@ -237,10 +263,13 @@ class TicketIntake
         self::notifyUsers($ids, 'reply', $who . ' replied on ' . $t['code'], site_url('app/tickets/' . $t['code']), (int) $t['id'], $actorId, $t['subject']);
     }
 
-    /** First-match-wins routing. Returns [group_id, agent_id|null, priority|null, description|null, rule|null]. */
+    /**
+     * First-match-wins routing. Returns [group_id, agent_id|null, priority|null, description|null, rule|null].
+     */
     private function route(string $subject, string $category, string $source): array
     {
         $rules = $this->db->table('routing_rules')->where('active', 1)->orderBy('position')->orderBy('id')->get()->getResultArray();
+
         foreach ($rules as $r) {
             $hit = match ($r['match_type']) {
                 'Category'         => strcasecmp($r['match_value'], $category) === 0,
@@ -249,7 +278,7 @@ class TicketIntake
                 default            => false,
             };
             if ($hit) {
-                $g = $this->db->table('groups')->where('id', $r['group_id'])->get()->getRowArray();
+                $g    = $this->db->table('groups')->where('id', $r['group_id'])->get()->getRowArray();
                 $desc = 'Routed to ' . ($g['name'] ?? '?') . ' (' . strtolower($r['match_type']) . ' "' . $r['match_value'] . '")';
 
                 return [(int) $r['group_id'], $r['agent_id'] ? (int) $r['agent_id'] : null, $r['priority'] ?: null, $desc, $r];
@@ -277,7 +306,7 @@ class TicketIntake
              WHERE u.group_id = ? AND u.active = 1 AND u.role IN ("Administrator", "Supervisor", "Agent")
              ORDER BY load_n ASC, u.id ASC
              LIMIT 1',
-            [$groupId]
+            [$groupId],
         )->getRowArray();
 
         return $rows ? (int) $rows['id'] : null;
@@ -294,11 +323,11 @@ class TicketIntake
         $routedRule = null;
         $wasRouted  = false;
         if (! $groupId) {
-            $wasRouted = true;
+            $wasRouted                                                        = true;
             [$groupId, $routedAgent, $routedPriority, $routedBy, $routedRule] = $this->route(
                 (string) $o['subject'],
                 (string) ($o['category'] ?? TicketValues::defaultCategory()),
-                (string) ($o['source'] ?? 'Portal')
+                (string) ($o['source'] ?? 'Portal'),
             );
             $agentId ??= $routedAgent;
             if ($routedPriority) {
@@ -310,7 +339,7 @@ class TicketIntake
         // Off by default so existing behaviour is unchanged until switched on.
         $balanced = false;
         if (! $agentId && $groupId && Settings::get('auto_assign', '0') === '1') {
-            $agentId = $this->leastBusyIn((int) $groupId);
+            $agentId  = $this->leastBusyIn((int) $groupId);
             $balanced = $agentId !== null;
         }
 
@@ -339,17 +368,17 @@ class TicketIntake
             'escalated'    => 0,
             // Walked against the fulfilling group's calendar, so a 4-hour target
             // raised at 17:00 on a Friday lands Monday morning, not Saturday.
-            'fr_due'       => date('Y-m-d H:i:s', th_due_at(time(), $fr, $groupId)),
-            'res_due'      => date('Y-m-d H:i:s', th_due_at(time(), $res, $groupId)),
-            'created_at'   => $now,
-            'updated_at'   => $now,
+            'fr_due'     => date('Y-m-d H:i:s', th_due_at(time(), $fr, $groupId)),
+            'res_due'    => date('Y-m-d H:i:s', th_due_at(time(), $res, $groupId)),
+            'created_at' => $now,
+            'updated_at' => $now,
         ];
         // Code is allocated and inserted under the same advisory lock.
         $data = $this->insertLocked($data);
 
         $descRow = [
             'ticket_id' => $data['id'], 'kind' => 'description', 'user_id' => $o['requester_id'],
-            'body' => $o['body'], 'attachments' => json_encode($o['attachments'] ?? []), 'created_at' => $now,
+            'body'      => $o['body'], 'attachments' => json_encode($o['attachments'] ?? []), 'created_at' => $now,
         ];
         if (($o['format'] ?? '') === 'markdown' && self::hasMessageFormat()) {
             $descRow['format'] = 'markdown';
@@ -365,32 +394,32 @@ class TicketIntake
             if ($copied) {
                 $this->db->table('ticket_messages')->insert([
                     'ticket_id' => $data['id'], 'kind' => 'system', 'user_id' => null,
-                    'body' => 'Copied (Cc): ' . implode(', ', $copied), 'attachments' => '[]', 'created_at' => $now,
+                    'body'      => 'Copied (Cc): ' . implode(', ', $copied), 'attachments' => '[]', 'created_at' => $now,
                 ]);
             }
         }
         if ($balanced) {
             $this->db->table('ticket_messages')->insert([
-                'ticket_id' => $data['id'], 'kind' => 'system', 'user_id' => null,
-                'body' => 'Auto-assigned to ' . ($this->userById((int) $agentId)['name'] ?? '?') . ' (fewest open tickets)',
+                'ticket_id'   => $data['id'], 'kind' => 'system', 'user_id' => null,
+                'body'        => 'Auto-assigned to ' . ($this->userById((int) $agentId)['name'] ?? '?') . ' (fewest open tickets)',
                 'attachments' => '[]', 'created_at' => $now,
             ]);
         }
         if ($routedBy) {
             $this->db->table('ticket_messages')->insert([
                 'ticket_id' => $data['id'], 'kind' => 'system', 'user_id' => null,
-                'body' => $routedBy, 'attachments' => '[]', 'created_at' => $now,
+                'body'      => $routedBy, 'attachments' => '[]', 'created_at' => $now,
             ]);
         }
         if ($wasRouted) {
             $g = $this->db->table('groups')->where('id', $groupId)->get()->getRowArray();
             $this->db->table('automation_log')->insert([
-                'kind' => 'routing',
-                'rule_id' => $routedRule['id'] ?? null,
-                'rule_name' => $routedRule ? ($routedRule['match_type'] . ' "' . $routedRule['match_value'] . '"') : '(fallback team)',
-                'ticket_id' => $data['id'], 'ticket_code' => $data['code'],
+                'kind'          => 'routing',
+                'rule_id'       => $routedRule['id'] ?? null,
+                'rule_name'     => $routedRule ? ($routedRule['match_type'] . ' "' . $routedRule['match_value'] . '"') : '(fallback team)',
+                'ticket_id'     => $data['id'], 'ticket_code' => $data['code'],
                 'trigger_event' => 'Ticket is created',
-                'summary' => 'placed in ' . ($g['name'] ?? '?')
+                'summary'       => 'placed in ' . ($g['name'] ?? '?')
                     . ($routedRule && $routedRule['priority'] ? ', priority ' . $routedRule['priority'] : '')
                     . ($routedRule && $routedRule['agent_id'] ? ', auto-assigned' : ''),
                 'created_at' => $now,
@@ -402,7 +431,7 @@ class TicketIntake
             if ($agentId && $agentId !== ($this->actorId ?: 0)) {
                 Mailer::sendTemplate('Ticket assigned', $data, $requester ?? [], $this->userById($agentId));
             }
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             log_message('error', 'TicketIntake notify failed: {msg}', ['msg' => $e->getMessage()]);
         }
         if ($agentId) {
@@ -411,7 +440,7 @@ class TicketIntake
 
         try {
             (new AutomationEngine())->event('Ticket is created', (int) $data['id']);
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             log_message('error', 'Automation event failed: {msg}', ['msg' => $e->getMessage()]);
         }
 
@@ -425,7 +454,7 @@ class TicketIntake
     public static function storeRawAttachment(string $filename, string $bytes): ?array
     {
         $allowed = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'pdf', 'txt', 'log', 'csv', 'doc', 'docx', 'xls', 'xlsx', 'zip', 'json', 'eml', 'msg'];
-        $ext = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
+        $ext     = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
         if (! in_array($ext, $allowed, true)) {
             self::refuseAttachment($filename, 'file type not allowed');
 
@@ -451,9 +480,6 @@ class TicketIntake
         return ['n' => mb_substr($filename, 0, 150), 'f' => $stored, 's' => strlen($bytes)];
     }
 
-    /** Inbound attachments refused since the last takeRefusedAttachments(): [['name' => ..., 'reason' => ...]]. */
-    private static array $refused = [];
-
     /**
      * Record an inbound attachment that was not kept (wrong type, too big,
      * unreadable…). inboundEmail() turns the list into a system note on the
@@ -465,10 +491,12 @@ class TicketIntake
         log_message('warning', 'Inbound attachment "{f}" not kept — {why}.', ['f' => self::cleanAttachmentName($filename), 'why' => $reason]);
     }
 
-    /** The refusals recorded so far, clearing the list. */
+    /**
+     * The refusals recorded so far, clearing the list.
+     */
     public static function takeRefusedAttachments(): array
     {
-        $out = self::$refused;
+        $out           = self::$refused;
         self::$refused = [];
 
         return $out;
@@ -486,6 +514,7 @@ class TicketIntake
             return '';
         }
         $items = [];
+
         foreach (array_slice($refused, 0, $max) as $r) {
             $items[] = self::cleanAttachmentName((string) ($r['name'] ?? '')) . ' (' . ($r['reason'] ?? 'not kept') . ')';
         }
@@ -494,7 +523,9 @@ class TicketIntake
         return $n . ($n === 1 ? ' attachment wasn\'t kept: ' : ' attachments weren\'t kept: ') . implode(', ', $items) . $more;
     }
 
-    /** One printable line, at most 80 characters; "(unnamed)" when nothing is left. */
+    /**
+     * One printable line, at most 80 characters; "(unnamed)" when nothing is left.
+     */
     private static function cleanAttachmentName(string $name): string
     {
         // Not valid UTF-8: keep the printable ASCII only.
@@ -506,16 +537,18 @@ class TicketIntake
         return mb_strlen($name) > 80 ? mb_substr($name, 0, 79) . '…' : $name;
     }
 
-    /* ---------- message format / email hygiene ---------- */
+    // ---------- message format / email hygiene ----------
 
-    /** Has the ticket_messages.format column been migrated in? Cached per request. */
+    /**
+     * Has the ticket_messages.format column been migrated in? Cached per request.
+     */
     public static function hasMessageFormat(): bool
     {
         static $has = null;
         if ($has === null) {
             try {
                 $has = db_connect()->fieldExists('format', 'ticket_messages');
-            } catch (\Throwable $e) {
+            } catch (Throwable $e) {
                 $has = false;
             }
         }
@@ -533,6 +566,7 @@ class TicketIntake
         $lines = preg_split('/\r?\n/', $text) ?: [];
         $keep  = [];
         $n     = count($lines);
+
         for ($i = 0; $i < $n; $i++) {
             $line = $lines[$i];
             $trim = trim($line);
@@ -584,7 +618,9 @@ class TicketIntake
         return $new !== '' ? $new : trim($text);
     }
 
-    /** Pure: does this mail forward another one (Fwd:/FW: subject or a client's forward divider)? */
+    /**
+     * Pure: does this mail forward another one (Fwd:/FW: subject or a client's forward divider)?
+     */
     public static function isForward(string $text, string $subject): bool
     {
         // Only a leading forward prefix: "Re: Fwd: …" is a reply in a thread that began with one.
@@ -595,7 +631,9 @@ class TicketIntake
         return (bool) preg_match('/^\s*(?:-{2,}\s*(?:Forwarded message|Message transféré|Weitergeleitete Nachricht|Mensaje reenviado)\s*-{2,}|Begin forwarded message:|Début du message réexpédié\s*:)\s*$/imu', $text);
     }
 
-    /** The workspace visibility rule, for a user row rather than a session. */
+    /**
+     * The workspace visibility rule, for a user row rather than a session.
+     */
     public static function agentCanSee(array $user, array $t): bool
     {
         if (($user['role'] ?? '') === 'Administrator') {
@@ -606,7 +644,7 @@ class TicketIntake
         return ($g > 0 && (int) ($t['group_id'] ?? 0) === $g) || (int) ($t['agent_id'] ?? 0) === (int) $user['id'];
     }
 
-    /* ---------- templates + recurring ---------- */
+    // ---------- templates + recurring ----------
 
     /**
      * Raise a ticket from a template row: subject/body/type/priority/category/
@@ -615,24 +653,27 @@ class TicketIntake
     public function createFromTemplate(array $tpl, int $requesterId, array $overrides = []): array
     {
         $t = $this->create($overrides + [
-            'subject' => $tpl['subject'], 'body' => $tpl['body'],
+            'subject'      => $tpl['subject'], 'body' => $tpl['body'],
             'requester_id' => $requesterId,
-            'type' => $tpl['type'] ?: 'Incident', 'priority' => $tpl['priority'] ?: 'Medium',
-            'category' => $tpl['category'] ?: TicketValues::defaultCategory(),
-            'group_id' => $tpl['group_id'] ? (int) $tpl['group_id'] : null,
-            'agent_id' => $tpl['agent_id'] ? (int) $tpl['agent_id'] : null,
-            'source' => 'Portal',
+            'type'         => $tpl['type'] ?: 'Incident', 'priority' => $tpl['priority'] ?: 'Medium',
+            'category'     => $tpl['category'] ?: TicketValues::defaultCategory(),
+            'group_id'     => $tpl['group_id'] ? (int) $tpl['group_id'] : null,
+            'agent_id'     => $tpl['agent_id'] ? (int) $tpl['agent_id'] : null,
+            'source'       => 'Portal',
         ]);
         self::addTemplateTasks((int) $t['id'], $tpl);
 
         return $t;
     }
 
-    /** Insert the template's task titles on a ticket (no owner). */
+    /**
+     * Insert the template's task titles on a ticket (no owner).
+     */
     public static function addTemplateTasks(int $ticketId, array $tpl): int
     {
         $tasks = json_decode((string) ($tpl['tasks'] ?? '[]'), true) ?: [];
         $rows  = [];
+
         foreach ($tasks as $title) {
             $title = trim((string) $title);
             if ($title !== '') {
@@ -652,20 +693,21 @@ class TicketIntake
      * (0 = Sunday … 6 = Saturday) and monthly ones on `day_of_month`,
      * clamped to the month's length; both at `at_time`.
      */
-    public static function nextRun(array $r, ?\DateTimeImmutable $from = null): string
+    public static function nextRun(array $r, ?DateTimeImmutable $from = null): string
     {
         try {
-            $tz = new \DateTimeZone($r['tz'] ?: 'UTC');
-        } catch (\Throwable $e) {
-            $tz = new \DateTimeZone('UTC');
+            $tz = new DateTimeZone($r['tz'] ?: 'UTC');
+        } catch (Throwable $e) {
+            $tz = new DateTimeZone('UTC');
         }
-        $from ??= new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
-        $local = $from->setTimezone($tz);
+        $from ??= new DateTimeImmutable('now', new DateTimeZone('UTC'));
+        $local   = $from->setTimezone($tz);
         [$h, $m] = array_map('intval', explode(':', ($r['at_time'] ?: '09:00') . ':00'));
-        $every = $r['every'] ?: 'week';
-        $step  = max(1, (int) ($r['interval'] ?? 1));
+        $every   = $r['every'] ?: 'week';
+        $step    = max(1, (int) ($r['interval'] ?? 1));
 
         $cand = $local->setTime($h, $m, 0);
+
         for ($guard = 0; $guard < 400; $guard++) {
             if ($every === 'week' && $r['weekday'] !== null && $r['weekday'] !== '') {
                 $wd   = (int) $r['weekday'] % 7;
@@ -676,7 +718,7 @@ class TicketIntake
                 $cand = $cand->setDate((int) $cand->format('Y'), (int) $cand->format('n'), $dom)->setTime($h, $m, 0);
             }
             if ($cand > $local) {
-                return $cand->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d H:i:s');
+                return $cand->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d H:i:s');
             }
             $cand = match ($every) {
                 'day'   => $cand->modify('+' . $step . ' days'),
@@ -686,7 +728,7 @@ class TicketIntake
             $cand = $cand->setTime($h, $m, 0);
         }
 
-        return $from->modify('+1 day')->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d H:i:s');
+        return $from->modify('+1 day')->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d H:i:s');
     }
 
     /**
@@ -707,12 +749,13 @@ class TicketIntake
         $due = $db->query(
             'SELECT r.*, t.name AS template_name FROM recurring_tickets r JOIN ticket_templates t ON t.id = r.template_id
              WHERE r.active = 1 AND r.next_run_at <= ? ORDER BY r.next_run_at, r.id',
-            [$now]
+            [$now],
         )->getResultArray();
 
         $out = [];
+
         foreach ($due as $r) {
-            $tpl = $db->table('ticket_templates')->where('id', (int) $r['template_id'])->get()->getRowArray();
+            $tpl  = $db->table('ticket_templates')->where('id', (int) $r['template_id'])->get()->getRowArray();
             $next = self::nextRun($r);
             // Claim: only the run that moves next_run_at forward gets to create.
             $db->query('UPDATE recurring_tickets SET next_run_at = ?, last_run_at = ? WHERE id = ? AND next_run_at = ?', [$next, $now, (int) $r['id'], $r['next_run_at']]);
@@ -730,14 +773,15 @@ class TicketIntake
 
                 continue;
             }
+
             try {
                 $t = (new self(null))->createFromTemplate($tpl, (int) $requester['id']);
                 $db->table('ticket_messages')->insert([
                     'ticket_id' => $t['id'], 'kind' => 'system', 'user_id' => null,
-                    'body' => 'Raised automatically from template "' . $tpl['name'] . '" (recurring)', 'attachments' => '[]', 'created_at' => $now,
+                    'body'      => 'Raised automatically from template "' . $tpl['name'] . '" (recurring)', 'attachments' => '[]', 'created_at' => $now,
                 ]);
                 $out[] = 'Recurring "' . $tpl['name'] . '" raised ' . $t['code'] . ' (next ' . $next . ' UTC)';
-            } catch (\Throwable $e) {
+            } catch (Throwable $e) {
                 log_message('error', 'Recurring ticket #{id} failed: {msg}', ['id' => $r['id'], 'msg' => $e->getMessage()]);
                 $out[] = 'Recurring "' . $tpl['name'] . '" failed: ' . $e->getMessage();
             }
@@ -746,9 +790,11 @@ class TicketIntake
         return $out;
     }
 
-    /* ---------- inbound email ---------- */
+    // ---------- inbound email ----------
 
-    /** Normalise a Message-ID / In-Reply-To token: strip angle brackets and whitespace. */
+    /**
+     * Normalise a Message-ID / In-Reply-To token: strip angle brackets and whitespace.
+     */
     private static function cleanMessageId(?string $id): ?string
     {
         $id = trim((string) $id, " \t\r\n<>");
@@ -778,6 +824,7 @@ class TicketIntake
     public static function automatedReason(string $subject, array $headers): ?string
     {
         $h = [];
+
         foreach ($headers as $k => $v) {
             $h[strtolower(trim((string) $k))] = trim((string) $v);
         }
@@ -791,6 +838,7 @@ class TicketIntake
             return 'Precedence: ' . $h['precedence'];
         }
         $s = mb_strtolower(ltrim($subject));
+
         foreach (['automatic reply', 'out of office', 'autoreply', 'auto-reply', 'auto reply'] as $prefix) {
             if (str_starts_with($s, $prefix)) {
                 return 'subject starts with "' . $prefix . '"';
@@ -819,6 +867,7 @@ class TicketIntake
     private static function senderAuthenticated(string $from, array $headers, string $source = ''): bool
     {
         $h = [];
+
         foreach ($headers as $k => $v) {
             $k = strtolower(trim((string) $k));
             if (! isset($h[$k])) {
@@ -847,7 +896,9 @@ class TicketIntake
         return false;
     }
 
-    /** Find (or, per policy, create) the sender's user row. */
+    /**
+     * Find (or, per policy, create) the sender's user row.
+     */
     private function senderUser(string $from, string $fromName): ?array
     {
         // Exact match only: under the column collation "devin@tickethüb.co"
@@ -871,15 +922,16 @@ class TicketIntake
             $name = ucwords(str_replace(['.', '_', '-'], ' ', explode('@', $from)[0]));
         }
         $now = date('Y-m-d H:i:s');
+
         try {
             $this->db->table('users')->insert([
                 'name' => mb_substr($name, 0, 100), 'email' => mb_substr($from, 0, 150),
                 // Unusable until reset: the account exists to own tickets, not to sign in.
-                'password_hash' => password_hash(bin2hex(random_bytes(24)), PASSWORD_DEFAULT),
-                'role' => 'Requester', 'active' => 1, 'color' => 'ink',
+                'password_hash'        => password_hash(bin2hex(random_bytes(24)), PASSWORD_DEFAULT),
+                'role'                 => 'Requester', 'active' => 1, 'color' => 'ink',
                 'must_change_password' => 1, 'created_at' => $now, 'updated_at' => $now,
             ]);
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             log_message('error', 'Could not auto-create requester {from}: {msg}', ['from' => $from, 'msg' => $e->getMessage()]);
 
             return null;
@@ -912,12 +964,12 @@ class TicketIntake
         $fromName = (string) ($meta['from_name'] ?? '');
         if (preg_match('/^\s*"?([^"<]*)"?\s*<([^>]+)>/', $from, $m)) {
             $fromName = $fromName !== '' ? $fromName : trim($m[1]);
-            $from = $m[2];
+            $from     = $m[2];
         }
-        $from = strtolower(trim($from));
+        $from    = strtolower(trim($from));
         $subject = trim($subject);
-        $text = trim($text);
-        $skip = static fn (string $action, string $reason) => ['ok' => false, 'ticket' => null, 'action' => $action, 'reason' => $reason];
+        $text    = trim($text);
+        $skip    = static fn (string $action, string $reason) => ['ok' => false, 'ticket' => null, 'action' => $action, 'reason' => $reason];
 
         if ($from === '' || ($subject === '' && $text === '')) {
             return $skip('skipped', 'empty message');
@@ -960,6 +1012,7 @@ class TicketIntake
         }
         if (! $t) {
             $refs = [];
+
             foreach ([(array) ($meta['in_reply_to'] ?? []), (array) ($meta['references'] ?? [])] as $list) {
                 foreach ($list as $raw) {
                     foreach (preg_split('/\s+/', trim((string) $raw)) ?: [] as $token) {
@@ -997,7 +1050,7 @@ class TicketIntake
             try {
                 $this->db->table('ticket_cc')->where('ticket_id', (int) $t['id'])->where('email', $from)
                     ->where('user_id', null)->update(['user_id' => (int) $user['id']]);
-            } catch (\Throwable $e) {
+            } catch (Throwable $e) {
                 // only a convenience link
             }
         }
@@ -1011,7 +1064,7 @@ class TicketIntake
             // becomes a new ticket, linked back, like one outside the window.
             if (($closed && (time() - $closed) > $days * 86400) || self::requestRejected((int) $t['id'])) {
                 $followUpOf = $t;
-                $t = null;
+                $t          = null;
             }
         }
 
@@ -1023,7 +1076,7 @@ class TicketIntake
             if ($refusedNote !== '') {
                 $this->db->table('ticket_messages')->insert([
                     'ticket_id' => $ticketId, 'kind' => 'system', 'user_id' => null,
-                    'body' => $refusedNote, 'attachments' => '[]', 'created_at' => $now,
+                    'body'      => $refusedNote, 'attachments' => '[]', 'created_at' => $now,
                 ]);
             }
         };
@@ -1049,8 +1102,8 @@ class TicketIntake
                 }
             }
             $row = [
-                'ticket_id' => $t['id'], 'kind' => $kind, 'user_id' => $user['id'],
-                'body' => $text !== '' ? $text : $subject,
+                'ticket_id'   => $t['id'], 'kind' => $kind, 'user_id' => $user['id'],
+                'body'        => $text !== '' ? $text : $subject,
                 'attachments' => json_encode($atts), 'created_at' => $now,
             ];
             if ($messageId) {
@@ -1063,7 +1116,7 @@ class TicketIntake
                 if ($t['status'] === 'Pending' && ! $isAgent) {
                     $upd['status'] = 'Open';
                 } elseif (! th_is_open($t)) {
-                    $upd['status'] = 'Open';
+                    $upd['status']      = 'Open';
                     $upd['resolved_at'] = null;
                 } elseif ($isAgent && $t['status'] === 'New') {
                     $upd['status'] = 'Open';
@@ -1079,13 +1132,13 @@ class TicketIntake
             if (($upd['status'] ?? '') === 'Open' && ! th_is_open($t)) {
                 $this->db->table('ticket_messages')->insert([
                     'ticket_id' => $t['id'], 'kind' => 'system', 'user_id' => null,
-                    'body' => 'Reopened by an email reply from ' . $user['name'], 'attachments' => '[]', 'created_at' => $now,
+                    'body'      => 'Reopened by an email reply from ' . $user['name'], 'attachments' => '[]', 'created_at' => $now,
                 ]);
             }
             if (! empty($upd['agent_id'])) {
                 $this->db->table('ticket_messages')->insert([
                     'ticket_id' => $t['id'], 'kind' => 'system', 'user_id' => null,
-                    'body' => 'Assigned to ' . $user['name'], 'attachments' => '[]', 'created_at' => $now,
+                    'body'      => 'Assigned to ' . $user['name'], 'attachments' => '[]', 'created_at' => $now,
                 ]);
             }
             $fresh = array_merge($t, $upd);
@@ -1095,15 +1148,16 @@ class TicketIntake
                 if ($isAgent || (int) $user['id'] !== (int) $t['requester_id']) {
                     try {
                         Mailer::sendTemplate('Public reply sent', $fresh, $this->userById((int) $t['requester_id']) ?? [], $user, ['message' => $row['body']]);
-                    } catch (\Throwable $e) {
+                    } catch (Throwable $e) {
                         log_message('error', 'Reply-by-email notify failed: {msg}', ['msg' => $e->getMessage()]);
                     }
                 }
                 self::notifyReply($fresh, (int) $user['id'], $user['name']);
             }
+
             try {
                 (new AutomationEngine())->event('Ticket is updated', (int) $t['id']);
-            } catch (\Throwable $e) {
+            } catch (Throwable $e) {
                 log_message('error', 'Automation event failed: {msg}', ['msg' => $e->getMessage()]);
             }
 
@@ -1124,36 +1178,36 @@ class TicketIntake
             $cc = TicketCc::emails((int) $followUpOf['id']);
         } else {
             $headers = (array) ($meta['headers'] ?? []);
-            $cc = TicketCc::forIntake(
+            $cc      = TicketCc::forIntake(
                 array_merge(TicketCc::parseList($meta['to'] ?? null), TicketCc::parseList($meta['cc'] ?? null)),
                 (string) $user['email'],
-                self::automatedReason($subject, $headers) !== null
+                self::automatedReason($subject, $headers) !== null,
             );
         }
         $t = $this->create([
-            'subject' => $subject !== '' ? mb_substr($subject, 0, 250) : 'Email from ' . $user['name'],
-            'body' => $body,
+            'subject'      => $subject !== '' ? mb_substr($subject, 0, 250) : 'Email from ' . $user['name'],
+            'body'         => $body,
             'requester_id' => $followUpOf ? (int) $followUpOf['requester_id'] : (int) $user['id'],
-            'type' => $followUpOf['type'] ?? 'Incident', 'source' => 'Email',
-            'category' => $followUpOf['category'] ?? TicketValues::defaultCategory(),
-            'group_id' => $followUpOf ? (int) $followUpOf['group_id'] : null,
-            'attachments' => $atts,
-            'message_id' => $messageId,
-            'cc' => $cc,
+            'type'         => $followUpOf['type'] ?? 'Incident', 'source' => 'Email',
+            'category'     => $followUpOf['category'] ?? TicketValues::defaultCategory(),
+            'group_id'     => $followUpOf ? (int) $followUpOf['group_id'] : null,
+            'attachments'  => $atts,
+            'message_id'   => $messageId,
+            'cc'           => $cc,
         ]);
         $noteRefused((int) $t['id']);
         if ($followUpOf) {
             try {
                 $this->db->table('ticket_links')->insert([
-                    'from_id' => (int) $t['id'], 'to_id' => (int) $followUpOf['id'], 'kind' => 'related',
+                    'from_id'    => (int) $t['id'], 'to_id' => (int) $followUpOf['id'], 'kind' => 'related',
                     'created_by' => null, 'created_at' => $now,
                 ]);
-            } catch (\Throwable $e) {
+            } catch (Throwable $e) {
                 // already linked — harmless
             }
             $this->db->table('ticket_messages')->insert([
                 'ticket_id' => $t['id'], 'kind' => 'system', 'user_id' => null,
-                'body' => 'Opened from an email reply to ' . $followUpOf['code'] . ', which was closed more than '
+                'body'      => 'Opened from an email reply to ' . $followUpOf['code'] . ', which was closed more than '
                     . Settings::get('inbound_reopen_days', '5') . ' days ago',
                 'attachments' => '[]', 'created_at' => $now,
             ]);

@@ -5,7 +5,9 @@ namespace App\Controllers\Admin;
 use App\Controllers\BaseController;
 use App\Libraries\SiteAddress;
 
-/** Admin → Address & HTTPS actions (the tab itself is agent/admin/address.tab.php). */
+/**
+ * Admin → Address & HTTPS actions (the tab itself is agent/admin/address.tab.php).
+ */
 class AddressController extends BaseController
 {
     /**
