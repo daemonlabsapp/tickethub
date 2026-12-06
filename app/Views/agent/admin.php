@@ -553,6 +553,61 @@ $orgSelect = static function (?int $current) use ($orgs) {
             . '</div>') ?>
       </form>
 
+      <?php
+        $imapOn  = ($settings['imap_enabled'] ?? '0') === '1';
+        $imapEnc = $settings['imap_encryption'] ?? 'ssl';
+        $code    = static fn (string $s) => '<code class="font-mono text-[12px] bg-white border border-line rounded-sm px-1.5 py-0.5">' . esc($s) . '</code>';
+      ?>
+      <form method="post" action="<?= site_url('app/admin/imap') ?>" class="mt-3">
+        <?= csrf_field() ?>
+        <?= th_card(
+            th_card_head('IMAP mailbox', '<span class="' . ($imapOn ? 'text-brand' : 'text-faint') . ' font-semibold">' . ($imapOn ? 'Enabled' : 'Disabled') . '</span>')
+            . '<div class="p-4 grid sm:grid-cols-2 gap-3.5">'
+            . '<label class="sm:col-span-2 flex items-center gap-2.5 rounded-lg border border-line bg-canvas p-3 cursor-pointer">'
+            . '<input type="checkbox" name="imap_enabled" value="1" ' . ($imapOn ? 'checked' : '') . ' class="w-[15px] h-[15px] rounded-sm border-line">'
+            . '<span class="text-[13px] font-medium text-ink">Poll an IMAP mailbox and turn unread email into tickets</span>'
+            . '<span class="text-[12px] text-muted">— Gmail, Fastmail, your own server…</span></label>'
+
+            . '<label class="block"><span class="block text-[12px] font-medium text-ink-500 mb-1.5">IMAP server</span>'
+            . '<input name="imap_host" value="' . esc($settings['imap_host'] ?? '', 'attr') . '" placeholder="imap.gmail.com" autocomplete="off" class="' . $inputCls . '"></label>'
+            . '<div class="grid grid-cols-2 gap-3.5">'
+            . '<label class="block"><span class="block text-[12px] font-medium text-ink-500 mb-1.5">Port</span>'
+            . '<input name="imap_port" inputmode="numeric" value="' . esc($settings['imap_port'] ?? '', 'attr') . '" placeholder="993" class="' . $inputCls . '"></label>'
+            . '<label class="block"><span class="block text-[12px] font-medium text-ink-500 mb-1.5">Encryption</span>'
+            . '<select name="imap_encryption" class="' . $inputCls . '">'
+            . implode('', array_map(static fn ($k, $v) => '<option value="' . $k . '"' . ($imapEnc === $k ? ' selected' : '') . '>' . esc($v) . '</option>', array_keys(\App\Libraries\ImapMail::ENCRYPTIONS), \App\Libraries\ImapMail::ENCRYPTIONS))
+            . '</select></label></div>'
+
+            . '<label class="block"><span class="block text-[12px] font-medium text-ink-500 mb-1.5">Username</span>'
+            . '<input name="imap_username" value="' . esc($settings['imap_username'] ?? '', 'attr') . '" placeholder="servicedesk@yourcompany.com" autocomplete="off" class="' . $inputCls . '"></label>'
+            . '<label class="block"><span class="block text-[12px] font-medium text-ink-500 mb-1.5">Password</span>'
+            . '<input name="imap_password" type="password" value="" placeholder="' . (($settings['imap_password'] ?? '') !== '' ? '•••••••• (saved — leave blank to keep)' : 'An app password, where the provider has them') . '" autocomplete="new-password" class="' . $inputCls . '"></label>'
+
+            . '<label class="block"><span class="block text-[12px] font-medium text-ink-500 mb-1.5">Folder</span>'
+            . '<input name="imap_folder" value="' . esc($settings['imap_folder'] ?? '', 'attr') . '" placeholder="INBOX" class="' . $inputCls . '"></label>'
+            . '<label class="block"><span class="block text-[12px] font-medium text-ink-500 mb-1.5">Trusted mail server <span class="font-normal text-muted">(for staff replies)</span></span>'
+            . '<input name="imap_trusted_authserv" value="' . esc($settings['imap_trusted_authserv'] ?? '', 'attr') . '" placeholder="mx.google.com" autocomplete="off" class="' . $inputCls . '"></label>'
+
+            . '<div class="sm:col-span-2 rounded-lg border border-line bg-canvas p-3 text-[13px] text-ink-500 leading-relaxed">'
+            . '<ul class="list-disc ml-4 space-y-1">'
+            . '<li>Unread mail in the folder becomes tickets, or replies when the subject has an INC-/SR- code or the mail answers one of ours. Processed mail is marked read and stays in the mailbox.</li>'
+            . '<li>Polling runs with ' . $code('php spark tickets:cron') . '. Messages over ' . (\App\Libraries\Mail\ImapClient::MAX_MESSAGE_BYTES >> 20) . ' MB are left unread.</li>'
+            . '<li><b>Gmail</b>: ' . $code('imap.gmail.com') . ', port 993, an app password; trusted server ' . $code('mx.google.com') . '. Microsoft 365 no longer accepts passwords over IMAP: use the Graph mailbox above.</li>'
+            . '<li><b>Trusted mail server</b> is the name your provider writes at the start of the <i>Authentication-Results</i> header of mail it receives. Email from staff addresses is only filed when that server confirms the sender (DMARC or aligned DKIM). Left blank, mail from staff addresses is not filed; requesters are unaffected.</li>'
+            . '</ul></div>'
+            . '</div>'
+            . '<div class="flex flex-wrap items-center gap-2 px-4 py-3.5 border-t border-line bg-canvas rounded-b-xl">'
+            . '<span class="text-[12px] text-muted">Save first, then test: the test uses the saved settings.</span>'
+            . '<div class="flex-1"></div>'
+            . th_btn('Test connection', 'type="submit" form="imap-actions" formaction="' . site_url('app/admin/imap/test') . '"', 'ghost', 'zap')
+            . th_btn('Fetch mail', 'type="submit" form="imap-actions" formaction="' . site_url('app/admin/imap/fetch') . '"', 'ghost', 'refresh')
+            . th_btn('Save', 'type="submit"', 'brand', '', 'md')
+            . '</div>'
+        ) ?>
+      </form>
+      <?php /* Its own form, so Enter in a field above saves rather than tests. */ ?>
+      <form id="imap-actions" method="post" action="<?= site_url('app/admin/imap/test') ?>" hidden><?= csrf_field() ?></form>
+
       <?php $inboundOn = ($settings['inbound_email_enabled'] ?? '0') === '1'; ?>
       <form method="post" action="<?= site_url('app/admin/inbound') ?>" class="mt-3">
         <?= csrf_field() ?>

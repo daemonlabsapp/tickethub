@@ -10,6 +10,14 @@ Upgrade notes for operators live in [docs/UPGRADING.md](docs/UPGRADING.md).
 
 ### Added
 
+- **IMAP mailbox intake** (Admin → Email settings → IMAP mailbox). Any IMAP
+  server (Gmail, Fastmail, Dovecot…) can now feed tickets and replies, not
+  only Microsoft 365. Unread mail is filed and marked read; nothing is
+  deleted. Connections use SSL/TLS or STARTTLS with certificate checks, and
+  messages over 25 MB are left in the mailbox. Mail from staff addresses is
+  filed only when the mail server you name as trusted confirms the sender,
+  because the sender can forge any other `Authentication-Results` header.
+  It needs no extra PHP extension or Composer package.
 - **Admin → Single sign-on: "Create an account on first sign-in" for OIDC
   and SAML**, matching the existing Entra switch. It's on by default; turn it
   off to let only people with an existing TicketHub account sign in.
@@ -84,6 +92,11 @@ Upgrade notes for operators live in [docs/UPGRADING.md](docs/UPGRADING.md).
 
 ### Fixed
 
+- **Emailed replies from requesters no longer carry the whole quoted
+  conversation.** Only agents' replies had their quoted history cut off; a
+  requester's reply landed on the ticket with every earlier message repeated
+  below it. Now both are trimmed the same way. Forwards are kept whole, and
+  so is a reply whose new part would come out empty.
 - **Notification settings' In-app switches are honoured.** Kinds switched
   off no longer appear in the notifications panel or count towards the
   bell's badge and dot. Before, the switches were saved but not used.

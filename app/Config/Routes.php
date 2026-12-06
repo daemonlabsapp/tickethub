@@ -162,6 +162,9 @@ $routes->group('app', ['filter' => 'adminAuth'], static function ($routes) {
     $routes->post('admin/inbound', 'AdminController::saveInbound');
     $routes->post('admin/graph', 'AdminController::saveGraph');
     $routes->post('admin/graph/fetch', 'AdminController::fetchGraph');
+    $routes->post('admin/imap', 'AdminController::saveImap');
+    $routes->post('admin/imap/test', 'AdminController::testImap');
+    $routes->post('admin/imap/fetch', 'AdminController::fetchImap');
     $routes->post('admin/tokens', 'AdminController::createToken');
     $routes->post('admin/tokens/(:num)/revoke', 'AdminController::revokeToken/$1');
     $routes->post('admin/pdq', 'AdminController::savePdq');
