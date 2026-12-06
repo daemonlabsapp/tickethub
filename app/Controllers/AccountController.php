@@ -11,6 +11,35 @@ use App\Libraries\Totp;
 class AccountController extends BaseController
 {
     /**
+     * Sign-in state these pages work with. $this->me carries profile columns
+     * only (it reaches every view), so the password hash, the 2FA secret and
+     * recovery codes are read here, for this one account, when needed.
+     */
+    private const ACCOUNT_COLUMNS = 'password_hash, totp_secret, totp_recovery, totp_enabled_at, auth_provider, must_change_password, notify_digest';
+
+    /**
+     * @var array<string, mixed>|null
+     */
+    private ?array $account = null;
+
+    /**
+     * The signed-in account's credential and sign-in columns (ACCOUNT_COLUMNS),
+     * read once per request.
+     *
+     * @return array<string, mixed>
+     */
+    private function account(): array
+    {
+        return $this->account ??= $this->db->table('users')->select(self::ACCOUNT_COLUMNS)
+            ->where('id', (int) $this->me['id'])->get()->getRowArray() ?? [];
+    }
+
+    private function twoFactorOn(): bool
+    {
+        return ! empty($this->account()['totp_enabled_at']);
+    }
+
+    /**
      * Forced first-run password change (see App\Filters\MustChangePassword).
      */
     public function newPassword()
@@ -18,7 +47,7 @@ class AccountController extends BaseController
         if (! $this->me) {
             return redirect()->to('/login');
         }
-        if (! (int) $this->me['must_change_password']) {
+        if (! (int) $this->account()['must_change_password']) {
             return redirect()->to($this->isAgentRole() ? '/app/dashboard' : '/portal');
         }
 
@@ -36,7 +65,7 @@ class AccountController extends BaseController
         if (PasswordFailures::locked($this->me['email'])) {
             Audit::log('password.change_paused', $this->me['email']);
             $this->toast(self::passwordPausedMessage(), 'warn');
-        } elseif (! password_verify($current, $this->me['password_hash'])) {
+        } elseif (! password_verify($current, (string) $this->account()['password_hash'])) {
             PasswordFailures::record($this->me['email']);
             $this->toast(lang('Account.toast.wrongCurrent'), 'warn');
         } elseif ($problem = self::passwordProblem($new, $this->me['email'])) {
@@ -107,20 +136,21 @@ class AccountController extends BaseController
 
     public function security()
     {
-        $enabled  = ! empty($this->me['totp_enabled_at']);
+        $account  = $this->account();
+        $enabled  = ! empty($account['totp_enabled_at']);
         $pending  = $enabled ? null : (string) $this->session->get('totp_pending_secret');
-        $recovery = json_decode((string) ($this->me['totp_recovery'] ?? '[]'), true) ?: [];
+        $recovery = json_decode((string) ($account['totp_recovery'] ?? '[]'), true) ?: [];
 
         return view('account/security', $this->accountShared(lang('Account.security.title')) + [
             'totpEnabled'   => $enabled,
-            'totpEnabledAt' => $this->me['totp_enabled_at'] ?? null,
+            'totpEnabledAt' => $account['totp_enabled_at'] ?? null,
             'pendingSecret' => $pending,
             'pendingUri'    => $pending ? Totp::uri($pending, $this->me['email']) : null,
             'recoveryLeft'  => count($recovery),
             'newCodes'      => $this->session->getFlashdata('recovery_codes'),
             'mfaRequired'   => self::mfaRequiredFor($this->me),
             'localPassword' => $this->hasLocalPassword(),
-            'authProvider'  => $this->me['auth_provider'] ?? null,
+            'authProvider'  => $account['auth_provider'] ?? null,
         ]);
     }
 
@@ -129,7 +159,7 @@ class AccountController extends BaseController
      */
     private function hasLocalPassword(): bool
     {
-        return in_array($this->me['auth_provider'] ?? 'local', ['local', '', null], true);
+        return in_array($this->account()['auth_provider'] ?? 'local', ['local', '', null], true);
     }
 
     /**
@@ -137,7 +167,7 @@ class AccountController extends BaseController
      */
     public function securityEnrol()
     {
-        if (! empty($this->me['totp_enabled_at'])) {
+        if ($this->twoFactorOn()) {
             $this->toast(lang('Account.toast.alreadyOn'), 'warn');
 
             return redirect()->to('/account/security');
@@ -153,7 +183,7 @@ class AccountController extends BaseController
     public function securityEnable()
     {
         $secret = (string) $this->session->get('totp_pending_secret');
-        if ($secret === '' || ! empty($this->me['totp_enabled_at'])) {
+        if ($secret === '' || $this->twoFactorOn()) {
             return redirect()->to('/account/security');
         }
         if (service('throttler')->check('totp_enable_' . $this->me['id'], 10, MINUTE) === false) {
@@ -187,7 +217,7 @@ class AccountController extends BaseController
 
     public function securityRecovery()
     {
-        if (empty($this->me['totp_enabled_at'])) {
+        if (! $this->twoFactorOn()) {
             return redirect()->to('/account/security');
         }
         if (! $this->confirmIdentity()) {
@@ -204,7 +234,7 @@ class AccountController extends BaseController
 
     public function securityDisable()
     {
-        if (empty($this->me['totp_enabled_at'])) {
+        if (! $this->twoFactorOn()) {
             return redirect()->to('/account/security');
         }
         if (! $this->confirmIdentity()) {
@@ -239,7 +269,7 @@ class AccountController extends BaseController
 
                 return false;
             }
-            if (password_verify((string) $this->request->getPost('password'), $this->me['password_hash'])) {
+            if (password_verify((string) $this->request->getPost('password'), (string) $this->account()['password_hash'])) {
                 PasswordFailures::clear($this->me['email']);
 
                 return true;
@@ -249,7 +279,7 @@ class AccountController extends BaseController
 
             return false;
         }
-        if (Totp::verify(Totp::decryptSecret($this->me['totp_secret']), (string) $this->request->getPost('code'))) {
+        if (Totp::verify(Totp::decryptSecret($this->account()['totp_secret']), (string) $this->request->getPost('code'))) {
             return true;
         }
         $this->toast(lang('Account.toast.enterCode'), 'warn');
@@ -264,7 +294,7 @@ class AccountController extends BaseController
         return view('account/notifications', $this->accountShared(lang('Account.notif.title')) + [
             'triggers' => NotificationPrefs::triggers(),
             'prefs'    => NotificationPrefs::load((int) $this->me['id']),
-            'digest'   => (bool) ($this->me['notify_digest'] ?? 0),
+            'digest'   => (bool) ($this->account()['notify_digest'] ?? 0),
             'digestOn' => true,
         ]);
     }

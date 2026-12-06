@@ -85,11 +85,6 @@ class Webhooks
     ];
 
     /**
-     * Cached fieldExists('ticket_code', 'webhook_deliveries').
-     */
-    private static ?bool $hasTicketCode = null;
-
-    /**
      * Turn any trigger label into a dotted event name (unknown → ticket.<slug>).
      */
     public static function normalize(string $trigger): string
@@ -142,27 +137,12 @@ class Webhooks
      */
     public static function recentlySent(string $event, string $ticketCode, int $seconds = 20): bool
     {
-        try {
-            $b = db_connect()->table('webhook_deliveries')->where('event', self::normalize($event))
-                ->where('created_at >=', date('Y-m-d H:i:s', time() - $seconds));
-            // By index on (ticket_code, event, created_at); the payload scan is
-            // only for a database that has not run the MissingIndexes migration.
-            self::hasTicketCode()
-                ? $b->where('ticket_code', $ticketCode)
-                : $b->like('payload', '"code":"' . $ticketCode . '"');
-
-            return $b->countAllResults() > 0;
-        } catch (Throwable $e) {
-            return false;
-        }
-    }
-
-    /**
-     * Whether webhook_deliveries has the ticket_code column (MissingIndexes).
-     */
-    private static function hasTicketCode(): bool
-    {
-        return self::$hasTicketCode ??= db_connect()->fieldExists('ticket_code', 'webhook_deliveries');
+        // By index on (ticket_code, event, created_at).
+        return db_connect()->table('webhook_deliveries')
+            ->where('ticket_code', $ticketCode)
+            ->where('event', self::normalize($event))
+            ->where('created_at >=', date('Y-m-d H:i:s', time() - $seconds))
+            ->countAllResults() > 0;
     }
 
     /**
@@ -177,10 +157,6 @@ class Webhooks
     }
 
     /**
-     * Queue and attempt delivery of one event to every matching endpoint.
-     * Never throws: a webhook problem must not break the action that caused it.
-     */
-    /**
      * The endpoint's signing secret in plaintext (stored encrypted when encryption.key is set).
      */
     public static function secret(array $ep): string
@@ -188,13 +164,14 @@ class Webhooks
         return Settings::decryptValue((string) ($ep['secret'] ?? ''), 'webhook secret');
     }
 
+    /**
+     * Queue and attempt delivery of one event to every matching endpoint.
+     * Never throws: a webhook problem must not break the action that caused it.
+     */
     public static function dispatch(string $event, array $payload): void
     {
         try {
-            $db = db_connect();
-            if (! $db->tableExists('webhook_endpoints')) {
-                return;
-            }
+            $db        = db_connect();
             $event     = self::normalize($event);
             $endpoints = $db->table('webhook_endpoints')->where('active', 1)->get()->getResultArray();
             if (! $endpoints) {
@@ -220,10 +197,8 @@ class Webhooks
                     'endpoint_id' => (int) $ep['id'], 'event' => $event,
                     'payload'     => json_encode($body, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
                     'attempts'    => 0, 'next_attempt_at' => self::leaseUntil(), 'created_at' => $now,
+                    'ticket_code' => self::ticketCodeOf($payload),
                 ];
-                if (self::hasTicketCode()) {
-                    $row['ticket_code'] = self::ticketCodeOf($payload);
-                }
                 $db->table('webhook_deliveries')->insert($row);
                 $id       = (int) $db->insertID();
                 $delivery = $db->table('webhook_deliveries')->where('id', $id)->get()->getRowArray();
@@ -232,6 +207,7 @@ class Webhooks
                 }
             }
         } catch (Throwable $e) {
+            // Deliberately broad: see the method comment.
             log_message('error', 'Webhooks::dispatch({event}) failed: {msg}', ['event' => $event, 'msg' => $e->getMessage()]);
         }
     }
@@ -241,10 +217,7 @@ class Webhooks
      */
     public static function retryDue(int $limit = 200): int
     {
-        $db = db_connect();
-        if (! $db->tableExists('webhook_deliveries')) {
-            return 0;
-        }
+        $db  = db_connect();
         $due = $db->table('webhook_deliveries')
             ->where('delivered_at', null)
             ->where('next_attempt_at IS NOT NULL', null, false)
@@ -354,6 +327,7 @@ class Webhooks
             $status  = $res['status'];
             $excerpt = mb_substr($res['body'], 0, 500);
         } catch (Throwable $e) {
+            // Deliberately broad: any failure to deliver is recorded and retried, never thrown.
             $excerpt = mb_substr('Error: ' . $e->getMessage(), 0, 500);
         }
         $ok = $status !== null && $status >= 200 && $status < 300;

@@ -18,15 +18,14 @@ class CannedController extends AdminBaseController
     public static function tabData(IncomingRequest $request, ?array $me): array
     {
         $db     = db_connect();
-        $scoped = $db->fieldExists('scope', 'canned_responses');
-        $rows   = $db->table('canned_responses')->orderBy($scoped ? "FIELD(scope,'global','group','personal')" : 'title', '', false)->orderBy('title')->get()->getResultArray();
+        $rows   = $db->table('canned_responses')->orderBy("FIELD(scope,'global','group','personal')", '', false)->orderBy('title')->get()->getResultArray();
         $owners = [];
 
         foreach ($db->table('users')->select('id, name')->get()->getResultArray() as $u) {
             $owners[(int) $u['id']] = $u['name'];
         }
 
-        return ['cannedRows' => $rows, 'cannedScoped' => $scoped, 'cannedOwners' => $owners];
+        return ['cannedRows' => $rows, 'cannedOwners' => $owners];
     }
 
     private function payload(): ?array
@@ -39,34 +38,29 @@ class CannedController extends AdminBaseController
 
             return null;
         }
-        $row = ['title' => mb_substr($title, 0, 80), 'body' => $body];
-        if ($this->db->fieldExists('scope', 'canned_responses')) {
-            $scope   = ($p['scope'] ?? 'global') === 'group' ? 'group' : 'global';
-            $groupId = (int) ($p['group_id'] ?? 0);
-            if ($scope === 'group' && ! $this->db->table('groups')->where('id', $groupId)->countAllResults()) {
-                $this->toast(lang('Admin.msg.canned.pickGroup'), 'warn');
+        $scope   = ($p['scope'] ?? 'global') === 'group' ? 'group' : 'global';
+        $groupId = (int) ($p['group_id'] ?? 0);
+        if ($scope === 'group' && ! $this->db->table('groups')->where('id', $groupId)->countAllResults()) {
+            $this->toast(lang('Admin.msg.canned.pickGroup'), 'warn');
 
-                return null;
-            }
-            $shortcut = strtolower(trim((string) ($p['shortcut'] ?? ''), " /\t"));
-            $shortcut = preg_replace('/[^a-z0-9_-]+/', '-', $shortcut);
-            $row += [
-                'scope'      => $scope, 'group_id' => $scope === 'group' ? $groupId : null, 'owner_id' => null,
-                'shortcut'   => $shortcut !== '' ? mb_substr($shortcut, 0, 40) : null,
-                'updated_at' => date('Y-m-d H:i:s'),
-            ];
+            return null;
         }
+        $shortcut = strtolower(trim((string) ($p['shortcut'] ?? ''), " /\t"));
+        $shortcut = preg_replace('/[^a-z0-9_-]+/', '-', $shortcut);
 
-        return $row;
+        return [
+            'title'      => mb_substr($title, 0, 80), 'body' => $body,
+            'scope'      => $scope, 'group_id' => $scope === 'group' ? $groupId : null, 'owner_id' => null,
+            'shortcut'   => $shortcut !== '' ? mb_substr($shortcut, 0, 40) : null,
+            'updated_at' => date('Y-m-d H:i:s'),
+        ];
     }
 
     public function create()
     {
         $row = $this->payload();
         if ($row) {
-            if (isset($row['updated_at'])) {
-                $row['created_at'] = $row['updated_at'];
-            }
+            $row['created_at'] = $row['updated_at'];
             $this->db->table('canned_responses')->insert($row);
             Audit::log('canned.created', $row['title']);
             $this->toast(lang('Admin.msg.canned.added', [$row['title']]));

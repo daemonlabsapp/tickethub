@@ -2,17 +2,21 @@
 
 namespace App\Libraries;
 
-use Throwable;
+use CodeIgniter\Database\Exceptions\DatabaseException;
 
 /**
- * The closed lists a new ticket's priority, type, category and source must
- * come from, and the defaults used when a field is left out. Shared by the
- * New ticket form (TicketsController::create) and POST api/tickets.
+ * The closed lists a ticket's status, priority, type, category and source
+ * must come from, and the defaults used when a field is left out. Shared by
+ * the New ticket form (TicketsController::create), POST api/tickets, the
+ * field edits on the ticket page and PATCH api/tickets, and the validation
+ * rules of App\Models\TicketModel, so there is one copy of each list.
  *
  * Categories are admin-managed (App\Libraries\Categories): a new ticket may
- * use an active one only. The default category is the one picked in Admin →
- * Categories (setting `default_category`, initially DEFAULTS['category']);
- * if that one has been deactivated or removed, the first active one is used.
+ * use an active one only, and an edit may also keep the ticket's current
+ * (perhaps since deactivated) one. The default category is the one picked in
+ * Admin → Categories (setting `default_category`, initially
+ * DEFAULTS['category']); if that one has been deactivated or removed, the
+ * first active one is used.
  */
 final class TicketValues
 {
@@ -20,6 +24,11 @@ final class TicketValues
      * tickets.type is ENUM('Incident','Service request').
      */
     public const TYPES = ['Incident', 'Service request'];
+
+    /**
+     * Sources only the system sets (never offered on a form): POST api/tickets files as 'API'.
+     */
+    public const SYSTEM_SOURCES = ['API'];
 
     /**
      * Used when the field is omitted (missing, null or empty). 'category' is only the starting choice: see defaultCategory().
@@ -32,19 +41,42 @@ final class TicketValues
     public const DEFAULT_CATEGORY_KEY = 'default_category';
 
     /**
-     * The allowed values for one field.
+     * The allowed values for one field, as a person may choose them.
+     * 'stored_source' is every source a ticket row may carry (the form's
+     * choices plus SYSTEM_SOURCES).
+     *
+     * @return list<string>
      */
     public static function allowed(string $field): array
     {
         helper('tickethub');
 
         return match ($field) {
-            'priority' => array_keys(TH_PRIORITY),
-            'type'     => self::TYPES,
-            'category' => th_categories(),
-            'source'   => TH_SOURCES,
-            default    => [],
+            'status'        => array_keys(TH_STATUS),
+            'priority'      => array_keys(TH_PRIORITY),
+            'type'          => self::TYPES,
+            'category'      => th_categories(),
+            'source'        => TH_SOURCES,
+            'stored_source' => array_merge(TH_SOURCES, self::SYSTEM_SOURCES),
+            default         => [],
         };
+    }
+
+    /**
+     * The allowed values when editing $ticket: as allowed(), except that the
+     * ticket may keep the category it has (which may have been deactivated
+     * since it was filed).
+     *
+     * @return list<string>
+     */
+    public static function allowedFor(string $field, array $ticket): array
+    {
+        $list = self::allowed($field);
+        if ($field === 'category' && isset($ticket['category']) && ! in_array((string) $ticket['category'], $list, true)) {
+            $list[] = (string) $ticket['category'];
+        }
+
+        return $list;
     }
 
     /**
@@ -56,7 +88,8 @@ final class TicketValues
 
         try {
             $configured = Settings::get(self::DEFAULT_CATEGORY_KEY, self::DEFAULTS['category']);
-        } catch (Throwable) {
+        } catch (DatabaseException) {
+            // No database to ask (the unit tests run without one): the built-in default.
             $configured = self::DEFAULTS['category'];
         }
 

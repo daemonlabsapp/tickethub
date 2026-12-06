@@ -115,6 +115,19 @@ Upgrade notes for operators live in [docs/UPGRADING.md](docs/UPGRADING.md).
 - **The dashboard, reports and API ticket list are calculated in the
   database** instead of loading every ticket, so they stay fast on large desks.
   The figures are unchanged.
+- **One set of sign-in rules for every identity provider.** Microsoft Entra,
+  OpenID Connect / Google, SAML and LDAP create and link accounts through the
+  same code. As a result: an administrator account is never linked by email to
+  a sign-in method it has not used before (only LDAP did this); an OpenID
+  Connect or SAML account is still recognised after the person's email changes
+  at the provider (it used to get a second account); the audit log records when
+  an Entra account is first linked and when Entra or LDAP sign-in is refused
+  because account creation is switched off.
+- **Users, organizations, tickets and assets are checked by models** before
+  they are stored, so the admin forms, the API, imports and sign-in apply the
+  same rules. Emails longer than 150 characters and organization domains longer
+  than 190 are refused with a message instead of being cut short; an asset type
+  that is not on the list is refused.
 - **Approval decisions are linked to their ticket note** instead of being
   recognised by the note's English wording (a migration links existing notes),
   so `ticket.approved` / `ticket.rejected` webhooks no longer depend on the
@@ -207,6 +220,13 @@ Upgrade notes for operators live in [docs/UPGRADING.md](docs/UPGRADING.md).
   fallback team). Deleting a KB article also removes its votes and its links
   from problems.
 - **Ticket search finds subjects with an apostrophe.**
+- **Asset forms say why a value was refused** (unknown type, person not
+  found) instead of failing with a server error, and raising a ticket from an
+  asset uses the default category when Hardware is switched off.
+- **The API answers 422, not a server error,** when `PATCH /api/tickets`
+  gets a malformed `status`.
+- **Microsoft sign-in no longer creates an account for an identity without a
+  valid email address.**
 - **"Keep me signed in" works more than once.** Signing in from the cookie
   issued a new one that the redirect dropped, so the next visit asked for the
   password again.
@@ -277,6 +297,10 @@ Upgrade notes for operators live in [docs/UPGRADING.md](docs/UPGRADING.md).
 
 - **Anonymising a person scrubs every record that names them.** Audit-log
   and webhook entries containing an address with `_` in it were missed.
+- **Pages no longer receive the signed-in person's password hash or 2FA
+  secret**: only the account settings code reads them.
+- **The sign-in page no longer shows network error details** (internal host
+  names) when the identity provider cannot be reached.
 - **Every request gets its own script nonce,** also when one PHP worker
   serves many requests.
 - **Outbound URLs can't reach loopback or cloud metadata through other

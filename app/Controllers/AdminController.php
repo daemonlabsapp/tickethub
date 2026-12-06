@@ -32,10 +32,8 @@ class AdminController extends BaseController
             'title'   => lang('Admin.page.title'), 'nav' => 'admin', 'tab' => $tab,
             'tabView' => $def['view'], 'adminNav' => AdminTabs::nav(), 'fullEncAlert' => ! empty($def['fullEncAlert']),
             // The edit dialogs of every built-in tab are on every admin page, so their rows load each time.
-            'users' => $this->users(),
-            'orgs'  => $this->db->tableExists('organizations')
-                ? $this->db->table('organizations')->orderBy('name')->get()->getResultArray()
-                : [],
+            'users'            => $this->users(),
+            'orgs'             => $this->db->table('organizations')->orderBy('name')->get()->getResultArray(),
             'hours'            => $this->db->table('business_hours')->get()->getResultArray(),
             'slas'             => $this->db->table('slas')->get()->getResultArray(),
             'rules'            => $this->db->table('automations')->orderBy('id')->get()->getResultArray(),

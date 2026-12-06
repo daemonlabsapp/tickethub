@@ -15,11 +15,6 @@ use Tests\Support\FeatureTestCase;
  */
 final class AuditTest extends FeatureTestCase
 {
-    /**
-     * These tests run migrations or drop tables themselves.
-     */
-    protected bool $changesSchema = true;
-
     private function lastRow(): array
     {
         $row = $this->db->table('audit_log')->orderBy('id', 'DESC')->get(1)->getRowArray();
@@ -62,11 +57,19 @@ final class AuditTest extends FeatureTestCase
 
     public function testAFailingWriteNeverReachesTheCaller(): void
     {
-        $this->db->query('DROP TABLE audit_log');
+        // A read lock makes the insert fail without touching the schema.
+        $this->db->query('LOCK TABLES audit_log READ');
 
-        Audit::log('test.no_table', 'the action itself must still succeed', 1);
+        try {
+            Audit::log('test.refused', 'the action itself must still succeed', 1);
+            $error = $this->db->error()['message'];
+        } finally {
+            $this->db->query('UNLOCK TABLES');
+        }
 
-        $this->assertLogged('error', 'Audit log failed: ' . $this->db->error()['message']);
+        $this->assertStringContainsString('audit_log', $error);
+        $this->assertLogged('error', 'Audit log failed: ' . $error);
+        $this->dontSeeInDatabase('audit_log', ['action' => 'test.refused']);
     }
 
     public function testSigningInIsAudited(): void

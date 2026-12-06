@@ -376,10 +376,7 @@ class Mailer
         if (empty($ticket['id']) || ! in_array($ticket['status'] ?? '', ['Resolved', 'Closed'], true)) {
             return null;
         }
-        $db = db_connect();
-        if (! $db->fieldExists('csat_token', 'tickets')) {
-            return null;
-        }
+        $db  = db_connect();
         $row = $db->table('tickets')->select('csat_token, csat_score')->where('id', (int) $ticket['id'])->get()->getRowArray();
         if (! $row || $row['csat_score'] !== null) {
             return null;

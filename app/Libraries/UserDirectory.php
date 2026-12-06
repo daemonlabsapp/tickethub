@@ -22,15 +22,32 @@ final class UserDirectory
      */
     public const COLUMNS = ['id', 'name', 'email', 'role', 'title', 'group_id', 'dept', 'site', 'phone', 'color', 'active', 'org_id'];
 
+    /**
+     * The signed-in user ($this->me in every controller, `$me` in every
+     * view): the profile columns plus their own language preference. No
+     * credentials and no sign-in state; the pages that need those read them
+     * for the one account (AccountController, AuthController's 2FA step).
+     */
+    public const SELF_COLUMNS = [...self::COLUMNS, 'locale'];
+
     public const STAFF_ROLES = ['Administrator', 'Supervisor', 'Agent'];
 
     /**
-     * The profile columns as a select list (only those this schema has:
-     * org_id arrives with the organizations migration).
+     * The profile columns as a select list.
      */
-    public static function columns(BaseConnection $db): string
+    private static function columns(): string
     {
-        return implode(', ', array_intersect(self::COLUMNS, $db->getFieldNames('users')));
+        return implode(', ', self::COLUMNS);
+    }
+
+    /**
+     * One account as the signed-in user sees itself (SELF_COLUMNS), or null.
+     *
+     * @return array<string, mixed>|null
+     */
+    public static function self(BaseConnection $db, int $id): ?array
+    {
+        return $db->table('users')->select(implode(', ', self::SELF_COLUMNS))->where('id', $id)->get()->getRowArray();
     }
 
     /**
@@ -42,7 +59,7 @@ final class UserDirectory
     {
         $out = [];
 
-        foreach ($db->table('users')->select(self::columns($db))->get()->getResultArray() as $u) {
+        foreach ($db->table('users')->select(self::columns())->get()->getResultArray() as $u) {
             $out[(int) $u['id']] = $u;
         }
 
@@ -54,7 +71,7 @@ final class UserDirectory
      */
     public static function staff(BaseConnection $db): array
     {
-        return $db->table('users')->select(self::columns($db))
+        return $db->table('users')->select(self::columns())
             ->whereIn('role', self::STAFF_ROLES)->orderBy('id')->get()->getResultArray();
     }
 
@@ -63,7 +80,7 @@ final class UserDirectory
      */
     public static function activeStaff(BaseConnection $db): array
     {
-        return $db->table('users')->select(self::columns($db))
+        return $db->table('users')->select(self::columns())
             ->whereIn('role', self::STAFF_ROLES)->where('active', 1)->orderBy('name')->get()->getResultArray();
     }
 
@@ -72,7 +89,7 @@ final class UserDirectory
      */
     public static function requesters(BaseConnection $db): array
     {
-        return $db->table('users')->select(self::columns($db))
+        return $db->table('users')->select(self::columns())
             ->where('role', 'Requester')->orderBy('name')->get()->getResultArray();
     }
 }

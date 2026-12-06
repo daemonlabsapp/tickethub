@@ -3,6 +3,8 @@
 namespace App\Controllers\Admin;
 
 use App\Libraries\Audit;
+use App\Libraries\Users;
+use App\Models\UserModel;
 
 /**
  * Admin → People: requester accounts, plus the data-lifecycle actions on one
@@ -17,16 +19,21 @@ class PeopleController extends AdminBaseController
         if (! $this->newUserAcceptable($p)) {
             return redirect()->back();
         }
-        $now  = date('Y-m-d H:i:s');
-        $temp = $this->randomPassword();
-        $this->db->table('users')->insert([
-            'name'          => $p['name'], 'email' => strtolower(trim($p['email'])),
+        $temp  = $this->randomPassword();
+        $model = new UserModel();
+        $ok    = $model->insert(UserModel::fit([
+            'name'          => $p['name'], 'email' => Users::normalize($p['email']),
             'password_hash' => password_hash($temp, PASSWORD_DEFAULT),
             'role'          => 'Requester', 'title' => ($p['title'] ?? '') ?: 'Employee',
             'dept'          => ($p['dept'] ?? '') ?: null, 'site' => ($p['site'] ?? '') ?: null, 'phone' => ($p['phone'] ?? '') ?: null,
-            'color'         => ['brand', 'ink', 'violet', 'signal'][random_int(0, 3)],
-            'active'        => 1, 'must_change_password' => 1, 'created_at' => $now, 'updated_at' => $now,
-        ] + $this->orgField($p));
+            'color'         => Users::randomColor(),
+            'active'        => 1, 'must_change_password' => 1,
+        ] + $this->orgField($p)));
+        if ($ok === false) {
+            $this->toast($model->firstError(), 'warn');
+
+            return redirect()->back();
+        }
         Audit::log('admin.person_added', $p['email']);
         $this->toast($this->inviteMessage($p['name'], $p['email'], $temp));
 
@@ -42,11 +49,15 @@ class PeopleController extends AdminBaseController
 
             return redirect()->to('/app/admin/people');
         }
-        $this->db->table('users')->where('id', $id)->update([
-            'name'       => $p['name'], 'title' => ($p['title'] ?? '') ?: null,
-            'dept'       => ($p['dept'] ?? '') ?: null, 'site' => ($p['site'] ?? '') ?: null, 'phone' => ($p['phone'] ?? '') ?: null,
-            'updated_at' => date('Y-m-d H:i:s'),
-        ] + $this->orgField($p));
+        $model = new UserModel();
+        if (! $model->update($id, UserModel::fit([
+            'name' => $p['name'], 'title' => ($p['title'] ?? '') ?: null,
+            'dept' => ($p['dept'] ?? '') ?: null, 'site' => ($p['site'] ?? '') ?: null, 'phone' => ($p['phone'] ?? '') ?: null,
+        ] + $this->orgField($p)))) {
+            $this->toast($model->firstError(), 'warn');
+
+            return redirect()->to('/app/admin/people');
+        }
         Audit::log('admin.person_updated', $u['email']);
         $this->toast(lang('Admin.msg.users.updated', [$p['name']]));
 
@@ -54,11 +65,11 @@ class PeopleController extends AdminBaseController
     }
 
     /**
-     * ['org_id' => id|null] from the posted form, only once the organizations migration exists.
+     * ['org_id' => id|null] from the posted form; nothing when the form has no organization field.
      */
     private function orgField(array $p): array
     {
-        if (! array_key_exists('org_id', $p) || ! $this->db->fieldExists('org_id', 'users')) {
+        if (! array_key_exists('org_id', $p)) {
             return [];
         }
         $orgId = (int) $p['org_id'];
@@ -152,31 +163,23 @@ class PeopleController extends AdminBaseController
 
             return redirect()->to('/app/admin/people');
         }
-        $upd = [
-            'name'              => 'Deleted user ' . $id, 'email' => 'deleted-' . $id . '@invalid',
-            'phone'             => null, 'title' => null, 'dept' => null, 'site' => null,
-            'password_hash'     => password_hash(bin2hex(random_bytes(24)), PASSWORD_DEFAULT),
-            'remember_selector' => null, 'remember_validator' => null, 'remember_expires' => null,
-            'active'            => 0, 'updated_at' => date('Y-m-d H:i:s'),
-        ];
-
-        foreach (['totp_secret' => null, 'totp_enabled_at' => null, 'totp_recovery' => null, 'totp_last_step' => null,
-            'azure_oid'         => null, 'sso_subject' => null, 'org_id' => null] as $col => $val) {
-            if ($this->db->fieldExists($col, 'users')) {
-                $upd[$col] = $val;
-            }
-        }
-        if ($this->db->fieldExists('session_epoch', 'users')) {
-            $upd['session_epoch'] = (int) ($u['session_epoch'] ?? 0) + 1;
-        }
+        // Not through UserModel: the placeholder address is deliberately not a
+        // valid one, and credentials and sign-in state are wiped with the rest.
         $placeholder = 'deleted-' . $id . '@invalid';
-        $this->db->table('users')->where('id', $id)->update($upd);
+        $this->db->table('users')->where('id', $id)->update([
+            'name'              => 'Deleted user ' . $id, 'email' => $placeholder,
+            'phone'             => null, 'title' => null, 'dept' => null, 'site' => null,
+            'password_hash'     => Users::sealedPassword(),
+            'remember_selector' => null, 'remember_validator' => null, 'remember_expires' => null,
+            'totp_secret'       => null, 'totp_enabled_at' => null, 'totp_recovery' => null, 'totp_last_step' => null,
+            'azure_oid'         => null, 'sso_subject' => null, 'org_id' => null,
+            'session_epoch'     => (int) $u['session_epoch'] + 1,
+            'active'            => 0, 'updated_at' => date('Y-m-d H:i:s'),
+        ]);
         $this->db->table('api_tokens')->where('user_id', $id)->where('revoked_at', null)->update(['revoked_at' => date('Y-m-d H:i:s')]);
         // Other places the address or name sits verbatim.
         $this->db->table('password_resets')->where('email', $u['email'])->delete();
-        if ($this->db->tableExists('notifications')) {
-            $this->db->table('notifications')->where('user_id', $id)->delete();
-        }
+        $this->db->table('notifications')->where('user_id', $id)->delete();
 
         // LIKE patterns escaped with '!' and said so (ESCAPE '!'): without that
         // clause "jo_smith@" was searched for as "jo!_smith@" and never found.
@@ -184,12 +187,10 @@ class PeopleController extends AdminBaseController
         $contains = static fn (string $v): string => '%' . str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $v) . '%';
 
         foreach ([['audit_log', 'detail'], ['webhook_deliveries', 'payload']] as [$table, $col]) {
-            if ($this->db->tableExists($table) && $this->db->fieldExists($col, $table)) {
-                $this->db->query("UPDATE `{$table}` SET `{$col}` = REPLACE(REPLACE(`{$col}`, ?, ?), ?, ?) WHERE `{$col}` LIKE ? ESCAPE '!' OR `{$col}` LIKE ? ESCAPE '!'", [
-                    $u['email'], $placeholder, $u['name'], 'Deleted user ' . $id,
-                    $contains($u['email']), $contains($u['name']),
-                ]);
-            }
+            $this->db->query("UPDATE `{$table}` SET `{$col}` = REPLACE(REPLACE(`{$col}`, ?, ?), ?, ?) WHERE `{$col}` LIKE ? ESCAPE '!' OR `{$col}` LIKE ? ESCAPE '!'", [
+                $u['email'], $placeholder, $u['name'], 'Deleted user ' . $id,
+                $contains($u['email']), $contains($u['name']),
+            ]);
         }
         // Free text people typed into ticket subjects and messages (signatures,
         // "hi, this is …") cannot be scrubbed reliably by pattern and is kept.
