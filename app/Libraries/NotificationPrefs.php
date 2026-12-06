@@ -2,7 +2,7 @@
 
 namespace App\Libraries;
 
-use Throwable;
+use CodeIgniter\Database\Exceptions\DatabaseException;
 
 /**
  * Per-user notification preferences (user_notification_prefs). A missing row
@@ -145,7 +145,7 @@ class NotificationPrefs
             try {
                 $row                   = db_connect()->table('users')->select('notify_digest')->where('id', $userId)->get()->getRowArray();
                 self::$digest[$userId] = (bool) ($row['notify_digest'] ?? 0);
-            } catch (Throwable $e) {
+            } catch (DatabaseException $e) {
                 self::$digest[$userId] = false; // column not migrated yet
             }
         }
@@ -165,7 +165,7 @@ class NotificationPrefs
                 foreach (db_connect()->table('user_notification_prefs')->where('user_id', $userId)->get()->getResultArray() as $r) {
                     self::$rows[$userId][$r['trigger_event']] = ['email' => (int) $r['email'], 'in_app' => (int) $r['in_app']];
                 }
-            } catch (Throwable $e) {
+            } catch (DatabaseException $e) {
                 // table not migrated yet — everything defaults to on
             }
         }
@@ -214,7 +214,7 @@ class NotificationPrefs
             foreach (db_connect()->table('email_templates')->select('trigger_event, name')->orderBy('id')->get()->getResultArray() as $t) {
                 $list[$t['trigger_event']] = self::label($t['trigger_event'], $t['name']);
             }
-        } catch (Throwable $e) {
+        } catch (DatabaseException $e) {
             // no templates table — in-app kinds only
         }
 
@@ -223,14 +223,6 @@ class NotificationPrefs
         }
 
         return $list;
-    }
-
-    /**
-     * Which channels make sense for a trigger (email templates → email, in-app kinds → in_app).
-     */
-    public static function channelsFor(string $trigger): array
-    {
-        return isset(self::IN_APP[$trigger]) ? ['in_app'] : ['email'];
     }
 
     private static function label(string $trigger, string $name): string

@@ -2,8 +2,8 @@
 
 namespace App\Libraries;
 
+use CodeIgniter\HTTP\Exceptions\HTTPException;
 use RuntimeException;
-use Throwable;
 
 /**
  * Generic OpenID Connect relying party (authorization code + PKCE S256).
@@ -200,7 +200,7 @@ class Oidc
                 if ($ui->getStatusCode() === 200 && is_array($info) && (string) ($info['sub'] ?? $claims['sub']) === (string) $claims['sub']) {
                     $claims += $info; // verified id_token claims win on conflict
                 }
-            } catch (Throwable $e) {
+            } catch (HTTPException $e) {
                 log_message('warning', 'OIDC userinfo fetch failed: {msg}', ['msg' => $e->getMessage()]);
             }
         }

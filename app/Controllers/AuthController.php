@@ -6,7 +6,6 @@ use App\Libraries\Audit;
 use App\Libraries\Branding;
 use App\Libraries\Groups;
 use App\Libraries\Ldap;
-use App\Libraries\Mailer;
 use App\Libraries\Oidc;
 use App\Libraries\PasswordFailures;
 use App\Libraries\Saml;
@@ -32,7 +31,8 @@ class AuthController extends BaseController
     public function index()
     {
         if ($this->me) {
-            return redirect()->to($this->isAgentRole() ? '/app/dashboard' : '/portal');
+            // withCookies(): see login().
+            return redirect()->to($this->isAgentRole() ? '/app/dashboard' : '/portal')->withCookies();
         }
 
         return redirect()->to('/login');
@@ -41,7 +41,11 @@ class AuthController extends BaseController
     public function login()
     {
         if ($this->me) {
-            return redirect()->to($this->isAgentRole() ? '/app/dashboard' : '/portal');
+            // withCookies(): a remembered-device sign-in has just rotated the
+            // th_remember cookie on the controller response; a RedirectResponse
+            // does not carry it otherwise, and the browser would keep the old,
+            // now useless, one.
+            return redirect()->to($this->isAgentRole() ? '/app/dashboard' : '/portal')->withCookies();
         }
 
         $error = $this->session->getFlashdata('error');
@@ -1047,7 +1051,7 @@ class AuthController extends BaseController
 
             return redirect()->to('/forgot');
         }
-        if (! Mailer::configured()) {
+        if (! service('mailer')->configured()) {
             $this->session->setFlashdata('error', 'Email sending is not configured — ask an administrator to reset your password.');
 
             return redirect()->to('/forgot');
@@ -1081,7 +1085,7 @@ class AuthController extends BaseController
                 'created_at' => date('Y-m-d H:i:s'),
             ]);
             $service = Branding::name();
-            Mailer::send(
+            service('mailer')->send(
                 $to,
                 'Reset your ' . $service . ' password',
                 'Hi ' . explode(' ', $user['name'])[0] . ",\n\nSomeone (hopefully you) asked to reset your " . $service . ' password.'

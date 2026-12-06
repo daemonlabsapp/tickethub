@@ -3,8 +3,9 @@
 namespace App\Controllers\Api;
 
 use App\Controllers\BaseController;
-use App\Libraries\TicketAccess;
-use Throwable;
+use CodeIgniter\API\ResponseTrait;
+use CodeIgniter\HTTP\Exceptions\HTTPException;
+use CodeIgniter\HTTP\ResponseInterface;
 
 /**
  * Shared plumbing for the JSON API: body parsing, error shape, pagination.
@@ -12,9 +13,16 @@ use Throwable;
  * Every list is {data: [...], page, per_page, total}; every error is
  * {error: "..."} with a meaningful status code. Scoping comes from the token's
  * user through BaseController, exactly as the UI applies it.
+ *
+ * Responses go through the framework's API ResponseTrait, always as JSON
+ * (the Accept header is not negotiated). Its fail() and paginate() are
+ * replaced below: TicketHub's error body is just {error}, not the trait's
+ * {status, error, messages}, and paginate() takes a row-shaping callback.
  */
 abstract class ApiController extends BaseController
 {
+    use ResponseTrait;
+
     protected const PER_PAGE_MAX = 100;
 
     /**
@@ -25,7 +33,7 @@ abstract class ApiController extends BaseController
     {
         try {
             $body = $this->request->getJSON(true);
-        } catch (Throwable $e) {
+        } catch (HTTPException $e) {
             return null;
         }
         if ($body === null && trim((string) $this->request->getBody()) !== ''
@@ -46,14 +54,24 @@ abstract class ApiController extends BaseController
         return (array) $this->request->getPost();
     }
 
+    /**
+     * {error: $message} with this status.
+     *
+     * @return ResponseInterface
+     */
     protected function fail(string $message, int $code)
     {
-        return $this->response->setStatusCode($code)->setJSON(['error' => $message]);
+        return $this->respond(['error' => $message], $code);
     }
 
+    /**
+     * $data as the JSON body with this status.
+     *
+     * @return ResponseInterface
+     */
     protected function ok(array $data, int $code = 200)
     {
-        return $this->response->setStatusCode($code)->setJSON($data);
+        return $this->respond($data, $code);
     }
 
     /**
@@ -84,58 +102,15 @@ abstract class ApiController extends BaseController
         ]);
     }
 
-    /**
-     * Paginate an already-filtered PHP array (used where scoping is done in PHP).
-     */
-    protected function paginateArray(array $rows, callable $shape)
-    {
-        [$page, $perPage] = $this->paging();
-
-        return $this->ok([
-            'data' => array_map($shape, array_slice(array_values($rows), ($page - 1) * $perPage, $perPage)),
-            'page' => $page, 'per_page' => $perPage, 'total' => count($rows),
-            'meta' => ['total' => count($rows), 'page' => $page, 'per_page' => $perPage],
-        ]);
-    }
-
     protected function isAgent(): bool
     {
         return $this->isAgentRole();
     }
 
-    /*
-     * Requester tokens see what the requester sees in the portal: their own
-     * tickets, plus their organization's when it shares tickets. One rule,
-     * App\Libraries\TicketAccess, for every API controller; staff keep the
-     * group scope from BaseController.
-     */
-
-    protected function canSeeTicket(array $t): bool
-    {
-        if ($this->me && ! $this->isAgentRole()) {
-            return TicketAccess::requesterCanSee($this->me, $t);
-        }
-
-        return parent::canSeeTicket($t);
-    }
-
-    protected function scopeTickets(array $tickets): array
-    {
-        if ($this->me && ! $this->isAgentRole()) {
-            return TicketAccess::filter($this->me, $tickets);
-        }
-
-        return parent::scopeTickets($tickets);
-    }
-
-    protected function scopeWhere($builder, string $alias = '')
-    {
-        if ($this->me && ! $this->isAgentRole()) {
-            return TicketAccess::scope($builder, $this->me, $alias);
-        }
-
-        return parent::scopeWhere($builder, $alias);
-    }
+    // Ticket visibility (canSeeTicket, scopeTickets, scopeWhere) comes from
+    // BaseController, which applies App\Libraries\TicketAccess for everyone:
+    // a requester token sees what the requester sees in the portal, staff
+    // tokens keep the group scope.
 
     protected function canManage(): bool
     {

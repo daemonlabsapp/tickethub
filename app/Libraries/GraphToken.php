@@ -66,6 +66,7 @@ class GraphToken
                 ? (self::$fetcher)($tenant, $client, $secret)
                 : self::request($tenant, $client, $secret);
         } catch (Throwable $e) {
+            // Deliberately broad: callers get null plus lastError(), never an exception mid-send or mid-poll.
             self::$lastError = 'Could not reach Microsoft Entra: ' . $e->getMessage();
             log_message('error', 'GraphToken: token request failed: {msg}', ['msg' => $e->getMessage()]);
 

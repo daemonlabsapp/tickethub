@@ -3,6 +3,7 @@
 namespace App\Libraries;
 
 use Closure;
+use CodeIgniter\Database\Exceptions\DatabaseException;
 use Config\Services;
 use InvalidArgumentException;
 use JsonException;
@@ -222,9 +223,10 @@ class Mailer
             return false;
         }
 
-        $token = GraphToken::get();
+        $graphToken = service('graphToken');
+        $token      = $graphToken->get();
         if ($token === null) {
-            self::$lastError = 'Could not get a Microsoft Graph token — ' . (GraphToken::lastError() ?? 'unknown error');
+            self::$lastError = 'Could not get a Microsoft Graph token — ' . ($graphToken->lastError() ?? 'unknown error');
             log_message('error', 'Mailer: Graph send of "{subject}" to {to} skipped: {err}', ['subject' => $subject, 'to' => $to, 'err' => self::$lastError]);
 
             return false;
@@ -238,6 +240,7 @@ class Mailer
                 ? (self::$graphSender)($url, $headers, $json)
                 : self::graphPost($url, $headers, $json);
         } catch (Throwable $e) {
+            // Deliberately broad: a mail failure must never break the ticket work that sent it.
             self::$lastError = 'Could not reach Microsoft Graph: ' . $e->getMessage();
             log_message('error', 'Mailer: Graph send of "{subject}" to {to} failed: {msg}', ['subject' => $subject, 'to' => $to, 'msg' => $e->getMessage()]);
 
@@ -320,6 +323,7 @@ class Mailer
                 'subject' => $subject, 'to' => $to, 'debug' => strip_tags($email->printDebugger(['headers'])),
             ]);
         } catch (Throwable $e) {
+            // Deliberately broad: a mail failure must never break the ticket work that sent it.
             self::$lastError = 'SMTP error: ' . $e->getMessage();
             log_message('error', 'Mailer: exception sending to {to}: {msg}', ['to' => $to, 'msg' => $e->getMessage()]);
         }
@@ -429,7 +433,7 @@ class Mailer
                 'SELECT u.email FROM ticket_watchers w JOIN users u ON u.id = w.user_id WHERE w.ticket_id = ? AND u.active = 1',
                 [$ticketId],
             )->getResultArray();
-        } catch (Throwable $e) {
+        } catch (DatabaseException $e) {
             log_message('error', 'Watcher lookup failed: {msg}', ['msg' => $e->getMessage()]);
 
             return [];
@@ -534,7 +538,7 @@ class Mailer
 
             try {
                 return $id === null || NotificationPrefs::wants($id, $trigger);
-            } catch (Throwable $e) {
+            } catch (DatabaseException $e) {
                 return true;
             }
         }));

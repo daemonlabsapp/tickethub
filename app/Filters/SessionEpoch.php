@@ -2,6 +2,7 @@
 
 namespace App\Filters;
 
+use App\Libraries\RememberMe;
 use CodeIgniter\Filters\FilterInterface;
 use CodeIgniter\HTTP\RequestInterface;
 use CodeIgniter\HTTP\ResponseInterface;
@@ -42,7 +43,7 @@ class SessionEpoch implements FilterInterface
         if ((int) $session->get('session_epoch') !== $current) {
             $session->destroy();
 
-            return redirect()->to('/login?signed_out=1')->deleteCookie('th_remember');
+            return redirect()->to('/login?signed_out=1')->deleteCookie(RememberMe::COOKIE);
         }
 
         return null;

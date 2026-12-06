@@ -111,6 +111,13 @@ Upgrade notes for operators live in [docs/UPGRADING.md](docs/UPGRADING.md).
   install when the image is built.
 - **Coding standard.** The code follows the CodeIgniter coding standard, and
   CI checks it.
+- **The dashboard, reports and API ticket list are calculated in the
+  database** instead of loading every ticket, so they stay fast on large desks.
+  The figures are unchanged.
+- **Approval decisions are linked to their ticket note** instead of being
+  recognised by the note's English wording (a migration links existing notes),
+  so `ticket.approved` / `ticket.rejected` webhooks no longer depend on the
+  text.
 - **Outgoing mail checks every address.** Each To and Cc must be one plain
   address, and saving Admin → Email settings refuses an invalid From
   address instead of storing it.
@@ -199,6 +206,15 @@ Upgrade notes for operators live in [docs/UPGRADING.md](docs/UPGRADING.md).
   fallback team). Deleting a KB article also removes its votes and its links
   from problems.
 - **Ticket search finds subjects with an apostrophe.**
+- **"Keep me signed in" works more than once.** Signing in from the cookie
+  issued a new one that the redirect dropped, so the next visit asked for the
+  password again.
+- **Resolving a ticket that is already resolved changes nothing**: it no
+  longer sends the resolution email again or moves the resolved time (Resolve
+  button, status menu, bulk change and rules).
+- **Replies through the API behave like the others:** an agent's reply counts
+  as the first response, and a requester's reply moves a Pending ticket back to
+  Open and restarts the SLA clock.
 - **A new desk without teams can take its first ticket.** It goes to a
   "Service Desk" team created for it. A default team setting that names a
   deleted team falls back to the first team, for tickets and for agents added

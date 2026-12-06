@@ -15,8 +15,13 @@ namespace App\Libraries;
  * every call, so switching the option off (or moving someone out of the
  * organization) takes the access away on the very next request.
  *
- * Staff are held to the group scope (BaseController::canSeeTicket); the
- * organization option never widens it, so for them this is "own tickets only".
+ * Staff (agents, supervisors, administrators) are held to the group scope
+ * instead: staffCanSee() / staffScope(). Administrators see every ticket;
+ * agents and supervisors see their own group's queue plus anything assigned
+ * to them directly. The organization option never widens that. canSee() and
+ * visibleScope() pick the right rule from the person's role, and are what the
+ * workspace, the dashboard, reports, search and the API all use.
+ *
  * What a requester sees inside a ticket (no internal notes, no system chatter)
  * is th_requester_visible(), the same for colleagues as for the requester.
  */
@@ -33,6 +38,93 @@ final class TicketAccess
      * scope(): everything they may see (their own, plus the organization's when shared).
      */
     public const ALL = 'all';
+
+    /**
+     * Is this person staff (sees tickets by group scope rather than as a requester)?
+     */
+    public static function isStaff(?array $user): bool
+    {
+        return $user !== null && in_array($user['role'] ?? '', self::AGENT_ROLES, true);
+    }
+
+    /**
+     * May this person see this ticket at all? Staff by the group scope,
+     * everyone else as a requester. Nobody signed in sees nothing.
+     */
+    public static function canSee(?array $user, array $ticket): bool
+    {
+        if ($user === null || (int) ($user['id'] ?? 0) <= 0) {
+            return false;
+        }
+
+        return self::isStaff($user) ? self::staffCanSee($user, $ticket) : self::requesterCanSee($user, $ticket);
+    }
+
+    /**
+     * The staff rule: administrators see everything; agents and supervisors
+     * see their own group's queue plus anything assigned to them.
+     */
+    public static function staffCanSee(array $user, array $ticket): bool
+    {
+        if (($user['role'] ?? '') === 'Administrator') {
+            return true;
+        }
+        $group = (int) ($user['group_id'] ?? 0);
+
+        return ($group > 0 && (int) ($ticket['group_id'] ?? 0) === $group)
+            || (int) ($ticket['agent_id'] ?? 0) === (int) ($user['id'] ?? 0);
+    }
+
+    /**
+     * The staff rule as a WHERE clause on a tickets query builder. $alias is
+     * the table alias, if any.
+     *
+     * @param mixed $builder
+     */
+    public static function staffScope($builder, array $user, string $alias = '')
+    {
+        if (($user['role'] ?? '') === 'Administrator') {
+            return $builder;
+        }
+        $p     = $alias !== '' ? $alias . '.' : '';
+        $group = (int) ($user['group_id'] ?? 0);
+        $builder->groupStart()->where($p . 'agent_id', (int) ($user['id'] ?? 0));
+        if ($group > 0) {
+            $builder->orWhere($p . 'group_id', $group);
+        }
+
+        return $builder->groupEnd();
+    }
+
+    /**
+     * canSee() as a WHERE clause: the staff scope or the requester scope,
+     * whichever applies to this person. Nobody signed in matches nothing.
+     *
+     * @param mixed $builder
+     */
+    public static function visibleScope($builder, ?array $user, string $alias = '')
+    {
+        if ($user === null || (int) ($user['id'] ?? 0) <= 0) {
+            return $builder->where('1 = 0', null, false);
+        }
+
+        return self::isStaff($user) ? self::staffScope($builder, $user, $alias) : self::scope($builder, $user, $alias);
+    }
+
+    /**
+     * Filter loaded ticket rows down to what canSee() allows.
+     */
+    public static function filterVisible(?array $user, array $tickets): array
+    {
+        if ($user === null) {
+            return [];
+        }
+        if (! self::isStaff($user)) {
+            return self::filter($user, $tickets);
+        }
+
+        return array_values(array_filter($tickets, static fn ($t) => self::staffCanSee($user, $t)));
+    }
 
     /**
      * The pure rule. $sharedOrgId is the viewer's organization when it shares

@@ -504,7 +504,7 @@ final class MimeMessage
                     return mb_scrub($out, 'UTF-8');
                 }
             } catch (Throwable) {
-                // fall through
+                // Deliberately broad: parsing never throws on hostile input; fall through to iconv.
             }
         }
         if (function_exists('iconv')) {

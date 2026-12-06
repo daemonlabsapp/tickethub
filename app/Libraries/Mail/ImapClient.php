@@ -202,7 +202,7 @@ final class ImapClient
         try {
             $this->command('LOGOUT');
         } catch (Throwable) {
-            // closing anyway
+            // Deliberately broad: closing anyway, and a failed goodbye must not mask the poll's result.
         } finally {
             $this->transport->close();
         }

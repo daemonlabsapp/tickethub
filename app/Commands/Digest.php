@@ -2,7 +2,6 @@
 
 namespace App\Commands;
 
-use App\Libraries\Mailer;
 use CodeIgniter\CLI\BaseCommand;
 use CodeIgniter\CLI\CLI;
 
@@ -42,7 +41,8 @@ class Digest extends BaseCommand
 
             return EXIT_SUCCESS;
         }
-        if (! $dry && ! Mailer::configured()) {
+        $mailer = service('mailer');
+        if (! $dry && ! $mailer->configured()) {
             CLI::error('SMTP is not configured (Admin → Email settings); nothing sent. Use --dry-run to preview.');
 
             return EXIT_ERROR;
@@ -71,7 +71,7 @@ class Digest extends BaseCommand
 
                 continue;
             }
-            if (Mailer::send($u['email'], $subject, $body)) {
+            if ($mailer->send($u['email'], $subject, $body)) {
                 $sent++;
                 CLI::write('Sent to ' . $u['email'] . ' (' . count($rows) . ')', 'green');
             } else {

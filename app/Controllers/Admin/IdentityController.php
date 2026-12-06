@@ -2,21 +2,44 @@
 
 namespace App\Controllers\Admin;
 
-use App\Controllers\BaseController;
 use App\Libraries\Audit;
 use App\Libraries\Ldap;
 use App\Libraries\Oidc;
 use App\Libraries\Saml;
 use App\Libraries\Settings;
 use App\Libraries\Users;
+use CodeIgniter\HTTP\IncomingRequest;
 use Throwable;
 
 /**
  * Admin → Identity tab: MFA policy, generic OIDC, LDAP/AD, SAML. Routes in Config/Routes/identity.php.
  */
-class IdentityController extends BaseController
+class IdentityController extends AdminBaseController
 {
     private const TAB = '/app/admin/identity';
+
+    /**
+     * Tab data: who has two-factor sign-in, and the addresses an identity provider needs.
+     */
+    public static function tabData(IncomingRequest $request, ?array $me): array
+    {
+        try {
+            $mfaUsers = db_connect()->table('users')->select('id, name, email, role, totp_enabled_at, auth_provider')
+                ->where('totp_enabled_at IS NOT NULL', null, false)->orderBy('name')->get()->getResultArray();
+        } catch (Throwable $e) {
+            $mfaUsers = []; // migration not applied yet
+        }
+
+        return [
+            'mfaUsers'        => $mfaUsers,
+            'ldapAvailable'   => Ldap::available(),
+            'oidcCallback'    => site_url('auth/oidc/callback'),
+            'samlAvailable'   => Saml::available(),
+            'samlAcsUrl'      => site_url('auth/saml/acs'),
+            'samlMetadataUrl' => site_url('auth/saml/metadata'),
+            'samlEntityId'    => Saml::available() ? Saml::spEntityId() : site_url('auth/saml/metadata'),
+        ];
+    }
 
     public function saveMfa()
     {

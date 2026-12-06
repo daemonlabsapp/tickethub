@@ -4,7 +4,6 @@ namespace App\Libraries;
 
 use LDAP\Connection;
 use RuntimeException;
-use Throwable;
 
 /**
  * LDAP / Active Directory sign-in. Service-account bind → search for the user
@@ -174,7 +173,7 @@ class Ldap
             @ldap_unbind($conn);
 
             return ['ok' => true, 'message' => 'Connected and bound; the base DN is readable.'];
-        } catch (Throwable $e) {
+        } catch (RuntimeException $e) {
             return ['ok' => false, 'message' => $e->getMessage()];
         }
     }

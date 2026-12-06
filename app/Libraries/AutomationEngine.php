@@ -195,19 +195,27 @@ class AutomationEngine
         // Messages written by the action that just fired (system notes, replies)
         // say what happened; each distinct thing becomes one derived event, and
         // recentlySent() stops the same one going out twice inside the window.
-        $since  = date('Y-m-d H:i:s', time() - 15);
-        $extra  = [];
-        $recent = $this->db->table('ticket_messages')->where('ticket_id', $ticketId)
-            ->where('created_at >=', $since)->orderBy('id')->get()->getResultArray();
+        $since = date('Y-m-d H:i:s', time() - 15);
+        $extra = [];
+        // An approval decision is known by its link to the approval row
+        // (ticket_messages.approval_id), not by the wording of its note.
+        $linked = TicketTransitions::messagesLinkApprovals();
+        $query  = $this->db->table('ticket_messages m')->select('m.*')
+            ->where('m.ticket_id', $ticketId)->where('m.created_at >=', $since)->orderBy('m.id');
+        if ($linked) {
+            $query->select('a.status AS approval_status')->join('ticket_approvals a', 'a.id = m.approval_id', 'left');
+        }
+        $recent = $query->get()->getResultArray();
 
         foreach ($recent as $m) {
-            $body = (string) $m['body'];
+            $body     = (string) $m['body'];
+            $decision = $m['approval_status'] ?? null;
             if ($m['kind'] === 'reply') {
                 $extra[] = 'ticket.replied';
             } elseif ($m['kind'] === 'system') {
-                if (str_starts_with($body, 'Approved by ')) {
+                if ($decision === 'Approved') {
                     $extra[] = 'ticket.approved';
-                } elseif (str_starts_with($body, 'Rejected by ')) {
+                } elseif ($decision === 'Rejected') {
                     $extra[] = 'ticket.rejected';
                 } elseif (preg_match('/\b(Status changed to|status →|Resolved by|Marked as) ?Resolved\b|\bResolved\b.*\bby\b/i', $body) && $t['status'] === 'Resolved') {
                     $extra[] = 'ticket.resolved';
@@ -378,6 +386,7 @@ class AutomationEngine
         $now     = date('Y-m-d H:i:s');
         $upd     = ['updated_at' => $now];
         $done    = [];
+        $to      = null; // a set_status target, applied with the rest below
 
         $requester = $this->db->table('users')->where('id', $t['requester_id'])->get()->getRowArray() ?? [];
         $agent     = $t['agent_id'] ? $this->db->table('users')->where('id', $t['agent_id'])->get()->getRowArray() : null;
@@ -391,20 +400,17 @@ class AutomationEngine
                 case 'set_status':
                     // The same approval rules as a person: a rule cannot finish a
                     // request still awaiting approval, nor reopen a rejected one.
-                    $finishing = in_array($value, ['Resolved', 'Closed'], true);
-                    if ($finishing && $this->db->table('ticket_approvals')->where('ticket_id', $t['id'])->where('status', 'Pending')->countAllResults() > 0) {
+                    if (TicketTransitions::approvalBlocks((int) $t['id'], $value)) {
                         $done[] = 'status unchanged (waiting on an approval)';
                         break;
                     }
-                    if (! $finishing && ! th_is_open($t) && TicketIntake::requestRejected((int) $t['id'])) {
+                    if (TicketTransitions::rejectedBlocks($t, $value)) {
                         $done[] = 'status unchanged (rejected request)';
                         break;
                     }
                     if (isset(TH_STATUS[$value])) {
-                        $upd['status']      = $value;
-                        $upd['resolved_at'] = $value === 'Resolved' ? $now : ($value === 'Closed' ? ($t['resolved_at'] ?? $now) : null);
-                        $upd                = th_status_change($t, $upd);
-                        $done[]             = 'status → ' . $value;
+                        $to     = $value;
+                        $done[] = 'status → ' . $value;
                     }
                     break;
 
@@ -511,8 +517,13 @@ class AutomationEngine
             }
         }
 
-        if (count($upd) > 1) {
-            $this->db->table('tickets')->where('id', $t['id'])->update($upd);
+        if ($to !== null || count($upd) > 1) {
+            // The rule's own summary note (below) says what happened, and the
+            // caller (event() / run()) sends the webhooks.
+            (new TicketTransitions())->change($t, $to ?? $t['status'], null, [
+                'set'    => $upd, 'now' => $now, 'guard' => false, 'note' => false,
+                'notify' => false, 'automations' => false,
+            ]);
         }
         if (! empty($upd['agent_id']) && (int) $upd['agent_id'] !== (int) ($t['agent_id'] ?? 0)) {
             TicketIntake::notifyUsers(

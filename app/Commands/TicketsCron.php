@@ -3,13 +3,13 @@
 namespace App\Commands;
 
 use App\Libraries\AutomationEngine;
-use App\Libraries\GraphMail;
-use App\Libraries\ImapMail;
+use App\Libraries\FileLock;
 use App\Libraries\PdqConnect;
 use App\Libraries\TicketIntake;
 use App\Libraries\Webhooks;
 use CodeIgniter\CLI\BaseCommand;
 use CodeIgniter\CLI\CLI;
+use RuntimeException;
 use Throwable;
 
 class TicketsCron extends BaseCommand
@@ -24,20 +24,14 @@ class TicketsCron extends BaseCommand
 
         // One pass at a time. A slow mailbox poll overlapping the next scheduled
         // run would evaluate the same rules and ingest the same mail twice.
-        $lockPath = WRITEPATH . 'cache/tickets-cron.lock';
-        if (! is_dir(dirname($lockPath))) {
-            @mkdir(dirname($lockPath), 0775, true);
-        }
-        // Silenced: the framework turns the warning into an exception, and this
-        // check, its message and the exit code would never be reached.
-        $lock = @fopen($lockPath, 'cb');
-        if (! $lock) {
-            CLI::error('Could not open ' . $lockPath . ' — check writable/cache permissions.');
+        try {
+            $lock = FileLock::tryAcquire('tickets-cron');
+        } catch (RuntimeException $e) {
+            CLI::error($e->getMessage());
 
             return EXIT_ERROR;
         }
-        if (! flock($lock, LOCK_EX | LOCK_NB)) {
-            fclose($lock);
+        if ($lock === null) {
             // Not a failure: the run holding the lock does this pass's work.
             CLI::write('tickets:cron is already running — exiting.', 'yellow');
 
@@ -60,12 +54,14 @@ class TicketsCron extends BaseCommand
                 $actions[] = 'Recurring tickets failed: ' . $e->getMessage();
                 $failed    = true;
             }
-            if (GraphMail::configured()) {
-                $actions = array_merge($actions, GraphMail::poll());
+            $graph = service('graphMail');
+            if ($graph->configured()) {
+                $actions = array_merge($actions, $graph->poll());
             }
-            if (ImapMail::configured()) {
+            $imap = service('imapMail');
+            if ($imap->configured()) {
                 try {
-                    $actions = array_merge($actions, ImapMail::poll(throw: true));
+                    $actions = array_merge($actions, $imap->poll(throw: true));
                 } catch (Throwable $e) {
                     log_message('error', 'IMAP poll failed: {msg}', ['msg' => $e->getMessage()]);
                     $actions[] = 'IMAP poll failed: ' . $e->getMessage();
@@ -87,8 +83,7 @@ class TicketsCron extends BaseCommand
                 $failed    = true;
             }
         } finally {
-            flock($lock, LOCK_UN);
-            fclose($lock);
+            $lock->release();
         }
 
         if (! $actions) {

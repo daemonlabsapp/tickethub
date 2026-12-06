@@ -54,32 +54,19 @@ class ImapMail
         if (! self::configured()) {
             return ['IMAP mailbox polling is not configured.'];
         }
-        $lockPath = WRITEPATH . 'cache/imap-poll.lock';
-        if (! is_dir(dirname($lockPath))) {
-            @mkdir(dirname($lockPath), 0775, true);
-        }
-        $lock = @fopen($lockPath, 'cb');
-        if ($lock && ! flock($lock, LOCK_EX | LOCK_NB)) {
-            fclose($lock);
 
-            return ['An IMAP poll is already running — skipped this one.'];
-        }
+        return FileLock::run('imap-poll', static function () use ($limit, $throw): array {
+            try {
+                return self::pollLocked($limit);
+            } catch (ImapException $e) {
+                if ($throw) {
+                    throw $e;
+                }
+                log_message('error', 'IMAP poll failed: {msg}', ['msg' => $e->getMessage()]);
 
-        try {
-            return self::pollLocked($limit);
-        } catch (ImapException $e) {
-            if ($throw) {
-                throw $e;
+                return ['IMAP error: ' . $e->getMessage()];
             }
-            log_message('error', 'IMAP poll failed: {msg}', ['msg' => $e->getMessage()]);
-
-            return ['IMAP error: ' . $e->getMessage()];
-        } finally {
-            if ($lock) {
-                flock($lock, LOCK_UN);
-                fclose($lock);
-            }
-        }
+        }, static fn (): array => ['An IMAP poll is already running — skipped this one.']);
     }
 
     /**
@@ -149,7 +136,8 @@ class ImapMail
                 try {
                     $actions[] = self::ingest($intake, $raw);
                 } catch (Throwable $e) {
-                    // Left unseen so it is tried again; the rest of the batch goes on.
+                    // Deliberately broad: whatever went wrong, the message is left
+                    // unseen to be tried again and the rest of the batch goes on.
                     log_message('error', 'IMAP message {uid} could not be filed: {msg}', ['uid' => $uid, 'msg' => $e->getMessage()]);
                     $actions[] = 'Could not file a message (' . $e->getMessage() . ') — left unread; it is retried on the next poll.';
 
