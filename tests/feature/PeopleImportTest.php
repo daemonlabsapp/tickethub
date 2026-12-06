@@ -31,7 +31,9 @@ final class PeopleImportTest extends FeatureTestCase
         parent::tearDown();
     }
 
-    /** POST the preview as pasted CSV; returns the session (with the staged import id) for the next step. */
+    /**
+     * POST the preview as pasted CSV; returns the session (with the staged import id) for the next step.
+     */
     private function preview(string $csv, array $options = []): array
     {
         $result = $this->postForm('app/admin/import/preview', ['csv_text' => $csv] + $options, $this->sessionFor(self::ADMIN));
@@ -167,7 +169,7 @@ final class PeopleImportTest extends FeatureTestCase
 
         // Someone adds the same person by hand between preview and import.
         $this->db->table('users')->insert([
-            'name' => 'Added By Hand', 'email' => 'late@example.com', 'password_hash' => 'x', 'role' => 'Requester',
+            'name'  => 'Added By Hand', 'email' => 'late@example.com', 'password_hash' => 'x', 'role' => 'Requester',
             'color' => 'ink', 'active' => 1, 'created_at' => date('Y-m-d H:i:s'), 'updated_at' => date('Y-m-d H:i:s'),
         ]);
 

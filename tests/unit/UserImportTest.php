@@ -11,10 +11,13 @@ use CodeIgniter\Test\CIUnitTestCase;
  */
 final class UserImportTest extends CIUnitTestCase
 {
-    /** @return array<string, string> row number => first error, for rows with errors */
+    /**
+     * @return array<string, string> row number => first error, for rows with errors
+     */
     private static function errors(array $parsed): array
     {
         $out = [];
+
         foreach ($parsed['rows'] as $r) {
             if ($r['errors']) {
                 $out[$r['row']] = implode(' | ', $r['errors']);
@@ -38,6 +41,7 @@ final class UserImportTest extends CIUnitTestCase
     private static function byRow(array $plan): array
     {
         $out = [];
+
         foreach ($plan['rows'] as $p) {
             $out[$p['row']] = $p;
         }
@@ -45,7 +49,7 @@ final class UserImportTest extends CIUnitTestCase
         return $out;
     }
 
-    /* ------------------------------------------------------------- parsing */
+    // ------------------------------------------------------------- parsing
 
     public function testPlainCommaFile(): void
     {
@@ -147,6 +151,7 @@ final class UserImportTest extends CIUnitTestCase
     public function testTooManyRows(): void
     {
         $ok = "email\n";
+
         for ($i = 1; $i <= UserImport::MAX_ROWS; $i++) {
             $ok .= 'user' . $i . "@example.com\n";
         }
@@ -188,7 +193,7 @@ final class UserImportTest extends CIUnitTestCase
         $this->assertSame(100, mb_strlen($p['rows'][0]['values']['name']));
     }
 
-    /* ---------------------------------------------------------- validation */
+    // ---------------------------------------------------------- validation
 
     public function testEmailSyntax(): void
     {
@@ -223,7 +228,7 @@ final class UserImportTest extends CIUnitTestCase
         $this->assertStringContainsString('more than once in the file (rows 2, 4)', $errors[2]);
     }
 
-    /* ------------------------------------------------------------ planning */
+    // ------------------------------------------------------------ planning
 
     public function testNewPeopleAreCreatedWithDefaults(): void
     {

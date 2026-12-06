@@ -14,6 +14,7 @@ final class NotificationPrefsTest extends CIUnitTestCase
     private function prefs(array $inApp): array
     {
         $rows = [];
+
         foreach ($inApp as $trigger => $on) {
             $rows[$trigger] = ['email' => 1, 'in_app' => $on ? 1 : 0];
         }
@@ -44,6 +45,7 @@ final class NotificationPrefsTest extends CIUnitTestCase
         $prefs = $this->prefs(['approval' => false]);
 
         $this->assertFalse(NotificationPrefs::inAppAllowed('change_approval', $prefs));
+
         // No in-app preference covers these: always shown.
         foreach (['sla_breach', 'follow_up', 'announcement', 'task', 'unknown-kind'] as $type) {
             $this->assertTrue(NotificationPrefs::inAppAllowed($type, $this->prefs(array_fill_keys(array_keys(NotificationPrefs::IN_APP), false))), $type);

@@ -2,6 +2,8 @@
 
 namespace App\Commands;
 
+use App\Controllers\BaseController;
+use App\Libraries\SiteAddress;
 use App\Libraries\Users;
 use CodeIgniter\CLI\BaseCommand;
 use CodeIgniter\CLI\CLI;
@@ -56,7 +58,7 @@ class Setup extends BaseCommand
             return EXIT_USER_INPUT;
         }
 
-        $force = array_key_exists('force', $params) || CLI::getOption('force') !== null;
+        $force  = array_key_exists('force', $params) || CLI::getOption('force') !== null;
         $admins = $db->table('users')->where('role', 'Administrator')->where('active', 1)->countAllResults();
         if ($admins > 0 && ! $force) {
             CLI::error('An active Administrator already exists (' . $admins . ' found). Nothing changed.');
@@ -75,7 +77,7 @@ class Setup extends BaseCommand
         if ($password === '') {
             $password  = $this->randomPassword();
             $generated = true;
-        } elseif ($problem = \App\Controllers\BaseController::passwordProblem($password, $email)) {
+        } elseif ($problem = BaseController::passwordProblem($password, $email)) {
             CLI::error('Password rejected: ' . $problem);
 
             return EXIT_USER_INPUT;
@@ -83,10 +85,10 @@ class Setup extends BaseCommand
 
         // Site address: links in every email and the SSO callbacks depend on it,
         // so settle it here rather than leave the installer on localhost.
-        $url = trim((string) SiteUrl::option('url', $params));
+        $url    = trim((string) SiteUrl::option('url', $params));
         $docker = getenv('TICKETHUB_DOCKER') === '1';
         if ($url === '' && ! $docker && ENVIRONMENT === 'production' && function_exists('stream_isatty') && stream_isatty(STDIN)
-            && \App\Libraries\SiteAddress::isLocalHost(\App\Libraries\SiteAddress::parse(config('App')->baseURL)['host'])) {
+            && SiteAddress::isLocalHost(SiteAddress::parse(config('App')->baseURL)['host'])) {
             $url = trim(CLI::prompt('Address people will use (e.g. https://helpdesk.example.com/), blank to keep ' . config('App')->baseURL));
         }
         if ($url !== '') {
@@ -106,19 +108,19 @@ class Setup extends BaseCommand
         $existing = Users::byEmail($email);
         if ($existing) {
             $db->table('users')->where('id', $existing['id'])->update([
-                'name' => $name, 'password_hash' => $hash, 'role' => 'Administrator', 'active' => 1,
+                'name'                 => $name, 'password_hash' => $hash, 'role' => 'Administrator', 'active' => 1,
                 'must_change_password' => 1,
-                'remember_selector' => null, 'remember_validator' => null, 'remember_expires' => null,
-                'updated_at' => $now,
+                'remember_selector'    => null, 'remember_validator' => null, 'remember_expires' => null,
+                'updated_at'           => $now,
             ]);
             // Kick out any session that was using the old credentials.
             $db->table('users')->where('id', $existing['id'])->set('session_epoch', 'session_epoch + 1', false)->update();
             $verb = 'Updated';
         } else {
             $db->table('users')->insert([
-                'name' => $name, 'email' => $email, 'password_hash' => $hash,
-                'role' => 'Administrator', 'title' => 'Administrator', 'group_id' => null,
-                'color' => 'brand', 'active' => 1, 'must_change_password' => 1,
+                'name'       => $name, 'email' => $email, 'password_hash' => $hash,
+                'role'       => 'Administrator', 'title' => 'Administrator', 'group_id' => null,
+                'color'      => 'brand', 'active' => 1, 'must_change_password' => 1,
                 'created_at' => $now, 'updated_at' => $now,
             ]);
             $verb = 'Created';
@@ -136,7 +138,7 @@ class Setup extends BaseCommand
 
         CLI::newLine();
         CLI::write('Next steps', 'cyan');
-        $siteUrl = $url !== '' ? \App\Libraries\SiteAddress::normalise($url) : (string) config('App')->baseURL;
+        $siteUrl = $url !== '' ? SiteAddress::normalise($url) : (string) config('App')->baseURL;
         CLI::write('  1. Sign in at ' . rtrim($siteUrl, '/') . '/login and set your own password.');
         CLI::write('     Admin → Address & HTTPS checks the address and certificate.');
         CLI::write('  2. Admin → Groups: create your support teams, then Admin → Routing: pick the default team.');
@@ -151,11 +153,14 @@ class Setup extends BaseCommand
         return EXIT_SUCCESS;
     }
 
-    /** 16 characters from an unambiguous alphabet; satisfies the app password rules. */
+    /**
+     * 16 characters from an unambiguous alphabet; satisfies the app password rules.
+     */
     private function randomPassword(): string
     {
         $alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789-_!';
-        $out = '';
+        $out      = '';
+
         for ($i = 0; $i < 16; $i++) {
             $out .= $alphabet[random_int(0, strlen($alphabet) - 1)];
         }

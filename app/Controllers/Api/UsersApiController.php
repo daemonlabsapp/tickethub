@@ -3,6 +3,7 @@
 namespace App\Controllers\Api;
 
 use App\Libraries\Audit;
+use App\Libraries\Users;
 
 /**
  * Users. Agents can read everyone; a requester token sees only itself.
@@ -75,13 +76,13 @@ class UsersApiController extends ApiController
             'name' => mb_substr($name, 0, 100), 'email' => mb_substr($email, 0, 150),
             // Unusable until reset: the account exists to own tickets, not to sign in.
             'password_hash' => password_hash(bin2hex(random_bytes(24)), PASSWORD_DEFAULT),
-            'role' => 'Requester',
-            'title' => mb_substr(trim((string) ($in['title'] ?? '')), 0, 100) ?: 'Employee',
-            'dept' => mb_substr(trim((string) ($in['dept'] ?? '')), 0, 60) ?: null,
-            'site' => mb_substr(trim((string) ($in['site'] ?? '')), 0, 60) ?: null,
-            'phone' => mb_substr(trim((string) ($in['phone'] ?? '')), 0, 40) ?: null,
-            'color' => ['brand', 'ink', 'violet', 'signal'][random_int(0, 3)],
-            'active' => 1, 'must_change_password' => 1, 'created_at' => $now, 'updated_at' => $now,
+            'role'          => 'Requester',
+            'title'         => mb_substr(trim((string) ($in['title'] ?? '')), 0, 100) ?: 'Employee',
+            'dept'          => mb_substr(trim((string) ($in['dept'] ?? '')), 0, 60) ?: null,
+            'site'          => mb_substr(trim((string) ($in['site'] ?? '')), 0, 60) ?: null,
+            'phone'         => mb_substr(trim((string) ($in['phone'] ?? '')), 0, 40) ?: null,
+            'color'         => ['brand', 'ink', 'violet', 'signal'][random_int(0, 3)],
+            'active'        => 1, 'must_change_password' => 1, 'created_at' => $now, 'updated_at' => $now,
         ];
         if ($err = $this->applyOrg($row, $in)) {
             return $err;
@@ -111,6 +112,7 @@ class UsersApiController extends ApiController
         }
 
         $upd = [];
+
         foreach (['name' => 100, 'title' => 100, 'dept' => 60, 'site' => 60, 'phone' => 40] as $k => $max) {
             if (array_key_exists($k, $in)) {
                 $v = mb_substr(trim((string) $in[$k]), 0, $max);
@@ -179,14 +181,16 @@ class UsersApiController extends ApiController
         $this->db->table('users')->where('id', $id)->update($upd);
         if (($upd['active'] ?? null) === 0 && (int) $u['active'] === 1) {
             // Reactivating later must not bring the old sessions or remembered devices back.
-            \App\Libraries\Users::signOutEverywhere($id);
+            Users::signOutEverywhere($id);
         }
         Audit::log('api.user_updated', $u['email'] . ' (' . implode(', ', array_keys($upd)) . ')');
 
         return $this->ok($this->shape($this->db->table('users')->where('id', $id)->get()->getRowArray()));
     }
 
-    /** Validate org_id from the body into $row; returns an error response or null. */
+    /**
+     * Validate org_id from the body into $row; returns an error response or null.
+     */
     private function applyOrg(array &$row, array $in)
     {
         if (! array_key_exists('org_id', $in)) {
@@ -207,17 +211,17 @@ class UsersApiController extends ApiController
     protected function shape(array $u): array
     {
         return [
-            'id'       => (int) $u['id'],
-            'name'     => $u['name'],
-            'email'    => $u['email'],
-            'role'     => $u['role'],
-            'title'    => $u['title'],
-            'dept'     => $u['dept'],
-            'site'     => $u['site'],
-            'phone'    => $u['phone'],
-            'group_id' => $u['group_id'] ? (int) $u['group_id'] : null,
-            'org_id'   => isset($u['org_id']) && $u['org_id'] ? (int) $u['org_id'] : null,
-            'active'   => (bool) $u['active'],
+            'id'         => (int) $u['id'],
+            'name'       => $u['name'],
+            'email'      => $u['email'],
+            'role'       => $u['role'],
+            'title'      => $u['title'],
+            'dept'       => $u['dept'],
+            'site'       => $u['site'],
+            'phone'      => $u['phone'],
+            'group_id'   => $u['group_id'] ? (int) $u['group_id'] : null,
+            'org_id'     => isset($u['org_id']) && $u['org_id'] ? (int) $u['org_id'] : null,
+            'active'     => (bool) $u['active'],
             'created_at' => $u['created_at'],
             'updated_at' => $u['updated_at'],
         ];

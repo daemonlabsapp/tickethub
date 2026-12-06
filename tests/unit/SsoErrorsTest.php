@@ -15,11 +15,11 @@ final class SsoErrorsTest extends CIUnitTestCase
     {
         $this->assertSame(
             'Microsoft sign-in was cancelled or failed. Try again, or contact your administrator.',
-            SsoErrors::message('Microsoft sign-in', 'Your account is suspended - call +1 555 0100 to restore it')
+            SsoErrors::message('Microsoft sign-in', 'Your account is suspended - call +1 555 0100 to restore it'),
         );
         $this->assertSame(
             'Microsoft sign-in was cancelled or failed. Try again, or contact your administrator.',
-            SsoErrors::message('Microsoft sign-in', '')
+            SsoErrors::message('Microsoft sign-in', ''),
         );
     }
 
@@ -29,7 +29,7 @@ final class SsoErrorsTest extends CIUnitTestCase
         $this->assertStringContainsString('approve TicketHub', SsoErrors::message('Single sign-on', ' CONSENT_REQUIRED '));
         $this->assertSame(
             SsoErrors::message('Single sign-on', 'login_required'),
-            SsoErrors::message('Single sign-on', 'interaction_required')
+            SsoErrors::message('Single sign-on', 'interaction_required'),
         );
         $this->assertStringContainsString('temporarily unavailable', SsoErrors::message('Single sign-on', 'temporarily_unavailable'));
         $this->assertStringContainsString('not set up correctly', SsoErrors::message('Single sign-on', 'unauthorized_client'));

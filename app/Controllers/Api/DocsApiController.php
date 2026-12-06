@@ -2,9 +2,12 @@
 
 namespace App\Controllers\Api;
 
+use App\Libraries\Csp;
 use CodeIgniter\Controller;
 
-/** Public: the OpenAPI document and a Swagger UI page that renders it. No auth. */
+/**
+ * Public: the OpenAPI document and a Swagger UI page that renders it. No auth.
+ */
 class DocsApiController extends Controller
 {
     private const SPEC = ROOTPATH . 'docs/api/openapi.json';
@@ -30,13 +33,13 @@ class DocsApiController extends Controller
     public function docs()
     {
         $specUrl = site_url('api/openapi.json');
-        $nonce   = \App\Libraries\Csp::nonce();
+        $nonce   = Csp::nonce();
         // Swagger UI 5.17.14, self-hosted so the page works on air-gapped
         // installs. These are cdnjs's builds, still pinned by Subresource
         // Integrity, so a changed file is refused by the browser.
         // persistAuthorization is off so a bearer token typed into "Authorize"
         // is not kept in localStorage.
-        $cdn     = base_url('assets/vendor/swagger-ui/');
+        $cdn  = base_url('assets/vendor/swagger-ui/');
         $html = '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>TicketHub API</title>'
             . '<meta name="viewport" content="width=device-width, initial-scale=1">'
             . '<link rel="stylesheet" href="' . $cdn . 'swagger-ui.min.css" integrity="sha512-+9UD8YSD9GF7FzOH38L9S6y56aYNx3R4dYbOCgvTJ2ZHpJScsahNdaMQJU/8osUiz9FPu0YZ8wdKf4evUbsGSg==">'

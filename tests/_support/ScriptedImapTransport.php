@@ -3,6 +3,7 @@
 namespace Tests\Support;
 
 use App\Libraries\Mail\ImapTransport;
+use LogicException;
 
 /**
  * A pretend IMAP server for tests. The script is a list of
@@ -11,16 +12,19 @@ use App\Libraries\Mail\ImapTransport;
  */
 final class ScriptedImapTransport implements ImapTransport
 {
-    /** @var list<string> each complete line (or literal-plus-line) the client wrote */
+    /**
+     * @var list<string> each complete line (or literal-plus-line) the client wrote
+     */
     public array $sent = [];
 
-    public bool $tls = false;
+    public bool $tls    = false;
     public bool $closed = false;
-
     private string $out;
     private string $pending = '';
 
-    /** @param list<array{0: string, 1: string}> $script */
+    /**
+     * @param list<array{0: string, 1: string}> $script
+     */
     public function __construct(private array $script, string $greeting = "* OK IMAP4rev1 ready\r\n")
     {
         $this->out = $greeting;
@@ -31,9 +35,9 @@ final class ScriptedImapTransport implements ImapTransport
         if ($this->out === '') {
             return null;
         }
-        $nl = strpos($this->out, "\n");
-        $len = $nl === false ? strlen($this->out) : $nl + 1;
-        $line = substr($this->out, 0, $len);
+        $nl        = strpos($this->out, "\n");
+        $len       = $nl === false ? strlen($this->out) : $nl + 1;
+        $line      = substr($this->out, 0, $len);
         $this->out = (string) substr($this->out, $len);
 
         return $line;
@@ -44,7 +48,7 @@ final class ScriptedImapTransport implements ImapTransport
         if (strlen($this->out) < $length) {
             return null;
         }
-        $bytes = substr($this->out, 0, $length);
+        $bytes     = substr($this->out, 0, $length);
         $this->out = (string) substr($this->out, $length);
 
         return $bytes;
@@ -56,15 +60,15 @@ final class ScriptedImapTransport implements ImapTransport
         if (! str_ends_with($this->pending, "\r\n")) {
             return;
         }
-        $line = $this->pending;
+        $line          = $this->pending;
         $this->pending = '';
-        $this->sent[] = $line;
-        $next = array_shift($this->script);
+        $this->sent[]  = $line;
+        $next          = array_shift($this->script);
         if ($next === null) {
-            throw new \LogicException('Unscripted command: ' . $line);
+            throw new LogicException('Unscripted command: ' . $line);
         }
         if (! preg_match($next[0], $line)) {
-            throw new \LogicException('Expected ' . $next[0] . ', got: ' . $line);
+            throw new LogicException('Expected ' . $next[0] . ', got: ' . $line);
         }
         $this->out .= $next[1];
     }

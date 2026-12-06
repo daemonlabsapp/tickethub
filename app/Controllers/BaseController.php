@@ -2,12 +2,22 @@
 
 namespace App\Controllers;
 
+use App\Filters\SessionUser;
+use App\Libraries\AutomationEngine;
+use App\Libraries\Mailer;
+use App\Libraries\NotificationPrefs;
+use App\Libraries\TicketAccess;
+use App\Libraries\TicketIntake;
+use App\Libraries\UploadName;
+use App\Libraries\Users;
 use CodeIgniter\Controller;
+use CodeIgniter\Database\BaseConnection;
 use CodeIgniter\HTTP\CLIRequest;
 use CodeIgniter\HTTP\IncomingRequest;
 use CodeIgniter\HTTP\RequestInterface;
 use CodeIgniter\HTTP\ResponseInterface;
 use Psr\Log\LoggerInterface;
+use Throwable;
 
 abstract class BaseController extends Controller
 {
@@ -17,8 +27,7 @@ abstract class BaseController extends Controller
     protected $request;
 
     protected $helpers = ['tickethub', 'form', 'url'];
-
-    protected \CodeIgniter\Database\BaseConnection $db;
+    protected BaseConnection $db;
     protected $session;
     protected ?array $me = null;
 
@@ -29,7 +38,7 @@ abstract class BaseController extends Controller
         $this->db      = db_connect();
         $this->session = session();
 
-        if (\App\Filters\SessionUser::isLeakedApiSession($this->session)) {
+        if (SessionUser::isLeakedApiSession($this->session)) {
             $this->session->destroy();
             $_SESSION = [];
         }
@@ -50,7 +59,9 @@ abstract class BaseController extends Controller
         }
     }
 
-    /** A shared password rule for every place a password can be set. */
+    /**
+     * A shared password rule for every place a password can be set.
+     */
     public static function passwordProblem(string $password, string $email = ''): ?string
     {
         if (strlen($password) < 12) {
@@ -59,6 +70,7 @@ abstract class BaseController extends Controller
         $lower = strtolower($password);
         $local = strtolower(explode('@', $email)[0] ?? '');
         $deny  = ['password', 'passw0rd', 'tickethub', 'letmein', 'welcome', 'qwerty', '123456'];
+
         foreach ($deny as $bad) {
             if (str_contains($lower, $bad)) {
                 return 'That password is too easy to guess.';
@@ -71,7 +83,9 @@ abstract class BaseController extends Controller
         return null;
     }
 
-    /** Invalidate remembered devices and rotate the session after a credential change. */
+    /**
+     * Invalidate remembered devices and rotate the session after a credential change.
+     */
     protected function invalidateOtherSessions(): void
     {
         if ($this->me) {
@@ -83,7 +97,9 @@ abstract class BaseController extends Controller
         $this->session->regenerate(true);
     }
 
-    /** Log in from the remember-me cookie (selector:validator). */
+    /**
+     * Log in from the remember-me cookie (selector:validator).
+     */
     private function tryRememberedLogin(): void
     {
         $cookie = (string) ($this->request->getCookie('th_remember') ?? '');
@@ -91,7 +107,7 @@ abstract class BaseController extends Controller
             return;
         }
         [$selector, $validator] = explode(':', $cookie, 2);
-        $user = $this->db->table('users')->where('remember_selector', $selector)->get()->getRowArray();
+        $user                   = $this->db->table('users')->where('remember_selector', $selector)->get()->getRowArray();
         if (! $user || ! (int) $user['active'] || ! hash_equals((string) $user['remember_validator'], hash('sha256', $validator))) {
             return;
         }
@@ -107,7 +123,7 @@ abstract class BaseController extends Controller
         // A cookie minted from a local-password sign-in must not outlive a
         // later "require single sign-on" policy that covers this account.
         if (in_array($user['auth_provider'] ?? 'local', ['local', '', null], true)
-            && \App\Libraries\Users::localPasswordBlocked($user)) {
+            && Users::localPasswordBlocked($user)) {
             $this->db->table('users')->where('id', $user['id'])->update([
                 'remember_selector' => null, 'remember_validator' => null, 'remember_expires' => null,
             ]);
@@ -140,7 +156,7 @@ abstract class BaseController extends Controller
             $this->request->isSecure(),
             true,
             null,
-            'Strict'
+            'Strict',
         );
     }
 
@@ -154,27 +170,30 @@ abstract class BaseController extends Controller
         $this->response->deleteCookie('th_remember');
     }
 
-    /** Validate + store uploaded files; returns [{n: original, f: stored, s: bytes}, ...]. */
+    /**
+     * Validate + store uploaded files; returns [{n: original, f: stored, s: bytes}, ...].
+     */
     protected function storeUploads(string $field = 'files'): array
     {
         $allowed = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'pdf', 'txt', 'log', 'csv', 'doc', 'docx', 'xls', 'xlsx', 'zip', 'json', 'eml', 'msg'];
-        $dir = WRITEPATH . 'uploads/tickets';
+        $dir     = WRITEPATH . 'uploads/tickets';
         if (! is_dir($dir)) {
             mkdir($dir, 0775, true);
         }
 
         $stored = [];
-        $files = $this->request->getFileMultiple($field) ?? [];
+        $files  = $this->request->getFileMultiple($field) ?? [];
         if (count($files) > 10) {
             $this->toast(lang('Common.upload.tooMany'), 'warn');
             $files = array_slice($files, 0, 10);
         }
+
         foreach ($files as $file) {
             if (! $file || ! $file->isValid() || $file->hasMoved()) {
                 continue;
             }
             $ext      = strtolower($file->getClientExtension() ?: $file->guessExtension());
-            $original = \App\Libraries\UploadName::clean((string) $file->getClientName());
+            $original = UploadName::clean((string) $file->getClientName());
             if (! in_array($ext, $allowed, true)) {
                 $this->toast(lang('Common.upload.badType', [$original]), 'warn');
 
@@ -185,8 +204,8 @@ abstract class BaseController extends Controller
 
                 continue;
             }
-            $size     = $file->getSize();
-            $name     = bin2hex(random_bytes(16)) . '.' . $ext;
+            $size = $file->getSize();
+            $name = bin2hex(random_bytes(16)) . '.' . $ext;
             $file->move($dir, $name);
             $stored[] = ['n' => $original, 'f' => $name, 's' => $size];
         }
@@ -223,7 +242,7 @@ abstract class BaseController extends Controller
         // their organization's when it shares tickets: one rule, TicketAccess.
         // Group membership means nothing for them.
         if (! $this->isAgentRole()) {
-            return \App\Libraries\TicketAccess::requesterCanSee($this->me, $t);
+            return TicketAccess::requesterCanSee($this->me, $t);
         }
         $myGroup = (int) ($this->me['group_id'] ?? 0);
         $tGroup  = (int) ($t['group_id'] ?? 0);
@@ -232,7 +251,9 @@ abstract class BaseController extends Controller
             || (int) ($t['agent_id'] ?? 0) === $me;
     }
 
-    /** Filter a ticket array down to what the current agent may see. */
+    /**
+     * Filter a ticket array down to what the current agent may see.
+     */
     protected function scopeTickets(array $tickets): array
     {
         if ($this->isAdmin()) {
@@ -246,6 +267,8 @@ abstract class BaseController extends Controller
      * The same visibility rule as canSeeTicket(), as a WHERE clause on a tickets
      * query builder, so lists and counts can be done in SQL instead of loading
      * every ticket and filtering in PHP. $alias is the table alias if any.
+     *
+     * @param mixed $builder
      */
     protected function scopeWhere($builder, string $alias = '')
     {
@@ -255,7 +278,7 @@ abstract class BaseController extends Controller
         $p  = $alias !== '' ? $alias . '.' : '';
         $me = (int) ($this->me['id'] ?? 0);
         if (! $this->isAgentRole()) {
-            return \App\Libraries\TicketAccess::scope($builder, $this->me, $alias);
+            return TicketAccess::scope($builder, $this->me, $alias);
         }
         $myGroup = (int) ($this->me['group_id'] ?? 0);
         $builder->groupStart()->where($p . 'agent_id', $me);
@@ -266,12 +289,15 @@ abstract class BaseController extends Controller
         return $builder->groupEnd();
     }
 
-    /** May the current user hand a ticket to this agent? */
+    /**
+     * May the current user hand a ticket to this agent?
+     */
     protected function canAssignTo(?int $agentId): bool
     {
         if (! $agentId) {
             return true; // unassign is always allowed
         }
+
         foreach ($this->assignableAgents() as $a) {
             if ((int) $a['id'] === $agentId) {
                 return true;
@@ -312,7 +338,7 @@ abstract class BaseController extends Controller
     {
         return ! th_is_open($t)
             && ! in_array($newStatus, ['Resolved', 'Closed'], true)
-            && \App\Libraries\TicketIntake::requestRejected((int) $t['id']);
+            && TicketIntake::requestRejected((int) $t['id']);
     }
 
     protected function canUseGroup(int $groupId, ?array $ticket = null): bool
@@ -328,13 +354,17 @@ abstract class BaseController extends Controller
             || ($ticket && $groupId === (int) ($ticket['group_id'] ?? 0));
     }
 
-    /** Re-read a ticket row with a row lock; call inside a transaction. */
+    /**
+     * Re-read a ticket row with a row lock; call inside a transaction.
+     */
     protected function lockTicket(int $id): ?array
     {
         return $this->db->query('SELECT * FROM tickets WHERE id = ? FOR UPDATE', [$id])->getRowArray();
     }
 
-    /** Agents this user may assign work to (own group for non-admins). */
+    /**
+     * Agents this user may assign work to (own group for non-admins).
+     */
     protected function assignableAgents(): array
     {
         $agents = $this->db->table('users')
@@ -346,7 +376,7 @@ abstract class BaseController extends Controller
 
         return array_values(array_filter(
             $agents,
-            fn ($a) => (int) $a['group_id'] === (int) ($this->me['group_id'] ?? 0) || (int) $a['id'] === (int) $this->me['id']
+            fn ($a) => (int) $a['group_id'] === (int) ($this->me['group_id'] ?? 0) || (int) $a['id'] === (int) $this->me['id'],
         ));
     }
 
@@ -355,7 +385,9 @@ abstract class BaseController extends Controller
         $this->session->setFlashdata('toast', ['msg' => $msg, 'kind' => $kind]);
     }
 
-    /** Shared data every agent view needs (sidebar counts, current user). Counts respect the group scope. */
+    /**
+     * Shared data every agent view needs (sidebar counts, current user). Counts respect the group scope.
+     */
     protected function agentShared(): array
     {
         $awaiting = $this->db->table('changes')->where('state', 'Awaiting approval')->countAllResults();
@@ -364,20 +396,21 @@ abstract class BaseController extends Controller
         // their resolution target split by whether the clock is running. The
         // queue's "Past due" view and the dashboard count both; the header pill
         // shows them side by side ("16 past due · 3 paused") so the numbers agree.
-        $now       = date('Y-m-d H:i:s');
-        $pastDue   = fn () => $this->scopeWhere($this->db->table('tickets')->whereIn('status', TH_OPEN_STATES)->where('res_due <', $now));
-        $openCount = (int) $this->scopeWhere($this->db->table('tickets')->whereIn('status', TH_OPEN_STATES))->countAllResults();
-        $overdue   = (int) $pastDue()->where('paused_at', null)->countAllResults();
+        $now           = date('Y-m-d H:i:s');
+        $pastDue       = fn () => $this->scopeWhere($this->db->table('tickets')->whereIn('status', TH_OPEN_STATES)->where('res_due <', $now));
+        $openCount     = (int) $this->scopeWhere($this->db->table('tickets')->whereIn('status', TH_OPEN_STATES))->countAllResults();
+        $overdue       = (int) $pastDue()->where('paused_at', null)->countAllResults();
         $pausedPastDue = (int) $pastDue()->where('paused_at IS NOT NULL', null, false)->countAllResults();
 
         $unread = 0;
+
         try {
             // Kinds the user switched off for In-app don't count towards the badge.
-            $unread = (int) \App\Libraries\NotificationPrefs::excludeMuted(
+            $unread = (int) NotificationPrefs::excludeMuted(
                 $this->db->table('notifications')->where('user_id', (int) $this->me['id'])->where('read_at', null),
                 (int) $this->me['id'],
             )->countAllResults();
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             // table not migrated yet — the bell just has no badge
         }
 
@@ -385,43 +418,45 @@ abstract class BaseController extends Controller
         // only when something is newer than this user's last "Mark all read".
         $attention = false;
         if ($unread === 0) {
-            $seen  = SearchController::seenMarker((int) $this->me['id']);
-            $prefs = \App\Libraries\NotificationPrefs::load((int) $this->me['id']);
-            $attention = (\App\Libraries\NotificationPrefs::inAppAllowed('sla_breach', $prefs)
+            $seen      = SearchController::seenMarker((int) $this->me['id']);
+            $prefs     = NotificationPrefs::load((int) $this->me['id']);
+            $attention = (NotificationPrefs::inAppAllowed('sla_breach', $prefs)
                     && $pastDue()->where('res_due >', $seen['at'])->countAllResults() > 0)
-                || (\App\Libraries\NotificationPrefs::inAppAllowed('change_approval', $prefs)
+                || (NotificationPrefs::inAppAllowed('change_approval', $prefs)
                     && $this->db->table('changes')->where('state', 'Awaiting approval')->where('id >', $seen['change'])->countAllResults() > 0);
-            if (! $attention && \App\Libraries\NotificationPrefs::inAppAllowed('announcement', $prefs)) {
-                $ann = SearchController::currentAnnouncement($this->db);
+            if (! $attention && NotificationPrefs::inAppAllowed('announcement', $prefs)) {
+                $ann       = SearchController::currentAnnouncement($this->db);
                 $attention = $ann !== null && (string) $ann['created_at'] > $seen['at'];
             }
         }
 
         return [
-            'me'            => $this->me,
-            'isAdmin'       => $this->isAdmin(),
+            'me'               => $this->me,
+            'isAdmin'          => $this->isAdmin(),
             'assignableAgents' => $this->assignableAgents(),
-            'navOpenCount'  => $openCount,
-            'navApprovals'  => $awaiting,
-            'overdueCount'  => $overdue,
-            'pausedPastDue' => $pausedPastDue,
-            'notifAttention' => $attention,
-            'unreadCount'   => $unread,
-            'groups'        => $this->db->table('groups')->orderBy('id')->get()->getResultArray(),
-            'agents'        => $this->db->table('users')->whereIn('role', ['Administrator', 'Supervisor', 'Agent'])->orderBy('id')->get()->getResultArray(),
-            'requesters'    => $this->db->table('users')->where('role', 'Requester')->orderBy('name')->get()->getResultArray(),
-            'cannedList'    => $this->cannedResponses(),
-            'ticketFields'  => $this->db->table('ticket_fields')->orderBy('id')->get()->getResultArray(),
-            'ticketTemplates' => $this->ticketTemplates(),
+            'navOpenCount'     => $openCount,
+            'navApprovals'     => $awaiting,
+            'overdueCount'     => $overdue,
+            'pausedPastDue'    => $pausedPastDue,
+            'notifAttention'   => $attention,
+            'unreadCount'      => $unread,
+            'groups'           => $this->db->table('groups')->orderBy('id')->get()->getResultArray(),
+            'agents'           => $this->db->table('users')->whereIn('role', ['Administrator', 'Supervisor', 'Agent'])->orderBy('id')->get()->getResultArray(),
+            'requesters'       => $this->db->table('users')->where('role', 'Requester')->orderBy('name')->get()->getResultArray(),
+            'cannedList'       => $this->cannedResponses(),
+            'ticketFields'     => $this->db->table('ticket_fields')->orderBy('id')->get()->getResultArray(),
+            'ticketTemplates'  => $this->ticketTemplates(),
         ];
     }
 
-    /** Ticket templates for the new-ticket modal; empty until that migration has run. */
+    /**
+     * Ticket templates for the new-ticket modal; empty until that migration has run.
+     */
     protected function ticketTemplates(): array
     {
         try {
             return $this->db->table('ticket_templates')->orderBy('name')->get()->getResultArray();
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             return [];
         }
     }
@@ -479,20 +514,24 @@ abstract class BaseController extends Controller
         $first = $this->db->table('ticket_messages')->where('ticket_id', (int) $ticket['id'])->orderBy('id')->limit(1)->get()->getRowArray();
         if ($first) {
             $atts   = json_decode($first['attachments'] ?? '[]', true) ?: [];
-            $atts[] = ['n' => \App\Libraries\UploadName::clean((string) $file->getClientName(), $name), 'f' => $name, 's' => $size, 'inline' => 1];
+            $atts[] = ['n' => UploadName::clean((string) $file->getClientName(), $name), 'f' => $name, 's' => $size, 'inline' => 1];
             $this->db->table('ticket_messages')->where('id', $first['id'])->update(['attachments' => json_encode($atts)]);
         }
 
         return [$name, null];
     }
 
-    /** JSON for an editor AJAX call, carrying the rotated CSRF token in a header. */
+    /**
+     * JSON for an editor AJAX call, carrying the rotated CSRF token in a header.
+     */
     protected function editorJson(array $payload, int $status = 200)
     {
         return $this->response->setStatusCode($status)->setHeader('X-CSRF-TOKEN', csrf_hash())->setJSON($payload);
     }
 
-    /** Rendered Markdown for the editor's Preview tab. */
+    /**
+     * Rendered Markdown for the editor's Preview tab.
+     */
     protected function markdownPreview()
     {
         $body = (string) ($this->request->getPost('body') ?? '');
@@ -507,6 +546,7 @@ abstract class BaseController extends Controller
         static $cache = null;
         if ($cache === null) {
             $cache = [];
+
             foreach ($this->db->table('users')->get()->getResultArray() as $u) {
                 $cache[(int) $u['id']] = $u;
             }
@@ -520,7 +560,7 @@ abstract class BaseController extends Controller
         return $id ? ($this->users()[$id] ?? null) : null;
     }
 
-    /* ---------- ticket domain helpers ---------- */
+    // ---------- ticket domain helpers ----------
 
     protected function ticketByCode(string $code): ?array
     {
@@ -533,7 +573,7 @@ abstract class BaseController extends Controller
      */
     protected function nextTicketCode(string $type): string
     {
-        return \App\Libraries\TicketIntake::nextTicketCode($type);
+        return TicketIntake::nextTicketCode($type);
     }
 
     /**
@@ -542,32 +582,36 @@ abstract class BaseController extends Controller
      */
     protected function notifyUsers(array $userIds, string $kind, string $title, ?string $url = null, ?int $ticketId = null, string $body = ''): void
     {
-        \App\Libraries\TicketIntake::notifyUsers($userIds, $kind, $title, $url, $ticketId, (int) ($this->me['id'] ?? 0) ?: null, $body);
+        TicketIntake::notifyUsers($userIds, $kind, $title, $url, $ticketId, (int) ($this->me['id'] ?? 0) ?: null, $body);
     }
 
-    /** Tell the group's supervisors/administrators that a request awaits their decision. */
+    /**
+     * Tell the group's supervisors/administrators that a request awaits their decision.
+     */
     protected function notifyApprovalRequested(int $ticketId, string $requiredOf): void
     {
         $t = $this->db->table('tickets')->where('id', $ticketId)->get()->getRowArray();
         if (! $t) {
             return;
         }
-        $ids = array_map('intval', array_column(\App\Libraries\TicketIntake::groupApprovers((int) $t['group_id']), 'id'));
+        $ids = array_map('intval', array_column(TicketIntake::groupApprovers((int) $t['group_id']), 'id'));
         $this->notifyUsers($ids, 'approval', $t['code'] . ' needs ' . $requiredOf . ' approval', site_url('app/tickets/' . $t['code']), $ticketId, $t['subject']);
     }
 
-    /** Fire a notification template for a ticket; never throws. */
+    /**
+     * Fire a notification template for a ticket; never throws.
+     */
     protected function notify(string $trigger, array $ticket, array $extra = []): void
     {
         try {
-            \App\Libraries\Mailer::sendTemplate(
+            Mailer::sendTemplate(
                 $trigger,
                 $ticket,
                 $this->userById((int) $ticket['requester_id']) ?? [],
                 $ticket['agent_id'] ? $this->userById((int) $ticket['agent_id']) : null,
-                $extra
+                $extra,
             );
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             log_message('error', 'notify({trigger}) failed: {msg}', ['trigger' => $trigger, 'msg' => $e->getMessage()]);
         }
     }
@@ -582,15 +626,16 @@ abstract class BaseController extends Controller
         if ((int) ($ticket['requester_id'] ?? 0) === (int) ($this->me['id'] ?? 0)) {
             return;
         }
+
         try {
-            \App\Libraries\Mailer::sendTemplate(
+            Mailer::sendTemplate(
                 'Public reply sent',
                 $ticket,
                 $this->userById((int) $ticket['requester_id']) ?? [],
                 $this->me,
-                ['message' => $body]
+                ['message' => $body],
             );
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             log_message('error', 'Reply notify failed: {msg}', ['msg' => $e->getMessage()]);
         }
     }
@@ -599,7 +644,7 @@ abstract class BaseController extends Controller
     {
         $this->db->table('ticket_messages')->insert([
             'ticket_id' => $ticketId, 'kind' => 'system', 'user_id' => $this->me['id'] ?? null,
-            'body' => $body, 'attachments' => '[]', 'created_at' => date('Y-m-d H:i:s'),
+            'body'      => $body, 'attachments' => '[]', 'created_at' => date('Y-m-d H:i:s'),
         ]);
         $this->db->table('tickets')->where('id', $ticketId)->update(['updated_at' => date('Y-m-d H:i:s')]);
 
@@ -619,6 +664,7 @@ abstract class BaseController extends Controller
     protected function saveCustomFields(int $ticketId, string $audience, bool $clearEmpty = false): void
     {
         $fields = $this->db->table('ticket_fields')->where($audience, 1)->get()->getResultArray();
+
         foreach ($fields as $f) {
             $value = $this->request->getPost('cf_' . $f['id']);
             if ($f['type'] === 'Checkbox') {
@@ -634,17 +680,19 @@ abstract class BaseController extends Controller
             $this->db->query(
                 'INSERT INTO ticket_field_values (ticket_id, field_id, value) VALUES (?, ?, ?)
                  ON DUPLICATE KEY UPDATE value = VALUES(value)',
-                [$ticketId, (int) $f['id'], mb_substr(trim((string) $value), 0, 2000)]
+                [$ticketId, (int) $f['id'], mb_substr(trim((string) $value), 0, 2000)],
             );
         }
     }
 
-    /** Render the KB deflection panel for a query, or nothing when no match. */
+    /**
+     * Render the KB deflection panel for a query, or nothing when no match.
+     */
     protected function kbSuggestions(string $q, string $base)
     {
         $results = th_kb_suggest(
             $this->db->table('articles')->where('status', 'Published')->get()->getResultArray(),
-            $q
+            $q,
         );
 
         return $results
@@ -671,7 +719,7 @@ abstract class BaseController extends Controller
 
     protected function createTicket(array $o): array
     {
-        return (new \App\Libraries\TicketIntake((int) ($this->me['id'] ?? 0)))->create($o);
+        return (new TicketIntake((int) ($this->me['id'] ?? 0)))->create($o);
     }
 
     /**
@@ -680,7 +728,7 @@ abstract class BaseController extends Controller
      */
     protected function recordVote(int $articleId, string $vote): string
     {
-        $vote = $vote === 'up' ? 'up' : 'down';
+        $vote    = $vote === 'up' ? 'up' : 'down';
         $article = $this->db->table('articles')->where('id', $articleId)->get()->getRowArray();
         if (! $article) {
             return lang('Common.vote.gone');
@@ -697,7 +745,7 @@ abstract class BaseController extends Controller
         } else {
             $this->db->table('article_votes')->insert([
                 'article_id' => $articleId, 'user_id' => $this->me['id'],
-                'vote' => $vote, 'created_at' => date('Y-m-d H:i:s'),
+                'vote'       => $vote, 'created_at' => date('Y-m-d H:i:s'),
             ]);
             $msg = lang($vote === 'up' ? 'Common.vote.up' : 'Common.vote.down');
         }
@@ -710,15 +758,18 @@ abstract class BaseController extends Controller
         return $msg;
     }
 
-    /** Fire "Ticket is updated" automations for one or more tickets; never fatal. */
-    protected function fireUpdated(int|array $ticketIds): void
+    /**
+     * Fire "Ticket is updated" automations for one or more tickets; never fatal.
+     */
+    protected function fireUpdated(array|int $ticketIds): void
     {
         try {
-            $engine = new \App\Libraries\AutomationEngine();
+            $engine = new AutomationEngine();
+
             foreach ((array) $ticketIds as $id) {
                 $engine->event('Ticket is updated', (int) $id);
             }
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             log_message('error', 'Automation event failed: {msg}', ['msg' => $e->getMessage()]);
         }
     }

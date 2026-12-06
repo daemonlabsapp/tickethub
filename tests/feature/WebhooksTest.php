@@ -10,6 +10,7 @@ use App\Libraries\TicketIntake;
 use App\Libraries\Webhooks;
 use CodeIgniter\Test\TestResponse;
 use DateTimeImmutable;
+use ReflectionMethod;
 use Tests\Support\FeatureTestCase;
 
 /**
@@ -32,7 +33,9 @@ final class WebhooksTest extends FeatureTestCase
 {
     private const BLOCKED_URL = 'https://10.0.0.1/tickethub';
 
-    /** Keys of data.ticket, in order — the contract receivers code against. */
+    /**
+     * Keys of data.ticket, in order — the contract receivers code against.
+     */
     private const TICKET_KEYS = [
         'code', 'subject', 'status', 'priority', 'type', 'category', 'source', 'group', 'agent',
         'requester', 'tags', 'escalated', 'created_at', 'updated_at', 'resolved_at', 'url',
@@ -45,12 +48,12 @@ final class WebhooksTest extends FeatureTestCase
         $this->db->table('automations')->where('active', 1)->update(['active' => 0]);
     }
 
-    /* ------------------------------------------------------------ helpers */
+    // ------------------------------------------------------------ helpers
 
     private function endpoint(array $events = ['*'], array $over = []): int
     {
         $this->db->table('webhook_endpoints')->insert($over + [
-            'name' => 'Receiver ' . bin2hex(random_bytes(3)), 'url' => self::BLOCKED_URL, 'secret' => 'whsec-test-secret',
+            'name'   => 'Receiver ' . bin2hex(random_bytes(3)), 'url' => self::BLOCKED_URL, 'secret' => 'whsec-test-secret',
             'events' => json_encode($events), 'active' => 1, 'failures' => 0, 'created_at' => date('Y-m-d H:i:s'),
         ]);
 
@@ -75,18 +78,22 @@ final class WebhooksTest extends FeatureTestCase
     private function raise(string $subject): array
     {
         return (new TicketIntake(1))->create([
-            'subject' => $subject, 'body' => 'Raised by WebhooksTest.', 'requester_id' => 7, 'group_id' => 1,
+            'subject'  => $subject, 'body' => 'Raised by WebhooksTest.', 'requester_id' => 7, 'group_id' => 1,
             'priority' => 'High', 'type' => 'Incident', 'category' => 'Hardware', 'source' => 'Phone',
         ]);
     }
 
-    /** Make a delivery due now, as if its backoff had elapsed. */
+    /**
+     * Make a delivery due now, as if its backoff had elapsed.
+     */
     private function makeDue(int $deliveryId): void
     {
         $this->db->table('webhook_deliveries')->where('id', $deliveryId)->update(['next_attempt_at' => date('Y-m-d H:i:s', time() - 1)]);
     }
 
-    /** next_attempt_at is $seconds from now, give or take a slow test run. */
+    /**
+     * next_attempt_at is $seconds from now, give or take a slow test run.
+     */
     private function assertScheduledIn(int $seconds, ?string $at, string $message = ''): void
     {
         $this->assertNotNull($at, $message ?: 'a retry is scheduled');
@@ -105,7 +112,7 @@ final class WebhooksTest extends FeatureTestCase
         return $token;
     }
 
-    /* ------------------------------------------------------ payload shape */
+    // ------------------------------------------------------ payload shape
 
     public function testTicketCreatedDeliveryCarriesTheDocumentedEnvelopeAndTicket(): void
     {
@@ -164,6 +171,7 @@ final class WebhooksTest extends FeatureTestCase
         $events = array_column($this->deliveries($ep), 'event');
         sort($events);
         $this->assertSame(['ticket.resolved', 'ticket.updated'], $events);
+
         foreach ($this->deliveries($ep) as $d) {
             $ticket = json_decode($d['payload'], true)['data']['ticket'];
             $this->assertSame('INC-2098', $ticket['code']);
@@ -191,9 +199,9 @@ final class WebhooksTest extends FeatureTestCase
     {
         $ep = $this->endpoint(['ticket.time_reached']);
         $this->db->table('automations')->insert([
-            'name' => 'Tag old pending', 'when_event' => 'Time is reached',
+            'name'       => 'Tag old pending', 'when_event' => 'Time is reached',
             'conditions' => json_encode([['field' => 'status', 'op' => 'equals', 'value' => 'Pending'], ['field' => 'hours_since_created', 'op' => 'gte', 'value' => '100']]),
-            'actions' => json_encode([['type' => 'add_tag', 'value' => 'old']]), 'runs' => 0, 'active' => 1,
+            'actions'    => json_encode([['type' => 'add_tag', 'value' => 'old']]), 'runs' => 0, 'active' => 1,
         ]);
 
         $this->assertSame(['INC-2092 — "Tag old pending": tagged "old"'], (new AutomationEngine())->run());
@@ -219,9 +227,9 @@ final class WebhooksTest extends FeatureTestCase
     {
         $ep = $this->endpoint(['ticket.sla_warning', 'ticket.time_reached']);
         $this->db->table('automations')->insert([
-            'name' => 'Warn at 80%', 'when_event' => 'Time is reached',
+            'name'       => 'Warn at 80%', 'when_event' => 'Time is reached',
             'conditions' => json_encode([['field' => 'sla_pct', 'op' => 'gte', 'value' => '80']]),
-            'actions' => json_encode([['type' => 'add_tag', 'value' => 'sla-warning']]), 'runs' => 0, 'active' => 1,
+            'actions'    => json_encode([['type' => 'add_tag', 'value' => 'sla-warning']]), 'runs' => 0, 'active' => 1,
         ]);
 
         $this->assertNotSame([], (new AutomationEngine())->run(), 'precondition: some seeded open ticket is past 80% of its SLA');
@@ -231,7 +239,7 @@ final class WebhooksTest extends FeatureTestCase
         $this->assertSame(['ticket.sla_warning', 'ticket.time_reached'], array_values($events));
     }
 
-    /* ------------------------------------------------ failure and retries */
+    // ------------------------------------------------ failure and retries
 
     public function testFailedAttemptIsRecordedAndRetriedAfterAMinute(): void
     {
@@ -339,7 +347,7 @@ final class WebhooksTest extends FeatureTestCase
         $stale = $this->delivery($id);
 
         // A retry run claims it between our read and our claim.
-        $claim = new \ReflectionMethod(Webhooks::class, 'claim');
+        $claim = new ReflectionMethod(Webhooks::class, 'claim');
         $this->assertTrue($claim->invoke(null, $stale));
         $this->assertFalse($claim->invoke(null, $stale), 'the copy we read is now stale');
 
@@ -348,7 +356,7 @@ final class WebhooksTest extends FeatureTestCase
         $this->assertSame(2, (int) $this->delivery($id)['attempts']);
     }
 
-    /* --------------------------------------------- signing secret storage */
+    // --------------------------------------------- signing secret storage
 
     public function testSecretShownOnceAtCreationIsTheOneUsedForSigning(): void
     {
@@ -387,7 +395,7 @@ final class WebhooksTest extends FeatureTestCase
         $this->assertSame(['ticket.closed'], json_decode($row['events'], true));
     }
 
-    /* ------------------------------------------------------ outbound guard */
+    // ------------------------------------------------------ outbound guard
 
     private function createEndpoint(string $url): TestResponse
     {
@@ -403,6 +411,7 @@ final class WebhooksTest extends FeatureTestCase
             'http://10.1.2.3/hook'                     => 'That address is on a private or reserved network. Internal targets are blocked unless an administrator allows them.',
             'gopher://93.184.216.34/'                  => 'Only http and https URLs are allowed.',
         ];
+
         foreach ($cases as $url => $why) {
             $this->createEndpoint($url)->assertSessionHas('toast', ['msg' => 'URL rejected — ' . $why, 'kind' => 'warn']);
         }

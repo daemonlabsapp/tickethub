@@ -1,12 +1,14 @@
 <?php
 
+use CodeIgniter\Router\RouteCollection;
+
 /**
  * Ticket module routes: canned responses, Markdown editor endpoints, ticket
  * templates, recurring schedules and CSAT-by-email. Included by Routes.php
  * with $routes in scope.
  */
 
-/** @var \CodeIgniter\Router\RouteCollection $routes */
+/** @var RouteCollection $routes */
 $routes->group('app', ['filter' => 'agentAuth'], static function ($routes) {
     // Canned responses for the reply box (global + my group + mine).
     $routes->get('canned.json', 'TicketsController::cannedJson');

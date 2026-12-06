@@ -5,7 +5,9 @@ namespace App\Controllers\Api;
 use App\Controllers\ProblemsController;
 use App\Libraries\Audit;
 
-/** Problem records. Agents only, mirroring ProblemsController. */
+/**
+ * Problem records. Agents only, mirroring ProblemsController.
+ */
 class ProblemsApiController extends ApiController
 {
     public function index()
@@ -39,8 +41,8 @@ class ProblemsApiController extends ApiController
         $linked = $this->scopeTickets($this->db->table('tickets')->where('problem_id', $id)->orderBy('created_at', 'DESC')->get()->getResultArray());
 
         return $this->ok($this->shape($p) + [
-            'cause' => $p['cause'], 'workaround' => $p['workaround'],
-            'kb_article_id' => ! empty($p['kb_article_id']) ? (int) $p['kb_article_id'] : null,
+            'cause'          => $p['cause'], 'workaround' => $p['workaround'],
+            'kb_article_id'  => ! empty($p['kb_article_id']) ? (int) $p['kb_article_id'] : null,
             'linked_tickets' => array_map(static fn ($t) => ['code' => $t['code'], 'subject' => $t['subject'], 'status' => $t['status']], $linked),
         ]);
     }
@@ -58,14 +60,14 @@ class ProblemsApiController extends ApiController
         if ($title === '') {
             return $this->fail('title is required', 422);
         }
-        $row = $this->db->query("SELECT MAX(CAST(SUBSTRING_INDEX(code,'-',-1) AS UNSIGNED)) AS n FROM problems")->getRowArray();
-        $n = max(44, (int) ($row['n'] ?? 0)) + 1;
+        $row  = $this->db->query("SELECT MAX(CAST(SUBSTRING_INDEX(code,'-',-1) AS UNSIGNED)) AS n FROM problems")->getRowArray();
+        $n    = max(44, (int) ($row['n'] ?? 0)) + 1;
         $code = 'PRB-' . str_pad((string) $n, 4, '0', STR_PAD_LEFT);
         $this->db->table('problems')->insert([
-            'code' => $code, 'title' => mb_substr($title, 0, 255), 'status' => 'Under investigation',
-            'priority' => $this->pick($in['priority'] ?? null, ['Urgent', 'High', 'Medium', 'Low'], 'Medium'),
-            'owner_id' => (int) $this->me['id'], 'linked' => 0, 'opened_at' => date('Y-m-d H:i:s'),
-            'cause' => trim((string) ($in['cause'] ?? '')) ?: '—',
+            'code'       => $code, 'title' => mb_substr($title, 0, 255), 'status' => 'Under investigation',
+            'priority'   => $this->pick($in['priority'] ?? null, ['Urgent', 'High', 'Medium', 'Low'], 'Medium'),
+            'owner_id'   => (int) $this->me['id'], 'linked' => 0, 'opened_at' => date('Y-m-d H:i:s'),
+            'cause'      => trim((string) ($in['cause'] ?? '')) ?: '—',
             'workaround' => trim((string) ($in['workaround'] ?? '')) ?: 'None yet',
         ]);
         $id = (int) $this->db->insertID();
@@ -77,10 +79,10 @@ class ProblemsApiController extends ApiController
     protected function shape(array $p): array
     {
         return [
-            'id' => (int) $p['id'], 'code' => $p['code'], 'title' => $p['title'], 'status' => $p['status'], 'priority' => $p['priority'],
-            'owner' => $this->userRef((int) $p['owner_id']), 'opened_at' => $p['opened_at'],
+            'id'           => (int) $p['id'], 'code' => $p['code'], 'title' => $p['title'], 'status' => $p['status'], 'priority' => $p['priority'],
+            'owner'        => $this->userRef((int) $p['owner_id']), 'opened_at' => $p['opened_at'],
             'linked_count' => (int) $this->db->table('tickets')->where('problem_id', (int) $p['id'])->countAllResults(),
-            'url' => site_url('app/problems/' . $p['id']),
+            'url'          => site_url('app/problems/' . $p['id']),
         ];
     }
 }

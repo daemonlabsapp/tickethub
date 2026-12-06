@@ -2,6 +2,13 @@
 
 namespace App\Libraries;
 
+use OneLogin\Saml2\Auth;
+use OneLogin\Saml2\Constants;
+use OneLogin\Saml2\Error;
+use OneLogin\Saml2\IdPMetadataParser;
+use RuntimeException;
+use Throwable;
+
 /**
  * SAML 2.0 service-provider sign-in (SP-initiated and IdP-initiated).
  *
@@ -26,17 +33,21 @@ namespace App\Libraries;
  */
 class Saml
 {
-    /** Attributes commonly used to carry a display name, in preference order. */
+    /**
+     * Attributes commonly used to carry a display name, in preference order.
+     */
     private const NAME_ATTRS = [
         'displayName', 'name', 'cn',
         'http://schemas.xmlsoap.org/ws/2005/05/identity/claims/displayname',
         'http://schemas.xmlsoap.org/ws/2005/05/identity/claims/name',
     ];
 
-    /** Whether the php-saml toolkit is installed (`composer install`, no --no-dev). */
+    /**
+     * Whether the php-saml toolkit is installed (`composer install`, no --no-dev).
+     */
     public static function available(): bool
     {
-        return class_exists(\OneLogin\Saml2\Auth::class);
+        return class_exists(Auth::class);
     }
 
     public static function enabled(): bool
@@ -53,7 +64,9 @@ class Saml
         return Settings::get('saml_button_label') !== '' ? Settings::get('saml_button_label') : 'Sign in with SSO';
     }
 
-    /** Our EntityID: an explicit override, or the metadata URL (the common default). */
+    /**
+     * Our EntityID: an explicit override, or the metadata URL (the common default).
+     */
     public static function spEntityId(): string
     {
         $custom = trim(Settings::get('saml_sp_entity_id'));
@@ -71,7 +84,9 @@ class Saml
         return site_url('auth/saml/metadata');
     }
 
-    /** The php-saml settings array. Never includes a private key — TicketHub has none. */
+    /**
+     * The php-saml settings array. Never includes a private key — TicketHub has none.
+     */
     public static function settingsArray(): array
     {
         return [
@@ -87,8 +102,8 @@ class Saml
                 'NameIDFormat' => 'urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress',
             ],
             'idp' => [
-                'entityId'             => Settings::get('saml_idp_entity_id'),
-                'singleSignOnService'  => [
+                'entityId'            => Settings::get('saml_idp_entity_id'),
+                'singleSignOnService' => [
                     'url'     => Settings::get('saml_idp_sso_url'),
                     'binding' => 'urn:oasis:names:tc:SAML:2.0:bindings:HTTP-Redirect',
                 ],
@@ -100,21 +115,23 @@ class Saml
                 'wantNameId'           => true,
                 'wantXMLValidation'    => true,
                 // We hold no SP keypair, so we neither sign requests nor decrypt assertions.
-                'authnRequestsSigned'      => false,
-                'logoutRequestSigned'      => false,
-                'logoutResponseSigned'     => false,
-                'wantAssertionsEncrypted'  => false,
-                'wantNameIdEncrypted'      => false,
-                'requestedAuthnContext'    => false,
-                'signMetadata'             => false,
+                'authnRequestsSigned'     => false,
+                'logoutRequestSigned'     => false,
+                'logoutResponseSigned'    => false,
+                'wantAssertionsEncrypted' => false,
+                'wantNameIdEncrypted'     => false,
+                'requestedAuthnContext'   => false,
+                'signMetadata'            => false,
             ],
         ];
     }
 
-    /** @throws \OneLogin\Saml2\Error when the settings array itself is invalid. */
-    public static function auth(): \OneLogin\Saml2\Auth
+    /**
+     * @throws Error when the settings array itself is invalid.
+     */
+    public static function auth(): Auth
     {
-        return new \OneLogin\Saml2\Auth(self::settingsArray());
+        return new Auth(self::settingsArray());
     }
 
     /** The URL to send the browser to at the IdP. Never redirects itself. */
@@ -136,7 +153,9 @@ class Saml
         return ['url' => $url, 'nonce' => $nonce];
     }
 
-    /** Back-compat for callers that only want the URL. */
+    /**
+     * Back-compat for callers that only want the URL.
+     */
     public static function loginUrl(): string
     {
         return self::beginLogin()['url'];
@@ -151,7 +170,7 @@ class Saml
      */
     public static function metadataXml(): string
     {
-        return (new \OneLogin\Saml2\Auth(self::settingsArray(), true))->getSettings()->getSPMetadata();
+        return (new Auth(self::settingsArray(), true))->getSettings()->getSPMetadata();
     }
 
     /**
@@ -165,7 +184,7 @@ class Saml
     public static function fetchIdpMetadata(string $url): array
     {
         if (! preg_match('#^https://#i', trim($url))) {
-            throw new \RuntimeException('the metadata URL must be https://.');
+            throw new RuntimeException('the metadata URL must be https://.');
         }
         helper('tickethub');
         // Fetched here, not by the toolkit's parseRemoteXML(): that one follows
@@ -174,17 +193,17 @@ class Saml
         // th_outbound_get() checks and pins every hop, and requires https.
         $res = th_outbound_get(trim($url), true);
         if ($res['error'] !== null) {
-            throw new \RuntimeException('the metadata URL was refused: ' . $res['error']);
+            throw new RuntimeException('the metadata URL was refused: ' . $res['error']);
         }
         if ($res['status'] !== 200) {
-            throw new \RuntimeException('the metadata URL answered HTTP ' . (int) $res['status'] . '.');
+            throw new RuntimeException('the metadata URL answered HTTP ' . (int) $res['status'] . '.');
         }
-        $info = \OneLogin\Saml2\IdPMetadataParser::parseXML(
+        $info = IdPMetadataParser::parseXML(
             $res['body'],
             null,
             null,
-            \OneLogin\Saml2\Constants::BINDING_HTTP_REDIRECT,
-            \OneLogin\Saml2\Constants::BINDING_HTTP_REDIRECT
+            Constants::BINDING_HTTP_REDIRECT,
+            Constants::BINDING_HTTP_REDIRECT,
         );
         $idp = $info['idp'] ?? [];
         // A provider that publishes several signing keys (Entra ID always does,
@@ -194,7 +213,7 @@ class Saml
             $idp['x509cert'] = $idp['x509certMulti']['signing'][0];
         }
         if (empty($idp['entityId']) || empty($idp['singleSignOnService']['url']) || empty($idp['x509cert'])) {
-            throw new \RuntimeException('the metadata document is missing an entity ID, SSO URL or signing certificate.');
+            throw new RuntimeException('the metadata document is missing an entity ID, SSO URL or signing certificate.');
         }
 
         return $idp;
@@ -205,12 +224,12 @@ class Saml
      *
      * @return array{nameId: string, email: string, name: string, attributes: array}
      *
-     * @throws \RuntimeException with a message safe to show the user.
+     * @throws RuntimeException with a message safe to show the user.
      */
     public static function processAcs(?string $cookieNonce = null, bool $secure = false): array
     {
         if (empty($_POST['SAMLResponse'])) {
-            throw new \RuntimeException('no SAML response was posted — start from the sign-in page.');
+            throw new RuntimeException('no SAML response was posted — start from the sign-in page.');
         }
 
         // Which sign-in is this the answer to? The RelayState nonce is single
@@ -228,20 +247,20 @@ class Saml
             // which stops someone posting their own valid response into a
             // victim's browser to sign them in as the attacker.
             if ($secure && ! hash_equals($relay, (string) $cookieNonce)) {
-                throw new \RuntimeException('this sign-in was started in a different browser. Start again from the sign-in page.');
+                throw new RuntimeException('this sign-in was started in a different browser. Start again from the sign-in page.');
             }
         } elseif (Settings::get('saml_allow_idp_initiated') !== '1') {
-            throw new \RuntimeException('sign-in must start from this site. Use the SSO button on the sign-in page.');
+            throw new RuntimeException('sign-in must start from this site. Use the SSO button on the sign-in page.');
         }
 
         $auth = self::auth();
 
         try {
             $auth->processResponse($requestId);
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             log_message('error', 'SAML response could not be processed: {msg}', ['msg' => $e->getMessage()]);
 
-            throw new \RuntimeException('the response could not be read.');
+            throw new RuntimeException('the response could not be read.');
         }
 
         $errors = $auth->getErrors();
@@ -252,10 +271,10 @@ class Saml
                 'reason' => $reason ? ' — ' . $reason : '',
             ]);
 
-            throw new \RuntimeException('the identity provider\'s response could not be verified.');
+            throw new RuntimeException('the identity provider\'s response could not be verified.');
         }
         if (! $auth->isAuthenticated()) {
-            throw new \RuntimeException('the identity provider did not confirm sign-in.');
+            throw new RuntimeException('the identity provider did not confirm sign-in.');
         }
         // Replay cache: each signed assertion signs someone in once. Kept until
         // the assertion itself would have expired anyway.
@@ -265,7 +284,7 @@ class Saml
             if (cache($key)) {
                 log_message('warning', 'SAML assertion {id} replayed; refused.', ['id' => $assertionId]);
 
-                throw new \RuntimeException('that sign-in response was already used. Start again from the sign-in page.');
+                throw new RuntimeException('that sign-in response was already used. Start again from the sign-in page.');
             }
             $until = (int) ($auth->getLastAssertionNotOnOrAfter() ?: time() + 300);
             cache()->save($key, 1, max(60, $until - time() + 60));
@@ -282,7 +301,7 @@ class Saml
             // Last resort: anything that looks like an email attribute, by name.
             foreach ($attrs as $k => $v) {
                 $first = (string) ($v[0] ?? '');
-                if (stripos($k, 'email') !== false && filter_var($first, FILTER_VALIDATE_EMAIL)) {
+                if (str_contains(strtolower($k), strtolower('email')) && filter_var($first, FILTER_VALIDATE_EMAIL)) {
                     $email = $first;
 
                     break;
@@ -290,9 +309,9 @@ class Saml
             }
         }
         if ($email === '' || ! filter_var($email, FILTER_VALIDATE_EMAIL)) {
-            throw new \RuntimeException(
+            throw new RuntimeException(
                 'the response carried no usable email address — set the "Email attribute" to match what your '
-                . 'identity provider sends, or use the emailAddress NameID format.'
+                . 'identity provider sends, or use the emailAddress NameID format.',
             );
         }
 
@@ -315,17 +334,19 @@ class Saml
         return $name !== '' && ! empty($attrs[$name][0]) ? (string) $attrs[$name][0] : '';
     }
 
-    /* ---------- role mapping ---------- */
+    // ---------- role mapping ----------
 
-    /** Same contract as Oidc::roleFromClaims() — null when no mapping is configured. */
+    /**
+     * Same contract as Oidc::roleFromClaims() — null when no mapping is configured.
+     */
     public static function roleFromAttributes(array $attrs): ?string
     {
         $adminAttr  = trim(Settings::get('saml_admin_attr'));
         $adminValue = trim(Settings::get('saml_admin_value'));
         $agentAttr  = trim(Settings::get('saml_agent_attr'));
         $agentValue = trim(Settings::get('saml_agent_value'));
-        $adminOn = $adminAttr !== '' && $adminValue !== '';
-        $agentOn = $agentAttr !== '' && $agentValue !== '';
+        $adminOn    = $adminAttr !== '' && $adminValue !== '';
+        $agentOn    = $agentAttr !== '' && $agentValue !== '';
         if (! $adminOn && ! $agentOn) {
             return null;
         }
@@ -339,13 +360,16 @@ class Saml
         return 'Requester';
     }
 
-    /** True when a (possibly multi-valued) SAML attribute contains the value, case-insensitively. */
+    /**
+     * True when a (possibly multi-valued) SAML attribute contains the value, case-insensitively.
+     */
     public static function attributeHas(array $attrs, string $name, string $value): bool
     {
         if (! array_key_exists($name, $attrs)) {
             return false;
         }
         $needle = strtolower($value);
+
         foreach ((array) $attrs[$name] as $v) {
             if (is_scalar($v) && strtolower((string) $v) === $needle) {
                 return true;

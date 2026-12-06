@@ -9,6 +9,7 @@ use App\Libraries\SlaPolicy;
 use App\Libraries\TicketIntake;
 use App\Libraries\Webhooks;
 use CodeIgniter\Test\TestResponse;
+use ReflectionMethod;
 use Tests\Support\FeatureTestCase;
 
 /**
@@ -56,7 +57,7 @@ final class Step3IntakeGuardsTest extends FeatureTestCase
         return $token;
     }
 
-    /* ---------------------------------------------- in-app preferences */
+    // ---------------------------------------------- in-app preferences
 
     public function testNotificationPanelHidesKindsSwitchedOffInApp(): void
     {
@@ -74,12 +75,12 @@ final class Step3IntakeGuardsTest extends FeatureTestCase
         $this->assertStringNotContainsString('REPLY-ROW-XYZ', $body);
     }
 
-    /* ---------------------------------------------- SLA policy priority */
+    // ---------------------------------------------- SLA policy priority
 
     public function testPolicyWithAnExplicitPriorityApplies(): void
     {
         $this->db->table('slas')->insert([
-            'name' => 'Gold', 'priority' => 'Urgent', 'first_response' => '5 minutes', 'resolution' => '1 hour',
+            'name'  => 'Gold', 'priority' => 'Urgent', 'first_response' => '5 minutes', 'resolution' => '1 hour',
             'hours' => '24×7', 'escalation' => 'None', 'active' => 1,
         ]);
 
@@ -88,7 +89,7 @@ final class Step3IntakeGuardsTest extends FeatureTestCase
         $this->assertSame('Priority 2 — High', SlaPolicy::forPriority('High')['name']);
     }
 
-    /* ---------------------------------------------- webhook claims */
+    // ---------------------------------------------- webhook claims
 
     public function testOnlyOneRunCanClaimADueDelivery(): void
     {
@@ -98,12 +99,12 @@ final class Step3IntakeGuardsTest extends FeatureTestCase
         ]);
         $this->db->table('webhook_deliveries')->insert([
             'endpoint_id' => (int) $this->db->insertID(), 'event' => 'ticket.created', 'payload' => '{}',
-            'attempts' => 0, 'next_attempt_at' => date('Y-m-d H:i:s', time() - 5), 'created_at' => $now,
+            'attempts'    => 0, 'next_attempt_at' => date('Y-m-d H:i:s', time() - 5), 'created_at' => $now,
         ]);
         $id  = (int) $this->db->insertID();
         $row = $this->db->table('webhook_deliveries')->where('id', $id)->get()->getRowArray();
 
-        $claim = new \ReflectionMethod(Webhooks::class, 'claim');
+        $claim = new ReflectionMethod(Webhooks::class, 'claim');
         $this->assertTrue($claim->invoke(null, $row), 'first run claims it');
         $this->assertFalse($claim->invoke(null, $row), 'an overlapping run that read the same row must not');
 
@@ -112,7 +113,7 @@ final class Step3IntakeGuardsTest extends FeatureTestCase
         $this->assertLessThanOrEqual(date('Y-m-d H:i:s', time() + Webhooks::LEASE + 5), $leased['next_attempt_at'], 'the lease expires, so a crashed run does not strand it');
     }
 
-    /* ---------------------------------------------- inbound attachments */
+    // ---------------------------------------------- inbound attachments
 
     public function testRefusedInboundAttachmentLeavesASystemNote(): void
     {
@@ -135,14 +136,14 @@ final class Step3IntakeGuardsTest extends FeatureTestCase
         $this->assertSame(['notes.txt'], array_column(json_decode($desc['attachments'], true), 'n'));
     }
 
-    /* ---------------------------------------------- creation value checks */
+    // ---------------------------------------------- creation value checks
 
     public function testNewTicketFormRejectsAnUnknownPriority(): void
     {
         $before = $this->db->table('tickets')->countAllResults();
 
         $result = $this->postForm('app/tickets', [
-            'subject' => 'Bad priority', 'body' => 'x', 'requester_id' => 7,
+            'subject'  => 'Bad priority', 'body' => 'x', 'requester_id' => 7,
             'priority' => 'Critical', 'type' => 'Incident', 'category' => 'Software', 'source' => 'Phone',
         ], $this->sessionFor(1));
 

@@ -34,10 +34,10 @@ final class ReportsRangeTest extends FeatureTestCase
     private function addTicket(string $code, string $category, string $created, string $resolved): void
     {
         $this->db->table('tickets')->insert([
-            'code' => $code, 'subject' => 'Report range ' . $code, 'requester_id' => 7, 'group_id' => 1,
-            'status' => 'Resolved', 'priority' => 'Low', 'type' => 'Incident',
-            'category' => $category, 'source' => 'Portal',
-            'fr_due' => $created, 'res_due' => '2025-06-01 00:00:00',
+            'code'        => $code, 'subject' => 'Report range ' . $code, 'requester_id' => 7, 'group_id' => 1,
+            'status'      => 'Resolved', 'priority' => 'Low', 'type' => 'Incident',
+            'category'    => $category, 'source' => 'Portal',
+            'fr_due'      => $created, 'res_due' => '2025-06-01 00:00:00',
             'resolved_at' => $resolved, 'created_at' => $created, 'updated_at' => $resolved,
         ]);
     }
@@ -62,7 +62,9 @@ final class ReportsRangeTest extends FeatureTestCase
         $this->assertStringContainsString('range=custom&amp;from=2025-03-01&amp;to=2025-03-31', $body);
     }
 
-    /** A category's row in the Category mix legend. */
+    /**
+     * A category's row in the Category mix legend.
+     */
     private function legend(string $category): string
     {
         return '<span class="text-ink-500 flex-1">' . $category . '</span>';

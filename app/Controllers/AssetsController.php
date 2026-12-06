@@ -2,9 +2,15 @@
 
 namespace App\Controllers;
 
+use App\Libraries\Audit;
+use App\Libraries\PdqConnect;
+use App\Libraries\Settings;
+
 class AssetsController extends BaseController
 {
-    /** Deleting kit and bulk-loading the register are supervisory actions. */
+    /**
+     * Deleting kit and bulk-loading the register are supervisory actions.
+     */
     private function canManage(): bool
     {
         return in_array($this->me['role'] ?? '', ['Administrator', 'Supervisor'], true);
@@ -24,7 +30,7 @@ class AssetsController extends BaseController
             }
             if ($q) {
                 $holder = $a['user_id'] ? ($users[(int) $a['user_id']]['name'] ?? '') : '';
-                $hay = mb_strtolower($a['tag'] . $a['name'] . $a['model'] . $a['serial'] . $holder);
+                $hay    = mb_strtolower($a['tag'] . $a['name'] . $a['model'] . $a['serial'] . $holder);
 
                 return str_contains($hay, $q);
             }
@@ -32,7 +38,7 @@ class AssetsController extends BaseController
             return true;
         }));
 
-        $types = array_values(array_unique(array_column($assets, 'type')));
+        $types    = array_values(array_unique(array_column($assets, 'type')));
         $expiring = count(array_filter($assets, static fn ($a) => $a['warranty_until'] && strtotime($a['warranty_until']) < time() + 90 * 86400));
 
         $perPage = 25;
@@ -41,21 +47,23 @@ class AssetsController extends BaseController
         $list    = array_slice($list, ($page - 1) * $perPage, $perPage);
 
         return view('agent/assets', $this->agentShared() + [
-            'title' => lang('Assets.list.title'), 'nav' => 'assets',
-            'assets' => $assets, 'list' => $list, 'types' => $types,
-            'expiring' => $expiring, 'users' => $users,
-            'q' => $this->request->getGet('q'), 'type' => $type,
-            'page' => $page, 'perPage' => $perPage, 'total' => $total,
-            'pdqConfigured' => \App\Libraries\PdqConnect::configured(),
-            'pdqLastSync' => \App\Libraries\Settings::get('pdq_last_sync'),
-            'pdqLastError' => \App\Libraries\Settings::get('pdq_last_error'),
+            'title'            => lang('Assets.list.title'), 'nav' => 'assets',
+            'assets'           => $assets, 'list' => $list, 'types' => $types,
+            'expiring'         => $expiring, 'users' => $users,
+            'q'                => $this->request->getGet('q'), 'type' => $type,
+            'page'             => $page, 'perPage' => $perPage, 'total' => $total,
+            'pdqConfigured'    => PdqConnect::configured(),
+            'pdqLastSync'      => Settings::get('pdq_last_sync'),
+            'pdqLastError'     => Settings::get('pdq_last_error'),
             'assignablePeople' => $this->db->table('users')->where('active', 1)->orderBy('name')->get()->getResultArray(),
-            'canManage' => $this->canManage(),
-            'importOpen' => $this->request->getUri()->getSegment(3) === 'import',
+            'canManage'        => $this->canManage(),
+            'importOpen'       => $this->request->getUri()->getSegment(3) === 'import',
         ]);
     }
 
-    /** GET assets/import — the list with the import dialog open. */
+    /**
+     * GET assets/import — the list with the import dialog open.
+     */
     public function importForm()
     {
         if (! $this->canManage()) {
@@ -93,7 +101,7 @@ class AssetsController extends BaseController
 
             return redirect()->to('/app/assets/import');
         }
-        $fh = fopen($file->getTempName(), 'r');
+        $fh = fopen($file->getTempName(), 'rb');
         if (! $fh) {
             $this->toast(lang('Assets.toast.unreadable'), 'bad');
 
@@ -108,7 +116,7 @@ class AssetsController extends BaseController
         }
         ['created' => $created, 'updated' => $updated, 'skipped' => $skipped, 'problems' => $problems] = $r;
 
-        \App\Libraries\Audit::log('asset.imported', $created . ' created, ' . $updated . ' updated, ' . $skipped . ' skipped');
+        Audit::log('asset.imported', $created . ' created, ' . $updated . ' updated, ' . $skipped . ' skipped');
         $counts = ['created' => $created, 'updated' => $updated, 'skipped' => $skipped];
         $msg    = lang('Assets.toast.imported', $counts);
         if ($problems) {
@@ -129,15 +137,16 @@ class AssetsController extends BaseController
 
             return redirect()->back();
         }
+
         do {
             $tag = 'AST-' . random_int(1000, 9999);
         } while ($this->db->table('assets')->where('tag', $tag)->countAllResults());
 
         $this->db->table('assets')->insert([
-            'tag' => $tag, 'name' => $p['name'], 'type' => $p['type'] ?? 'Laptop',
-            'model' => $p['model'] ?: '—', 'serial' => $p['serial'] ?: '—',
-            'user_id' => ! empty($p['user_id']) ? (int) $p['user_id'] : null,
-            'site' => $p['site'] ?? '—', 'status' => ! empty($p['user_id']) ? 'In use' : 'In stock',
+            'tag'            => $tag, 'name' => $p['name'], 'type' => $p['type'] ?? 'Laptop',
+            'model'          => $p['model'] ?: '—', 'serial' => $p['serial'] ?: '—',
+            'user_id'        => ! empty($p['user_id']) ? (int) $p['user_id'] : null,
+            'site'           => $p['site'] ?? '—', 'status' => ! empty($p['user_id']) ? 'In use' : 'In stock',
             'warranty_until' => date('Y-m-d H:i:s', time() + 365 * 86400), 'os' => '—',
         ]);
         $this->toast(lang('Assets.toast.added'));
@@ -145,7 +154,9 @@ class AssetsController extends BaseController
         return redirect()->to('/app/assets');
     }
 
-    /** The canonical asset record. The modal is a preview of this. */
+    /**
+     * The canonical asset record. The modal is a preview of this.
+     */
     public function show(int $id)
     {
         $a = $this->db->table('assets')->where('id', $id)->get()->getRowArray();
@@ -156,13 +167,15 @@ class AssetsController extends BaseController
         }
 
         return view('agent/asset', $this->agentShared() + [
-            'title' => $a['tag'], 'nav' => 'assets',
-            'a' => $a, 'related' => $this->relatedTickets($id), 'users' => $this->users(),
+            'title'     => $a['tag'], 'nav' => 'assets',
+            'a'         => $a, 'related' => $this->relatedTickets($id), 'users' => $this->users(),
             'canManage' => $this->canManage(),
         ]);
     }
 
-    /** Server-rendered modal fragment for the asset detail. */
+    /**
+     * Server-rendered modal fragment for the asset detail.
+     */
     public function modal(int $id)
     {
         $a = $this->db->table('assets')->where('id', $id)->get()->getRowArray();
@@ -171,12 +184,14 @@ class AssetsController extends BaseController
         }
 
         return view('agent/_asset_modal', [
-            'a' => $a, 'related' => $this->relatedTickets($id), 'users' => $this->users(),
+            'a'         => $a, 'related' => $this->relatedTickets($id), 'users' => $this->users(),
             'canManage' => $this->canManage(),
         ]);
     }
 
-    /** Tickets linked to this asset, filtered to the agent's group scope. */
+    /**
+     * Tickets linked to this asset, filtered to the agent's group scope.
+     */
     private function relatedTickets(int $id): array
     {
         $ticketIds = array_column($this->db->table('ticket_assets')->where('asset_id', $id)->get()->getResultArray(), 'ticket_id');
@@ -184,7 +199,9 @@ class AssetsController extends BaseController
         return $ticketIds ? $this->scopeTickets($this->db->table('tickets')->whereIn('id', $ticketIds)->get()->getResultArray()) : [];
     }
 
-    /** Server-rendered edit-form modal fragment. */
+    /**
+     * Server-rendered edit-form modal fragment.
+     */
     public function editModal(int $id)
     {
         $a = $this->db->table('assets')->where('id', $id)->get()->getRowArray();
@@ -195,7 +212,7 @@ class AssetsController extends BaseController
         // Everyone active, not just requesters — otherwise an agent-held asset
         // has no matching option and silently unassigns on save.
         return view('agent/_asset_edit', [
-            'a' => $a,
+            'a'      => $a,
             'people' => $this->db->table('users')->where('active', 1)->orderBy('name')->get()->getResultArray(),
         ]);
     }
@@ -217,12 +234,12 @@ class AssetsController extends BaseController
             }
         }
         $this->db->table('assets')->where('id', $id)->update([
-            'name' => $p['name'], 'type' => $p['type'] ?? $a['type'],
-            'model' => ($p['model'] ?? '') ?: '—', 'serial' => ($p['serial'] ?? '') ?: '—',
-            'user_id' => ! empty($p['user_id']) ? (int) $p['user_id'] : null,
-            'site' => $p['site'] ?? $a['site'],
-            'status' => in_array($p['status'] ?? '', array_keys(TH_ASSET_STATUS), true) ? $p['status'] : $a['status'],
-            'os' => ($p['os'] ?? '') ?: '—',
+            'name'           => $p['name'], 'type' => $p['type'] ?? $a['type'],
+            'model'          => ($p['model'] ?? '') ?: '—', 'serial' => ($p['serial'] ?? '') ?: '—',
+            'user_id'        => ! empty($p['user_id']) ? (int) $p['user_id'] : null,
+            'site'           => $p['site'] ?? $a['site'],
+            'status'         => in_array($p['status'] ?? '', array_keys(TH_ASSET_STATUS), true) ? $p['status'] : $a['status'],
+            'os'             => ($p['os'] ?? '') ?: '—',
             'warranty_until' => $warranty,
         ]);
         $this->toast(lang('Assets.toast.updated', [$a['tag']]));
@@ -243,7 +260,7 @@ class AssetsController extends BaseController
         if ($a) {
             $this->db->table('ticket_assets')->where('asset_id', $id)->delete();
             $this->db->table('assets')->where('id', $id)->delete();
-            \App\Libraries\Audit::log('asset.deleted', $a['tag'] . ' — ' . $a['name']);
+            Audit::log('asset.deleted', $a['tag'] . ' — ' . $a['name']);
             $this->toast(lang('Assets.toast.deleted', [$a['tag']]), 'bad');
         }
 
@@ -261,16 +278,18 @@ class AssetsController extends BaseController
             return $this->response->setStatusCode(404, 'Not found');
         }
 
-        $q = mb_strtolower(trim((string) $this->request->getGet('q')));
+        $q      = mb_strtolower(trim((string) $this->request->getGet('q')));
         $people = $this->db->table('users')->where('active', 1)->orderBy('name')->get()->getResultArray();
 
         // How much kit each person already holds, for context in the list.
         $held = [];
+
         foreach ($this->db->query('SELECT user_id, COUNT(*) n FROM assets WHERE user_id IS NOT NULL GROUP BY user_id')->getResultArray() as $r) {
             $held[(int) $r['user_id']] = (int) $r['n'];
         }
 
         $scored = [];
+
         foreach ($people as $u) {
             if ($q !== '') {
                 $hay = mb_strtolower($u['name'] . ' ' . $u['email'] . ' ' . ($u['dept'] ?? '') . ' ' . ($u['site'] ?? '') . ' ' . ($u['title'] ?? ''));
@@ -280,7 +299,7 @@ class AssetsController extends BaseController
             }
 
             $score = 0;
-            $why = [];
+            $why   = [];
             if ((int) ($a['user_id'] ?? 0) === (int) $u['id']) {
                 $score += 100;
                 $why[] = lang('Assets.why.current');
@@ -300,8 +319,8 @@ class AssetsController extends BaseController
         usort($scored, static fn ($x, $y) => $y['score'] <=> $x['score'] ?: strcmp($x['u']['name'], $y['u']['name']));
 
         return view('agent/_asset_assign_modal', [
-            'a' => $a, 'q' => (string) $this->request->getGet('q'),
-            'results' => array_slice($scored, 0, 25),
+            'a'        => $a, 'q' => (string) $this->request->getGet('q'),
+            'results'  => array_slice($scored, 0, 25),
             'listOnly' => $this->request->getGet('list') === '1',
         ]);
     }
@@ -344,7 +363,9 @@ class AssetsController extends BaseController
         return redirect()->back();
     }
 
-    /** Raise a ticket pre-linked to this asset. */
+    /**
+     * Raise a ticket pre-linked to this asset.
+     */
     public function raiseTicket(int $id)
     {
         $a = $this->db->table('assets')->where('id', $id)->get()->getRowArray();
@@ -353,10 +374,10 @@ class AssetsController extends BaseController
         }
         $t = $this->createTicket([
             'subject' => 'Issue with ' . $a['name'],
-            'body' => 'Raised from asset record ' . $a['tag'] . ' (' . $a['model'] . ', serial ' . $a['serial'] . ').',
+            'body'    => 'Raised from asset record ' . $a['tag'] . ' (' . $a['model'] . ', serial ' . $a['serial'] . ').',
             // The holder is the requester; for unassigned kit the agent raising it is.
             'requester_id' => $a['user_id'] ?: (int) $this->me['id'],
-            'type' => 'Incident', 'category' => 'Hardware', 'priority' => 'Medium', 'source' => 'Walk-up',
+            'type'         => 'Incident', 'category' => 'Hardware', 'priority' => 'Medium', 'source' => 'Walk-up',
             // group_id omitted on purpose so the routing rules decide.
         ]);
         $this->db->table('ticket_assets')->insert(['ticket_id' => $t['id'], 'asset_id' => $id]);
@@ -371,12 +392,13 @@ class AssetsController extends BaseController
      * the file itself is unusable. Static so it can be exercised without an upload.
      *
      * @param resource $fh
-     * @return array{created:int, updated:int, skipped:int, problems:string[], error:?string}
+     *
+     * @return array{created:int, updated:int, skipped:int, problems:list<string>, error:?string}
      */
     public static function importCsv($fh): array
     {
-        $db = db_connect();
-        $out = ['created' => 0, 'updated' => 0, 'skipped' => 0, 'problems' => [], 'error' => null];
+        $db     = db_connect();
+        $out    = ['created' => 0, 'updated' => 0, 'skipped' => 0, 'problems' => [], 'error' => null];
         $header = fgetcsv($fh);
         if (! is_array($header)) {
             $out['error'] = lang('Assets.csv.empty');
@@ -385,6 +407,7 @@ class AssetsController extends BaseController
         }
         // Column lookup by name, so column order does not matter; BOM-safe.
         $cols = [];
+
         foreach ($header as $i => $h) {
             $cols[strtolower(trim(str_replace("\xEF\xBB\xBF", '', (string) $h)))] = $i;
         }
@@ -393,17 +416,17 @@ class AssetsController extends BaseController
 
             return $out;
         }
-        $cell = static function (array $row, string $k) use ($cols): string {
-            return isset($cols[$k], $row[$cols[$k]]) ? trim((string) $row[$cols[$k]]) : '';
-        };
+        $cell = static fn (array $row, string $k): string => isset($cols[$k], $row[$cols[$k]]) ? trim((string) $row[$cols[$k]]) : '';
 
         $usersByEmail = [];
+
         foreach ($db->table('users')->select('id, email')->where('active', 1)->get()->getResultArray() as $u) {
             $usersByEmail[strtolower(trim((string) $u['email']))] = (int) $u['id'];
         }
         $types = ['Laptop', 'Mobile', 'Printer', 'Server', 'Switch', 'Dock', 'License'];
 
         $line = 1;
+
         while (($row = fgetcsv($fh)) !== false) {
             $line++;
             if ($row === [null] || $row === ['']) {
@@ -426,8 +449,8 @@ class AssetsController extends BaseController
 
                 continue;
             }
-            $serialOk = \App\Libraries\PdqConnect::usableSerial($serial);
-            $userId = null;
+            $serialOk = PdqConnect::usableSerial($serial);
+            $userId   = null;
             if ($email !== '') {
                 $userId = $usersByEmail[$email] ?? null;
                 if ($userId === null) {
@@ -474,9 +497,9 @@ class AssetsController extends BaseController
                     $tag = 'AST-' . random_int(1000, 9999);
                 } while ($db->table('assets')->where('tag', $tag)->countAllResults());
                 $db->table('assets')->insert($fields + [
-                    'tag' => $tag, 'type' => 'Laptop', 'model' => '—', 'serial' => '—', 'site' => '—', 'os' => '—',
+                    'tag'     => $tag, 'type' => 'Laptop', 'model' => '—', 'serial' => '—', 'site' => '—', 'os' => '—',
                     'user_id' => null,
-                    'status' => $userId !== null ? 'In use' : 'In stock',
+                    'status'  => $userId !== null ? 'In use' : 'In stock',
                 ]);
                 $out['created']++;
             }

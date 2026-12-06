@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Libraries\GraphToken;
+use App\Libraries\ImapMail;
 use App\Libraries\Mailer;
 use App\Libraries\Settings;
 use App\Libraries\TicketCc;
@@ -28,7 +29,9 @@ final class TicketCcTest extends FeatureTestCase
 
     private const REQUESTER = 'jordan.whitfield@tickethub.co';
 
-    /** @var list<array{url: string, headers: array, json: array}> */
+    /**
+     * @var list<array{url: string, headers: array, json: array}>
+     */
     private array $graphCalls = [];
 
     protected function setUp(): void
@@ -37,7 +40,7 @@ final class TicketCcTest extends FeatureTestCase
         // Seeded automations would add their own edits and mail.
         $this->db->table('automations')->where('active', 1)->update(['active' => 0]);
         Settings::saveMany([
-            'mail_from_email' => 'desk@tickethub.co', 'imap_username' => 'imap-desk@tickethub.co',
+            'mail_from_email'        => 'desk@tickethub.co', 'imap_username' => 'imap-desk@tickethub.co',
             'inbound_unknown_policy' => 'create',
         ]);
         $this->graphCalls = [];
@@ -61,7 +64,7 @@ final class TicketCcTest extends FeatureTestCase
     private function mailOn(): void
     {
         Settings::saveMany([
-            'mail_enabled' => '1', 'mail_transport' => 'graph', 'mail_host' => '',
+            'mail_enabled'    => '1', 'mail_transport' => 'graph', 'mail_host' => '',
             'azure_tenant_id' => '11111111-2222-3333-4444-555555555555', 'azure_client_id' => 'client-id', 'azure_client_secret' => 'client-secret',
         ]);
         Settings::flush();
@@ -75,7 +78,9 @@ final class TicketCcTest extends FeatureTestCase
         return $t;
     }
 
-    /** Graph sendMail calls addressed to this recipient. */
+    /**
+     * Graph sendMail calls addressed to this recipient.
+     */
     private function mailsTo(string $address): array
     {
         return array_values(array_filter($this->graphCalls, static fn ($c) => ($c['json']['message']['toRecipients'][0]['emailAddress']['address'] ?? '') === $address));
@@ -86,7 +91,7 @@ final class TicketCcTest extends FeatureTestCase
         return array_map(static fn ($r) => $r['emailAddress']['address'], $call['json']['message']['ccRecipients'] ?? []);
     }
 
-    /* ---------------------------------------------------------- intake */
+    // ---------------------------------------------------------- intake
 
     public function testANewTicketByEmailCopiesItsOtherRecipients(): void
     {
@@ -99,8 +104,11 @@ final class TicketCcTest extends FeatureTestCase
         $this->assertTrue($r['ok']);
         $this->assertSame('created', $r['action']);
         $t = $this->ticket($r['ticket']);
-        $this->assertSame(['boss@example.com', 'jo@example.com'], TicketCc::emails((int) $t['id']),
-            'desk addresses, staff, the requester, junk and duplicates are left out');
+        $this->assertSame(
+            ['boss@example.com', 'jo@example.com'],
+            TicketCc::emails((int) $t['id']),
+            'desk addresses, staff, the requester, junk and duplicates are left out',
+        );
         $this->assertSame(1, $this->db->table('ticket_messages')->where('ticket_id', $t['id'])->where('kind', 'system')
             ->where('body', 'Copied (Cc): boss@example.com, jo@example.com')->countAllResults());
     }
@@ -113,7 +121,7 @@ final class TicketCcTest extends FeatureTestCase
         $result = $this->withHeaders(['X-Inbound-Secret' => 'hook-secret-123', 'Content-Type' => 'application/json'])
             ->withBody(json_encode([
                 'from' => self::REQUESTER, 'subject' => 'Webhook with Cc', 'text' => 'Hello.',
-                'to' => ['desk@tickethub.co'], 'cc' => ['Boss <boss@example.com>', 42, 'devin.park@tickethub.co'],
+                'to'   => ['desk@tickethub.co'], 'cc' => ['Boss <boss@example.com>', 42, 'devin.park@tickethub.co'],
             ]))
             ->post('api/inbound-email');
 
@@ -128,7 +136,7 @@ final class TicketCcTest extends FeatureTestCase
         $raw = str_replace("\n", "\r\n", "From: Jordan Whitfield <jordan.whitfield@tickethub.co>\nTo: Desk <desk@tickethub.co>, Partner <partner@outside.example>\n"
             . "Cc: \"Boss, The\" <boss@example.com>,\n devin.park@tickethub.co\nSubject: IMAP with Cc\nMessage-ID: <imap-cc-1@example.com>\n\nHello.");
 
-        $line = \App\Libraries\ImapMail::ingest(new TicketIntake(), $raw);
+        $line = ImapMail::ingest(new TicketIntake(), $raw);
 
         $this->assertMatchesRegularExpression('/^(INC|SR)-\d+ created/', $line);
         $t = $this->db->table('tickets')->where('subject', 'IMAP with Cc')->get()->getRowArray();
@@ -190,7 +198,7 @@ final class TicketCcTest extends FeatureTestCase
         $this->assertSame(0, $this->db->table('ticket_messages')->where('ticket_id', $t['id'])->where('kind', 'reply')->countAllResults());
     }
 
-    /* ---------------------------------------------------------- agent UI */
+    // ---------------------------------------------------------- agent UI
 
     public function testAnAgentAddsAndRemovesAddresses(): void
     {
@@ -213,6 +221,7 @@ final class TicketCcTest extends FeatureTestCase
     {
         $t    = $this->ticket('INC-2097');
         $many = [];
+
         for ($i = 1; $i <= TicketCc::MAX + 2; $i++) {
             $many[] = 'p' . $i . '@example.com';
         }
@@ -238,7 +247,7 @@ final class TicketCcTest extends FeatureTestCase
         $this->assertStringNotContainsString('/cc/remove', $body);
     }
 
-    /* ---------------------------------------------------------- outgoing */
+    // ---------------------------------------------------------- outgoing
 
     public function testAPublicReplyIsCopiedAndANoteIsNot(): void
     {
@@ -253,6 +262,7 @@ final class TicketCcTest extends FeatureTestCase
 
         $this->graphCalls = [];
         $this->postForm('app/tickets/INC-2097/message', ['kind' => 'note', 'body' => 'Internal only.'], $this->sessionFor(1));
+
         foreach ($this->graphCalls as $call) {
             $this->assertNotContains('boss@example.com', self::ccOf($call));
             $this->assertNotSame('boss@example.com', $call['json']['message']['toRecipients'][0]['emailAddress']['address'] ?? '');
@@ -269,6 +279,7 @@ final class TicketCcTest extends FeatureTestCase
         $resolved = array_values(array_filter($this->mailsTo(self::REQUESTER), static fn ($c) => str_contains((string) $c['json']['message']['subject'], 'resolved')));
         $this->assertCount(1, $resolved);
         $this->assertSame([], self::ccOf($resolved[0]));
+
         foreach ($this->graphCalls as $call) {
             if (in_array('boss@example.com', self::ccOf($call), true) || ($call['json']['message']['toRecipients'][0]['emailAddress']['address'] ?? '') === 'boss@example.com') {
                 $this->assertStringNotContainsString('portal/rate/', (string) $call['json']['message']['body']['content']);
@@ -276,7 +287,7 @@ final class TicketCcTest extends FeatureTestCase
         }
     }
 
-    /* ---------------------------------------------------------- API */
+    // ---------------------------------------------------------- API
 
     public function testTheApiReadsAndWritesTheList(): void
     {

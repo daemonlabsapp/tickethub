@@ -19,23 +19,31 @@ namespace App\Libraries;
  */
 final class ReplyGuard
 {
-    /** Seconds an agent counts as present after their last poll (the page polls every ~20 s). */
+    /**
+     * Seconds an agent counts as present after their last poll (the page polls every ~20 s).
+     */
     public const TTL = 60;
 
-    /** Kinds the requester sees: a newer one of these blocks a public reply. */
+    /**
+     * Kinds the requester sees: a newer one of these blocks a public reply.
+     */
     public const PUBLIC_KINDS = ['reply', 'description'];
 
-    /** Upper bound on remembered viewers per ticket, so the cache entry stays small. */
+    /**
+     * Upper bound on remembered viewers per ticket, so the cache entry stays small.
+     */
     private const MAX_ENTRIES = 50;
 
-    /* ------------------------------------------------------------ presence */
+    // ------------------------------------------------------------ presence
 
     public static function cacheKey(int $ticketId): string
     {
         return 'th_presence_' . $ticketId;
     }
 
-    /** First word of a display name ("Priya Raman" → "Priya"). */
+    /**
+     * First word of a display name ("Priya Raman" → "Priya").
+     */
     public static function firstName(string $name): string
     {
         $name = trim($name);
@@ -53,6 +61,7 @@ final class ReplyGuard
     public static function touch(array $board, int $userId, string $name, bool $typing, int $now): array
     {
         $fresh = [];
+
         foreach ($board as $id => $e) {
             if (is_array($e) && (int) ($e['at'] ?? 0) > $now - self::TTL && (int) $id !== $userId) {
                 $fresh[(int) $id] = $e;
@@ -60,7 +69,7 @@ final class ReplyGuard
         }
         // Newest last, so trimming drops the longest-silent viewers first.
         uasort($fresh, static fn ($a, $b) => (int) $a['at'] <=> (int) $b['at']);
-        $fresh = array_slice($fresh, -(self::MAX_ENTRIES - 1), null, true);
+        $fresh          = array_slice($fresh, -(self::MAX_ENTRIES - 1), null, true);
         $fresh[$userId] = ['name' => self::firstName($name), 'typing' => $typing, 'at' => $now];
 
         return $fresh;
@@ -75,6 +84,7 @@ final class ReplyGuard
     public static function others(array $board, int $userId, int $now): array
     {
         $out = [];
+
         foreach ($board as $id => $e) {
             if ((int) $id === $userId || ! is_array($e) || (int) ($e['at'] ?? 0) <= $now - self::TTL) {
                 continue;
@@ -94,7 +104,7 @@ final class ReplyGuard
      */
     public static function record(int $ticketId, array $me, bool $typing, ?int $now = null): array
     {
-        $now   = $now ?? time();
+        $now ??= time();
         $cache = cache();
         $key   = self::cacheKey($ticketId);
         $board = $cache->get($key);
@@ -107,9 +117,11 @@ final class ReplyGuard
         return self::others($board, (int) $me['id'], $now);
     }
 
-    /* --------------------------------------------------- send-time check */
+    // --------------------------------------------------- send-time check
 
-    /** The composer's seen_id field: a non-negative integer, or null when absent/garbled. */
+    /**
+     * The composer's seen_id field: a non-negative integer, or null when absent/garbled.
+     */
     public static function parseSeenId(mixed $raw): ?int
     {
         if (is_int($raw)) {
@@ -141,6 +153,7 @@ final class ReplyGuard
             return null;
         }
         $newest = null;
+
         foreach ($since as $m) {
             $id = (int) ($m['id'] ?? 0);
             if ($id > $seenId && in_array($m['kind'] ?? '', self::PUBLIC_KINDS, true) && ($newest === null || $id > $newest['id'])) {

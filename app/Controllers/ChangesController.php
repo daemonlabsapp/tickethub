@@ -2,9 +2,13 @@
 
 namespace App\Controllers;
 
+use App\Libraries\Audit;
+
 class ChangesController extends BaseController
 {
-    /** State transitions an operator may drive by hand. */
+    /**
+     * State transitions an operator may drive by hand.
+     */
     private const TRANSITIONS = [
         'Awaiting approval' => ['Cancelled'],
         'Scheduled'         => ['In progress', 'Cancelled'],
@@ -14,7 +18,9 @@ class ChangesController extends BaseController
         'Cancelled'         => [],
     ];
 
-    /** Approving, advancing, editing and deleting changes is a supervisory action. */
+    /**
+     * Approving, advancing, editing and deleting changes is a supervisory action.
+     */
     private function canManage(): bool
     {
         return in_array($this->me['role'] ?? '', ['Administrator', 'Supervisor'], true);
@@ -30,14 +36,16 @@ class ChangesController extends BaseController
     public function index()
     {
         return view('agent/changes', $this->agentShared() + [
-            'title' => lang('Changes.list.title'), 'nav' => 'changes',
-            'changes' => $this->db->table('changes')->orderBy('window_at', 'DESC')->get()->getResultArray(),
-            'users' => $this->users(),
+            'title'     => lang('Changes.list.title'), 'nav' => 'changes',
+            'changes'   => $this->db->table('changes')->orderBy('window_at', 'DESC')->get()->getResultArray(),
+            'users'     => $this->users(),
             'canManage' => $this->canManage(),
         ]);
     }
 
-    /** The canonical change record — plan, backout and approvals in full. */
+    /**
+     * The canonical change record — plan, backout and approvals in full.
+     */
     public function show(int $id)
     {
         $c = $this->db->table('changes')->where('id', $id)->get()->getRowArray();
@@ -48,13 +56,13 @@ class ChangesController extends BaseController
         }
         // Ticket subjects are group-scoped everywhere else, so they are here too.
         $linked = $this->scopeTickets(
-            $this->db->table('tickets')->where('change_id', $id)->orderBy('created_at', 'DESC')->get()->getResultArray()
+            $this->db->table('tickets')->where('change_id', $id)->orderBy('created_at', 'DESC')->get()->getResultArray(),
         );
 
         return view('agent/change', $this->agentShared() + [
-            'title' => $c['code'], 'nav' => 'changes',
-            'c' => $c, 'users' => $this->users(), 'linked' => $linked,
-            'canManage' => $this->canManage(),
+            'title'       => $c['code'], 'nav' => 'changes',
+            'c'           => $c, 'users' => $this->users(), 'linked' => $linked,
+            'canManage'   => $this->canManage(),
             'transitions' => self::TRANSITIONS[$c['state']] ?? [],
         ]);
     }
@@ -68,17 +76,17 @@ class ChangesController extends BaseController
             return redirect()->back();
         }
         $row = $this->db->query("SELECT MAX(CAST(SUBSTRING_INDEX(code,'-',-1) AS UNSIGNED)) AS n FROM changes")->getRowArray();
-        $n = max(311, (int) ($row['n'] ?? 0)) + 1;
+        $n   = max(311, (int) ($row['n'] ?? 0)) + 1;
         $this->db->table('changes')->insert([
-            'code' => 'CHG-' . str_pad((string) $n, 4, '0', STR_PAD_LEFT),
-            'title' => $p['title'],
-            'risk' => in_array($p['risk'] ?? '', ['Low', 'Medium', 'High'], true) ? $p['risk'] : 'Low',
-            'state' => 'Awaiting approval',
-            'type' => in_array($p['type'] ?? '', ['Standard', 'Normal', 'Emergency'], true) ? $p['type'] : 'Normal',
-            'owner_id' => $this->me['id'],
+            'code'      => 'CHG-' . str_pad((string) $n, 4, '0', STR_PAD_LEFT),
+            'title'     => $p['title'],
+            'risk'      => in_array($p['risk'] ?? '', ['Low', 'Medium', 'High'], true) ? $p['risk'] : 'Low',
+            'state'     => 'Awaiting approval',
+            'type'      => in_array($p['type'] ?? '', ['Standard', 'Normal', 'Emergency'], true) ? $p['type'] : 'Normal',
+            'owner_id'  => $this->me['id'],
             'window_at' => date('Y-m-d H:i:s', time() + 72 * 3600), 'duration' => ($p['duration'] ?? '') ?: '2h',
-            'impact' => ($p['impact'] ?? '') ?: 'To be assessed',
-            'plan' => $p['plan'] ?? '', 'backout' => $p['backout'] ?? '',
+            'impact'    => ($p['impact'] ?? '') ?: 'To be assessed',
+            'plan'      => $p['plan'] ?? '', 'backout' => $p['backout'] ?? '',
             // The creator is recorded as the person awaiting sign-off, so the
             // approvals card is never empty; a supervisor's decision replaces it.
             'approvals' => json_encode([['by' => (int) $this->me['id'], 'status' => 'Pending', 'requested_at' => date('Y-m-d H:i:s')]]),
@@ -98,13 +106,15 @@ class ChangesController extends BaseController
         return $this->decide($id, 'Rejected', 'Rejected');
     }
 
-    /** Scheduled → In progress → Completed, plus resubmit and cancel. */
+    /**
+     * Scheduled → In progress → Completed, plus resubmit and cancel.
+     */
     public function state(int $id)
     {
         if (! $this->canManage()) {
             return $this->denyManage();
         }
-        $c = $this->db->table('changes')->where('id', $id)->get()->getRowArray();
+        $c  = $this->db->table('changes')->where('id', $id)->get()->getRowArray();
         $to = (string) $this->request->getPost('to');
         if ($c && in_array($to, self::TRANSITIONS[$c['state']] ?? [], true)) {
             $upd = ['state' => $to];
@@ -146,12 +156,12 @@ class ChangesController extends BaseController
         // Every field falls back to the stored row: the two edit forms (list and
         // record page) do not have to carry identical inputs to be safe.
         $this->db->table('changes')->where('id', $id)->update([
-            'title' => $p['title'],
-            'risk' => in_array($p['risk'] ?? '', ['Low', 'Medium', 'High'], true) ? $p['risk'] : $c['risk'],
-            'type' => in_array($p['type'] ?? '', ['Standard', 'Normal', 'Emergency'], true) ? $p['type'] : $c['type'],
+            'title'     => $p['title'],
+            'risk'      => in_array($p['risk'] ?? '', ['Low', 'Medium', 'High'], true) ? $p['risk'] : $c['risk'],
+            'type'      => in_array($p['type'] ?? '', ['Standard', 'Normal', 'Emergency'], true) ? $p['type'] : $c['type'],
             'window_at' => $window, 'duration' => ($p['duration'] ?? '') ?: $c['duration'],
-            'impact' => ($p['impact'] ?? '') ?: $c['impact'],
-            'plan' => $p['plan'] ?? $c['plan'], 'backout' => $p['backout'] ?? $c['backout'],
+            'impact'    => ($p['impact'] ?? '') ?: $c['impact'],
+            'plan'      => $p['plan'] ?? $c['plan'], 'backout' => $p['backout'] ?? $c['backout'],
         ]);
         $this->toast(lang('Changes.toast.updated', [$c['code']]));
 
@@ -168,14 +178,16 @@ class ChangesController extends BaseController
         if ($c) {
             $this->db->table('tickets')->where('change_id', $id)->update(['change_id' => null]);
             $this->db->table('changes')->where('id', $id)->delete();
-            \App\Libraries\Audit::log('change.deleted', $c['code'] . ' — ' . $c['title']);
+            Audit::log('change.deleted', $c['code'] . ' — ' . $c['title']);
             $this->toast(lang('Changes.toast.deleted', [$c['code']]), 'bad');
         }
 
         return redirect()->to('/app/changes');
     }
 
-    /** Tie a ticket to this change by code. */
+    /**
+     * Tie a ticket to this change by code.
+     */
     public function link(int $id)
     {
         $c = $this->db->table('changes')->where('id', $id)->get()->getRowArray();
@@ -183,7 +195,7 @@ class ChangesController extends BaseController
             return redirect()->to('/app/changes');
         }
         $code = strtoupper(trim((string) $this->request->getPost('code')));
-        $t = $code !== '' ? $this->ticketByCode($code) : null;
+        $t    = $code !== '' ? $this->ticketByCode($code) : null;
         if (! $t) {
             $this->toast(lang('Changes.toast.noTicket', [$code ?: '—']), 'warn');
         } elseif (! $this->canSeeTicket($t)) {
@@ -235,14 +247,15 @@ class ChangesController extends BaseController
         }
 
         $approvals = json_decode($c['approvals'] ?? '[]', true) ?: [];
-        $now = date('Y-m-d H:i:s');
-        $decided = false;
+        $now       = date('Y-m-d H:i:s');
+        $decided   = false;
+
         foreach ($approvals as &$a) {
             // Only the acting user's own pending entry flips; nobody signs for anyone else.
             if ((int) ($a['by'] ?? 0) === $me && ($a['status'] ?? '') === 'Pending') {
-                $a['status'] = $approvalStatus;
+                $a['status']     = $approvalStatus;
                 $a['decided_at'] = $now;
-                $decided = true;
+                $decided         = true;
             }
         }
         unset($a);
@@ -250,15 +263,15 @@ class ChangesController extends BaseController
             // Drop only the submitter's own placeholder; anyone else still listed
             // as Pending was asked and stays on the record. The decision maker is
             // appended as an ad-hoc approver so the card shows who actually signed.
-            $owner = (int) $c['owner_id'];
+            $owner     = (int) $c['owner_id'];
             $approvals = array_values(array_filter(
                 $approvals,
-                static fn ($a) => ! (($a['status'] ?? '') === 'Pending' && (int) ($a['by'] ?? 0) === $owner)
+                static fn ($a) => ! (($a['status'] ?? '') === 'Pending' && (int) ($a['by'] ?? 0) === $owner),
             ));
             $approvals[] = ['by' => $me, 'status' => $approvalStatus, 'decided_at' => $now];
         }
         $this->db->table('changes')->where('id', $id)->update(['approvals' => json_encode($approvals), 'state' => $state]);
-        \App\Libraries\Audit::log('change.' . strtolower($approvalStatus), $c['code'] . ' — ' . $c['title']);
+        Audit::log('change.' . strtolower($approvalStatus), $c['code'] . ' — ' . $c['title']);
         $this->toast(lang($state === 'Scheduled' ? 'Changes.toast.approved' : 'Changes.toast.rejected', [$c['code']]), $state === 'Rejected' ? 'bad' : 'ok');
 
         // Reachable from the list and from the record page — go back to whichever.

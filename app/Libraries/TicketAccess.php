@@ -24,10 +24,14 @@ final class TicketAccess
 {
     public const AGENT_ROLES = ['Administrator', 'Supervisor', 'Agent'];
 
-    /** scope(): only the person's own tickets. */
+    /**
+     * scope(): only the person's own tickets.
+     */
     public const MINE = 'mine';
 
-    /** scope(): everything they may see (their own, plus the organization's when shared). */
+    /**
+     * scope(): everything they may see (their own, plus the organization's when shared).
+     */
     public const ALL = 'all';
 
     /**
@@ -46,7 +50,9 @@ final class TicketAccess
         return $sharedOrgId > 0 && $requesterOrgId === $sharedOrgId;
     }
 
-    /** Is this person the ticket's own requester? (Rating and reopening are theirs alone.) */
+    /**
+     * Is this person the ticket's own requester? (Rating and reopening are theirs alone.)
+     */
     public static function isRequester(array $user, array $ticket): bool
     {
         $uid = (int) ($user['id'] ?? 0);
@@ -68,7 +74,7 @@ final class TicketAccess
         $row = db_connect()->query(
             'SELECT o.id, u.role FROM users u JOIN organizations o ON o.id = u.org_id
               WHERE u.id = ? AND u.active = 1 AND o.share_tickets = 1',
-            [$uid]
+            [$uid],
         )->getRowArray();
         if (! $row || in_array($row['role'], self::AGENT_ROLES, true)) {
             return 0;
@@ -77,7 +83,9 @@ final class TicketAccess
         return (int) $row['id'];
     }
 
-    /** May this person, as a requester, see this ticket? */
+    /**
+     * May this person, as a requester, see this ticket?
+     */
     public static function requesterCanSee(array $user, array $ticket): bool
     {
         $uid = (int) ($user['id'] ?? 0);
@@ -94,7 +102,9 @@ final class TicketAccess
         return self::allows($uid, $shared, $rid, isset($requester['org_id']) ? (int) $requester['org_id'] : null);
     }
 
-    /** Filter loaded ticket rows down to what this person may see as a requester. */
+    /**
+     * Filter loaded ticket rows down to what this person may see as a requester.
+     */
     public static function filter(array $user, array $tickets): array
     {
         $uid     = (int) ($user['id'] ?? 0);
@@ -111,6 +121,8 @@ final class TicketAccess
     /**
      * The same rule as a WHERE clause on a tickets query builder. $which is
      * self::MINE (own tickets only) or self::ALL. $alias is the table alias, if any.
+     *
+     * @param mixed $builder
      */
     public static function scope($builder, array $user, string $alias = '', string $which = self::ALL)
     {
@@ -128,12 +140,14 @@ final class TicketAccess
         return $builder->where($p . 'requester_id', $uid);
     }
 
-    /** User ids in an organization. */
+    /**
+     * User ids in an organization.
+     */
     private static function memberIds(int $orgId): array
     {
         return array_map('intval', array_column(
             db_connect()->table('users')->select('id')->where('org_id', $orgId)->get()->getResultArray(),
-            'id'
+            'id',
         ));
     }
 }

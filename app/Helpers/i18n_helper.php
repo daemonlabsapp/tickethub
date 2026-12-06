@@ -1,9 +1,6 @@
 <?php
 
-/**
- * Tiny i18n conveniences. Load with helper('i18n') at the top of a view.
- */
-
+/** Tiny i18n conveniences. Load with helper('i18n') at the top of a view. */
 if (! function_exists('th_t')) {
     /**
      * Translate a stored vocabulary value (status, priority, role, ...) by key,
@@ -35,7 +32,9 @@ if (! function_exists('th_lang_url')) {
 }
 
 if (! function_exists('th_locale')) {
-    /** The locale the current request renders in ("en", "fr"). */
+    /**
+     * The locale the current request renders in ("en", "fr").
+     */
     function th_locale(): string
     {
         return service('request')->getLocale();
@@ -50,6 +49,7 @@ if (! function_exists('th_lang_switcher')) {
     {
         $cur  = th_locale();
         $html = '<span class="inline-flex items-center gap-0.5 ' . $cls . '" aria-label="' . esc(lang('Common.label.language'), 'attr') . '">';
+
         foreach (config('App')->supportedLocales as $loc) {
             $on = $loc === $cur;
             $html .= '<a href="' . esc(th_lang_url($loc), 'attr') . '" hreflang="' . esc($loc, 'attr') . '"'
@@ -63,7 +63,7 @@ if (! function_exists('th_lang_switcher')) {
     }
 }
 
-/* ---------- theme controls (labels are translated, hence they live here) ---------- */
+// ---------- theme controls (labels are translated, hence they live here) ----------
 
 if (! function_exists('th_theme_toggle')) {
     /**
@@ -72,9 +72,9 @@ if (! function_exists('th_theme_toggle')) {
      */
     function th_theme_toggle(string $cls = ''): string
     {
-        $sun  = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-[18px] h-[18px]"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32 1.41-1.41"/></svg>';
-        $moon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-[18px] h-[18px]"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>';
-        $mon  = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-[18px] h-[18px]"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8m-4-4v4"/></svg>';
+        $sun   = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-[18px] h-[18px]"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32 1.41-1.41"/></svg>';
+        $moon  = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-[18px] h-[18px]"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>';
+        $mon   = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-[18px] h-[18px]"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8m-4-4v4"/></svg>';
         $label = lang('Common.theme.toggle', [lang('Common.theme.system')]);
 
         return '<button type="button" data-theme-toggle data-theme-state="system" aria-label="' . esc($label, 'attr') . '" title="' . esc($label, 'attr') . '"'
@@ -84,10 +84,13 @@ if (! function_exists('th_theme_toggle')) {
 }
 
 if (! function_exists('th_theme_picker')) {
-    /** Segmented System / Light / Dark control for the account menu. */
+    /**
+     * Segmented System / Light / Dark control for the account menu.
+     */
     function th_theme_picker(): string
     {
         $html = '<div class="inline-flex items-center gap-1" role="group" aria-label="' . esc(lang('Common.label.theme'), 'attr') . '">';
+
         foreach (['system', 'light', 'dark'] as $s) {
             $html .= '<button type="button" data-theme-set="' . $s . '" aria-pressed="false" class="h-8 px-3 rounded-lg border border-line text-[13px] font-medium text-ink-500 hover:bg-canvas transition">'
                 . esc(lang('Common.theme.' . $s)) . '</button>';

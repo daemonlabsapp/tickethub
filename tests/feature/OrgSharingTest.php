@@ -23,15 +23,17 @@ use Tests\Support\FeatureTestCase;
  */
 final class OrgSharingTest extends FeatureTestCase
 {
-    private const TICKET = 'INC-2097';
-    private const JORDAN = 7;
+    private const TICKET  = 'INC-2097';
+    private const JORDAN  = 7;
     private const CAMILLE = 8;
-    private const BEN = 9;
+    private const BEN     = 9;
 
     private int $orgId   = 0;
     private int $otherId = 0;
 
-    /** @var list<string> */
+    /**
+     * @var list<string>
+     */
     private array $files = [];
 
     protected function setUp(): void
@@ -82,7 +84,7 @@ final class OrgSharingTest extends FeatureTestCase
         $this->assertSame(self::BEN, (int) $this->userByEmail('ben.osei@tickethub.co')['id']);
     }
 
-    /* ------------------------------------------------------------- portal */
+    // ------------------------------------------------------------- portal
 
     public function testColleagueSeesAndRepliesWhenSharingIsOn(): void
     {
@@ -158,7 +160,7 @@ final class OrgSharingTest extends FeatureTestCase
         $this->assertSame(5, (int) $this->ticket()['csat_score']);
     }
 
-    /* -------------------------------------------------------------- files */
+    // -------------------------------------------------------------- files
 
     private function attach(string $kind): string
     {
@@ -170,7 +172,7 @@ final class OrgSharingTest extends FeatureTestCase
         file_put_contents($dir . '/' . $name, 'hello');
         $this->files[] = $name;
         $this->db->table('ticket_messages')->insert([
-            'ticket_id' => $this->ticket()['id'], 'kind' => $kind, 'user_id' => 5, 'body' => 'See attached',
+            'ticket_id'   => $this->ticket()['id'], 'kind' => $kind, 'user_id' => 5, 'body' => 'See attached',
             'attachments' => json_encode([['n' => 'log.txt', 'f' => $name, 's' => 5]]), 'created_at' => date('Y-m-d H:i:s'),
         ]);
 
@@ -190,7 +192,7 @@ final class OrgSharingTest extends FeatureTestCase
         $this->withSession($session)->get('files/' . $public)->assertStatus(403);
     }
 
-    /* ---------------------------------------------------------------- API */
+    // ---------------------------------------------------------------- API
 
     private function token(int $userId): string
     {
@@ -215,7 +217,7 @@ final class OrgSharingTest extends FeatureTestCase
         $token = $this->token(self::CAMILLE);
         $auth  = ['Authorization' => 'Bearer ' . $token];
         $this->db->table('ticket_messages')->insert([
-            'ticket_id' => $this->ticket()['id'], 'kind' => 'note', 'user_id' => 5, 'body' => 'INTERNAL ONLY',
+            'ticket_id'   => $this->ticket()['id'], 'kind' => 'note', 'user_id' => 5, 'body' => 'INTERNAL ONLY',
             'attachments' => '[]', 'created_at' => date('Y-m-d H:i:s'),
         ]);
 
@@ -233,7 +235,7 @@ final class OrgSharingTest extends FeatureTestCase
         $this->withHeaders($auth)->get('api/tickets/' . self::TICKET)->assertStatus(404);
     }
 
-    /* -------------------------------------------------------------- email */
+    // -------------------------------------------------------------- email
 
     public function testEmailedReplyFromAColleagueIsAcceptedOnlyWhenSharing(): void
     {

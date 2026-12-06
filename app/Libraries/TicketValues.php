@@ -16,16 +16,24 @@ use Throwable;
  */
 final class TicketValues
 {
-    /** tickets.type is ENUM('Incident','Service request'). */
+    /**
+     * tickets.type is ENUM('Incident','Service request').
+     */
     public const TYPES = ['Incident', 'Service request'];
 
-    /** Used when the field is omitted (missing, null or empty). 'category' is only the starting choice: see defaultCategory(). */
+    /**
+     * Used when the field is omitted (missing, null or empty). 'category' is only the starting choice: see defaultCategory().
+     */
     public const DEFAULTS = ['priority' => 'Medium', 'type' => 'Incident', 'category' => 'Software', 'source' => 'Portal'];
 
-    /** Settings key holding the admin's default category. */
+    /**
+     * Settings key holding the admin's default category.
+     */
     public const DEFAULT_CATEGORY_KEY = 'default_category';
 
-    /** The allowed values for one field. */
+    /**
+     * The allowed values for one field.
+     */
     public static function allowed(string $field): array
     {
         helper('tickethub');
@@ -39,7 +47,9 @@ final class TicketValues
         };
     }
 
-    /** The category a ticket gets when none is given: always an active one. */
+    /**
+     * The category a ticket gets when none is given: always an active one.
+     */
     public static function defaultCategory(): string
     {
         helper('tickethub');
@@ -80,6 +90,7 @@ final class TicketValues
     {
         $lists    = [];
         $defaults = self::DEFAULTS;
+
         foreach ($fields as $field) {
             $lists[$field] = self::allowed($field);
         }
@@ -101,6 +112,7 @@ final class TicketValues
     public static function resolveWith(array $in, array $fields, array $lists, array $defaults): array
     {
         $out = [];
+
         foreach ($fields as $field) {
             $v = $in[$field] ?? null;
             if ($v === null || $v === '') {
@@ -117,7 +129,9 @@ final class TicketValues
         return [$out, null];
     }
 
-    /** "priority must be one of Urgent, High, Medium, Low" */
+    /**
+     * "priority must be one of Urgent, High, Medium, Low"
+     */
     public static function message(string $field): string
     {
         return $field . ' must be one of ' . implode(', ', self::allowed($field));

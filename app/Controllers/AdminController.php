@@ -4,9 +4,16 @@ namespace App\Controllers;
 
 use App\Libraries\Audit;
 use App\Libraries\AutomationEngine;
+use App\Libraries\GraphMail;
+use App\Libraries\ImapMail;
+use App\Libraries\Mail\ImapClient;
 use App\Libraries\Mailer;
 use App\Libraries\PdqConnect;
 use App\Libraries\Settings;
+use App\Libraries\Users;
+use DateTimeImmutable;
+use DateTimeZone;
+use Throwable;
 
 class AdminController extends BaseController
 {
@@ -38,48 +45,52 @@ class AdminController extends BaseController
         // Two GROUP BY counts rather than loading every open ticket into PHP.
         $openByAgent = [];
         $openByGroup = [];
+
         foreach ($this->db->table('tickets')->select('agent_id, COUNT(*) AS n')->whereIn('status', TH_OPEN_STATES)
             ->where('agent_id IS NOT NULL', null, false)->groupBy('agent_id')->get()->getResultArray() as $r) {
             $openByAgent[(int) $r['agent_id']] = (int) $r['n'];
         }
+
         foreach ($this->db->table('tickets')->select('group_id, COUNT(*) AS n')->whereIn('status', TH_OPEN_STATES)
             ->groupBy('group_id')->get()->getResultArray() as $r) {
             $openByGroup[(int) $r['group_id']] = (int) $r['n'];
         }
 
         return view('agent/admin', $pluginVars + $this->agentShared() + [
-            'title' => lang('Admin.page.title'), 'nav' => 'admin', 'tab' => $tab, 'pluginTab' => $plugin,
-            'users' => $this->users(),
+            'title'       => lang('Admin.page.title'), 'nav' => 'admin', 'tab' => $tab, 'pluginTab' => $plugin,
+            'users'       => $this->users(),
             'openByAgent' => $openByAgent, 'openByGroup' => $openByGroup,
-            'orgs' => $this->db->tableExists('organizations')
+            'orgs'        => $this->db->tableExists('organizations')
                 ? $this->db->table('organizations')->orderBy('name')->get()->getResultArray()
                 : [],
-            'hours' => $this->db->table('business_hours')->get()->getResultArray(),
+            'hours'     => $this->db->table('business_hours')->get()->getResultArray(),
             'apiTokens' => $this->db->query(
-                'SELECT t.*, u.name AS who FROM api_tokens t JOIN users u ON u.id = t.user_id ORDER BY t.id DESC'
+                'SELECT t.*, u.name AS who FROM api_tokens t JOIN users u ON u.id = t.user_id ORDER BY t.id DESC',
             )->getResultArray(),
-            'slas' => $this->db->table('slas')->get()->getResultArray(),
-            'rules' => $this->db->table('automations')->orderBy('id')->get()->getResultArray(),
+            'slas'   => $this->db->table('slas')->get()->getResultArray(),
+            'rules'  => $this->db->table('automations')->orderBy('id')->get()->getResultArray(),
             'fields' => $this->db->table('ticket_fields')->get()->getResultArray(),
             'routes' => $this->db->table('routing_rules')->orderBy('position')->orderBy('id')->get()->getResultArray(),
         ] + $this->autoLogData($tab) + [
-            'templates' => $this->db->table('email_templates')->get()->getResultArray(),
-            'groupMembers' => $this->groupMembers(),
-            'settings' => Settings::all(),
+            'templates'      => $this->db->table('email_templates')->get()->getResultArray(),
+            'groupMembers'   => $this->groupMembers(),
+            'settings'       => Settings::all(),
             'mailConfigured' => Mailer::configured(),
-            'auditRows' => $tab === 'audit'
+            'auditRows'      => $tab === 'audit'
                 ? $this->db->table('audit_log')->orderBy('id', 'DESC')->limit(100)->get()->getResultArray()
                 : [],
         ]);
     }
 
-    /** Filtered, sorted, paginated automation log for the rules tab. */
+    /**
+     * Filtered, sorted, paginated automation log for the rules tab.
+     */
     private function autoLogData(string $tab): array
     {
         if ($tab !== 'rules') {
             return ['autoLog' => [], 'logTotal' => 0, 'logPage' => 1, 'logPerPage' => 20, 'logFilters' => []];
         }
-        $r = $this->request;
+        $r       = $this->request;
         $filters = [
             'log_kind' => in_array($r->getGet('log_kind'), ['routing', 'automation'], true) ? $r->getGet('log_kind') : '',
             'log_q'    => trim((string) $r->getGet('log_q')),
@@ -100,14 +111,16 @@ class AdminController extends BaseController
         $total = $b->countAllResults(false);
 
         $perPage = 20;
-        $page = max(1, min((int) ($r->getGet('page') ?: 1), max(1, (int) ceil($total / $perPage))));
-        $rows = $b->orderBy('id', $filters['log_sort'] === 'asc' ? 'ASC' : 'DESC')
+        $page    = max(1, min((int) ($r->getGet('page') ?: 1), max(1, (int) ceil($total / $perPage))));
+        $rows    = $b->orderBy('id', $filters['log_sort'] === 'asc' ? 'ASC' : 'DESC')
             ->limit($perPage, ($page - 1) * $perPage)->get()->getResultArray();
 
         return ['autoLog' => $rows, 'logTotal' => $total, 'logPage' => $page, 'logPerPage' => $perPage, 'logFilters' => $filters];
     }
 
-    /** A one-off password nobody has to remember: they must change it at first sign-in. */
+    /**
+     * A one-off password nobody has to remember: they must change it at first sign-in.
+     */
     private function randomPassword(): string
     {
         return rtrim(strtr(base64_encode(random_bytes(12)), '+/', 'Aa'), '=');
@@ -123,8 +136,8 @@ class AdminController extends BaseController
             $email,
             'Your TicketHub account',
             'Hi ' . explode(' ', $name)[0] . ",\n\nAn account has been created for you.\n\n"
-            . "Sign in at: " . site_url('login') . "\nEmail: " . $email . "\nTemporary password: " . $temp
-            . "\n\nYou will be asked to choose your own password straight away.\n\n— TicketHub"
+            . 'Sign in at: ' . site_url('login') . "\nEmail: " . $email . "\nTemporary password: " . $temp
+            . "\n\nYou will be asked to choose your own password straight away.\n\n— TicketHub",
         );
 
         return $sent
@@ -140,6 +153,7 @@ class AdminController extends BaseController
     private function groupMembers(): array
     {
         $members = [];
+
         foreach ($this->users() as $u) {
             if ($u['group_id'] && (int) $u['active'] === 1 && in_array($u['role'], ['Administrator', 'Supervisor', 'Agent'], true)) {
                 $members[(int) $u['group_id']][] = $u;
@@ -170,12 +184,12 @@ class AdminController extends BaseController
         $now  = date('Y-m-d H:i:s');
         $temp = $this->randomPassword();
         $this->db->table('users')->insert([
-            'name' => $p['name'], 'email' => strtolower(trim($p['email'])),
+            'name'          => $p['name'], 'email' => strtolower(trim($p['email'])),
             'password_hash' => password_hash($temp, PASSWORD_DEFAULT),
-            'role' => in_array($p['role'] ?? '', ['Agent', 'Supervisor', 'Administrator'], true) ? $p['role'] : 'Agent',
-            'title' => ($p['title'] ?? '') ?: 'Support Analyst', 'group_id' => (int) ($p['group_id'] ?? 0),
-            'color' => 'violet', 'active' => 1, 'must_change_password' => 1,
-            'created_at' => $now, 'updated_at' => $now,
+            'role'          => in_array($p['role'] ?? '', ['Agent', 'Supervisor', 'Administrator'], true) ? $p['role'] : 'Agent',
+            'title'         => ($p['title'] ?? '') ?: 'Support Analyst', 'group_id' => (int) ($p['group_id'] ?? 0),
+            'color'         => 'violet', 'active' => 1, 'must_change_password' => 1,
+            'created_at'    => $now, 'updated_at' => $now,
         ]);
         Audit::log('admin.agent_invited', $p['email']);
         $this->toast($this->inviteMessage($p['name'], $p['email'], $temp));
@@ -198,9 +212,9 @@ class AdminController extends BaseController
             return redirect()->to('/app/admin/agents');
         }
         $this->db->table('users')->where('id', $id)->update([
-            'name' => $p['name'], 'title' => ($p['title'] ?? '') ?: $u['title'],
-            'role' => in_array($p['role'] ?? '', ['Agent', 'Supervisor', 'Administrator'], true) ? $p['role'] : $u['role'],
-            'group_id' => (int) ($p['group_id'] ?? 0) ?: $u['group_id'],
+            'name'       => $p['name'], 'title' => ($p['title'] ?? '') ?: $u['title'],
+            'role'       => in_array($p['role'] ?? '', ['Agent', 'Supervisor', 'Administrator'], true) ? $p['role'] : $u['role'],
+            'group_id'   => (int) ($p['group_id'] ?? 0) ?: $u['group_id'],
             'updated_at' => date('Y-m-d H:i:s'),
         ]);
         Audit::log('admin.agent_updated', $u['email'] . ' → role ' . ($p['role'] ?? $u['role']));
@@ -230,12 +244,12 @@ class AdminController extends BaseController
         $now  = date('Y-m-d H:i:s');
         $temp = $this->randomPassword();
         $this->db->table('users')->insert([
-            'name' => $p['name'], 'email' => strtolower(trim($p['email'])),
+            'name'          => $p['name'], 'email' => strtolower(trim($p['email'])),
             'password_hash' => password_hash($temp, PASSWORD_DEFAULT),
-            'role' => 'Requester', 'title' => ($p['title'] ?? '') ?: 'Employee',
-            'dept' => ($p['dept'] ?? '') ?: null, 'site' => ($p['site'] ?? '') ?: null, 'phone' => ($p['phone'] ?? '') ?: null,
-            'color' => ['brand', 'ink', 'violet', 'signal'][random_int(0, 3)],
-            'active' => 1, 'must_change_password' => 1, 'created_at' => $now, 'updated_at' => $now,
+            'role'          => 'Requester', 'title' => ($p['title'] ?? '') ?: 'Employee',
+            'dept'          => ($p['dept'] ?? '') ?: null, 'site' => ($p['site'] ?? '') ?: null, 'phone' => ($p['phone'] ?? '') ?: null,
+            'color'         => ['brand', 'ink', 'violet', 'signal'][random_int(0, 3)],
+            'active'        => 1, 'must_change_password' => 1, 'created_at' => $now, 'updated_at' => $now,
         ] + $this->orgField($p));
         Audit::log('admin.person_added', $p['email']);
         $this->toast($this->inviteMessage($p['name'], $p['email'], $temp));
@@ -253,8 +267,8 @@ class AdminController extends BaseController
             return redirect()->to('/app/admin/people');
         }
         $this->db->table('users')->where('id', $id)->update([
-            'name' => $p['name'], 'title' => ($p['title'] ?? '') ?: null,
-            'dept' => ($p['dept'] ?? '') ?: null, 'site' => ($p['site'] ?? '') ?: null, 'phone' => ($p['phone'] ?? '') ?: null,
+            'name'       => $p['name'], 'title' => ($p['title'] ?? '') ?: null,
+            'dept'       => ($p['dept'] ?? '') ?: null, 'site' => ($p['site'] ?? '') ?: null, 'phone' => ($p['phone'] ?? '') ?: null,
             'updated_at' => date('Y-m-d H:i:s'),
         ] + $this->orgField($p));
         Audit::log('admin.person_updated', $u['email']);
@@ -263,7 +277,9 @@ class AdminController extends BaseController
         return redirect()->to('/app/admin/people');
     }
 
-    /** ['org_id' => id|null] from the posted form, only once the organizations migration exists. */
+    /**
+     * ['org_id' => id|null] from the posted form, only once the organizations migration exists.
+     */
     private function orgField(array $p): array
     {
         if (! array_key_exists('org_id', $p) || ! $this->db->fieldExists('org_id', 'users')) {
@@ -277,9 +293,11 @@ class AdminController extends BaseController
         return ['org_id' => $orgId ?: null];
     }
 
-    /* ---------- data lifecycle: per-person export + anonymize ---------- */
+    // ---------- data lifecycle: per-person export + anonymize ----------
 
-    /** Everything held about one person, as a JSON download (subject access / portability). */
+    /**
+     * Everything held about one person, as a JSON download (subject access / portability).
+     */
     public function exportPerson(int $id)
     {
         $u = $this->db->table('users')->where('id', $id)->get()->getRowArray();
@@ -291,6 +309,7 @@ class AdminController extends BaseController
         // Credentials and account-security state never leave the system, not
         // even to the person themselves in an export file.
         $profile = $u;
+
         foreach (['password_hash', 'remember_selector', 'remember_validator', 'remember_expires', 'session_epoch',
             'totp_secret', 'totp_recovery', 'totp_enabled_at', 'totp_last_step', 'azure_oid', 'sso_subject',
             'must_change_password'] as $k) {
@@ -298,39 +317,41 @@ class AdminController extends BaseController
         }
 
         $tickets = [];
+
         foreach ($this->db->table('tickets')->where('requester_id', $id)->orderBy('id')->get()->getResultArray() as $t) {
             $messages = [];
+
             // Internal notes are staff working material (and often about other
             // people); the export carries what the person could already see.
             foreach ($this->db->table('ticket_messages')->where('ticket_id', $t['id'])->where('kind !=', 'note')->orderBy('id')->get()->getResultArray() as $m) {
                 $messages[] = [
-                    'kind' => $m['kind'], 'user_id' => $m['user_id'] ? (int) $m['user_id'] : null,
-                    'body' => $m['body'], 'created_at' => $m['created_at'],
+                    'kind'        => $m['kind'], 'user_id' => $m['user_id'] ? (int) $m['user_id'] : null,
+                    'body'        => $m['body'], 'created_at' => $m['created_at'],
                     'attachments' => array_map(static fn ($a) => ['name' => $a['n'] ?? '', 'stored_as' => $a['f'] ?? '', 'bytes' => (int) ($a['s'] ?? 0)], json_decode($m['attachments'] ?? '[]', true) ?: []),
                 ];
             }
             $tickets[] = [
-                'code' => $t['code'], 'subject' => $t['subject'], 'status' => $t['status'], 'priority' => $t['priority'],
-                'type' => $t['type'], 'category' => $t['category'], 'source' => $t['source'], 'tags' => json_decode($t['tags'] ?? '[]', true) ?: [],
+                'code'       => $t['code'], 'subject' => $t['subject'], 'status' => $t['status'], 'priority' => $t['priority'],
+                'type'       => $t['type'], 'category' => $t['category'], 'source' => $t['source'], 'tags' => json_decode($t['tags'] ?? '[]', true) ?: [],
                 'csat_score' => $t['csat_score'], 'csat_comment' => $t['csat_comment'],
                 'created_at' => $t['created_at'], 'updated_at' => $t['updated_at'], 'resolved_at' => $t['resolved_at'],
-                'messages' => $messages,
+                'messages'   => $messages,
             ];
         }
 
         $votes = $this->db->query(
             'SELECT v.vote, v.created_at, a.id AS article_id, a.title FROM article_votes v LEFT JOIN articles a ON a.id = v.article_id WHERE v.user_id = ? ORDER BY v.id',
-            [$id]
+            [$id],
         )->getResultArray();
         $time = $this->db->query(
             'SELECT e.minutes, e.note, e.spent_on, e.created_at, t.code AS ticket FROM ticket_time_entries e LEFT JOIN tickets t ON t.id = e.ticket_id WHERE e.user_id = ? ORDER BY e.id',
-            [$id]
+            [$id],
         )->getResultArray();
 
         Audit::log('admin.person_exported', $u['email']);
         $body = json_encode([
             'exported_at' => date('c'), 'exported_by' => $this->me['email'],
-            'profile' => $profile, 'tickets_requested' => $tickets, 'kb_votes' => $votes, 'time_entries' => $time,
+            'profile'     => $profile, 'tickets_requested' => $tickets, 'kb_votes' => $votes, 'time_entries' => $time,
         ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
 
         return $this->response
@@ -358,14 +379,15 @@ class AdminController extends BaseController
             return redirect()->to('/app/admin/people');
         }
         $upd = [
-            'name' => 'Deleted user ' . $id, 'email' => 'deleted-' . $id . '@invalid',
-            'phone' => null, 'title' => null, 'dept' => null, 'site' => null,
-            'password_hash' => password_hash(bin2hex(random_bytes(24)), PASSWORD_DEFAULT),
+            'name'              => 'Deleted user ' . $id, 'email' => 'deleted-' . $id . '@invalid',
+            'phone'             => null, 'title' => null, 'dept' => null, 'site' => null,
+            'password_hash'     => password_hash(bin2hex(random_bytes(24)), PASSWORD_DEFAULT),
             'remember_selector' => null, 'remember_validator' => null, 'remember_expires' => null,
-            'active' => 0, 'updated_at' => date('Y-m-d H:i:s'),
+            'active'            => 0, 'updated_at' => date('Y-m-d H:i:s'),
         ];
+
         foreach (['totp_secret' => null, 'totp_enabled_at' => null, 'totp_recovery' => null, 'totp_last_step' => null,
-            'azure_oid' => null, 'sso_subject' => null, 'org_id' => null] as $col => $val) {
+            'azure_oid'         => null, 'sso_subject' => null, 'org_id' => null] as $col => $val) {
             if ($this->db->fieldExists($col, 'users')) {
                 $upd[$col] = $val;
             }
@@ -381,9 +403,10 @@ class AdminController extends BaseController
         if ($this->db->tableExists('notifications')) {
             $this->db->table('notifications')->where('user_id', $id)->delete();
         }
+
         foreach ([['audit_log', 'detail'], ['webhook_deliveries', 'payload']] as [$table, $col]) {
             if ($this->db->tableExists($table) && $this->db->fieldExists($col, $table)) {
-                $this->db->query("UPDATE `$table` SET `$col` = REPLACE(REPLACE(`$col`, ?, ?), ?, ?) WHERE `$col` LIKE ? OR `$col` LIKE ?", [
+                $this->db->query("UPDATE `{$table}` SET `{$col}` = REPLACE(REPLACE(`{$col}`, ?, ?), ?, ?) WHERE `{$col}` LIKE ? OR `{$col}` LIKE ?", [
                     $u['email'], $placeholder, $u['name'], 'Deleted user ' . $id,
                     '%' . $this->db->escapeLikeString($u['email']) . '%', '%' . $this->db->escapeLikeString($u['name']) . '%',
                 ]);
@@ -406,7 +429,7 @@ class AdminController extends BaseController
             return redirect()->back();
         }
         $this->db->table('groups')->insert([
-            'name' => $p['name'], 'description' => ($p['description'] ?? '') ?: '—',
+            'name'     => $p['name'], 'description' => ($p['description'] ?? '') ?: '—',
             'hours_id' => (int) ($p['hours_id'] ?? 1),
         ]);
         $this->toast(lang('Admin.msg.groups.created'));
@@ -446,7 +469,9 @@ class AdminController extends BaseController
         return redirect()->to('/app/admin/groups');
     }
 
-    /** The policy's priority (see App\Libraries\SlaPolicy), or none: matched by name. */
+    /**
+     * The policy's priority (see App\Libraries\SlaPolicy), or none: matched by name.
+     */
     private function slaPriority(array $p): array
     {
         if (! $this->db->fieldExists('priority', 'slas')) {
@@ -466,9 +491,9 @@ class AdminController extends BaseController
             return redirect()->back();
         }
         $this->db->table('slas')->insert([
-            'name' => $p['name'], 'first_response' => ($p['first_response'] ?? '') ?: '1 hour',
+            'name'       => $p['name'], 'first_response' => ($p['first_response'] ?? '') ?: '1 hour',
             'resolution' => ($p['resolution'] ?? '') ?: '8 hours',
-            'hours' => $p['hours'] ?? 'Business hours', 'escalation' => ($p['escalation'] ?? '') ?: 'None', 'active' => 1,
+            'hours'      => $p['hours'] ?? 'Business hours', 'escalation' => ($p['escalation'] ?? '') ?: 'None', 'active' => 1,
         ] + $this->slaPriority($p));
         $this->toast(lang('Admin.msg.sla.created'));
 
@@ -482,7 +507,7 @@ class AdminController extends BaseController
             $this->toast(lang('Admin.msg.sla.nameRequired'), 'warn');
         } else {
             $this->db->table('slas')->where('id', $id)->update([
-                'name' => $p['name'], 'first_response' => ($p['first_response'] ?? '') ?: '1 hour',
+                'name'       => $p['name'], 'first_response' => ($p['first_response'] ?? '') ?: '1 hour',
                 'resolution' => ($p['resolution'] ?? '') ?: '8 hours', 'hours' => $p['hours'] ?? 'Business hours',
                 'escalation' => ($p['escalation'] ?? '') ?: 'None',
             ] + $this->slaPriority($p));
@@ -503,7 +528,9 @@ class AdminController extends BaseController
         return redirect()->to('/app/admin/sla');
     }
 
-    /** Parse the builder's parallel arrays into validated conditions/actions JSON. */
+    /**
+     * Parse the builder's parallel arrays into validated conditions/actions JSON.
+     */
     private function rulePayload(): ?array
     {
         $p = $this->request->getPost();
@@ -514,6 +541,7 @@ class AdminController extends BaseController
         }
 
         $conditions = [];
+
         foreach ((array) ($p['cond_field'] ?? []) as $i => $field) {
             $op    = (string) ($p['cond_op'][$i] ?? '');
             $value = trim((string) ($p['cond_value'][$i] ?? ''));
@@ -527,6 +555,7 @@ class AdminController extends BaseController
         }
 
         $actions = [];
+
         foreach ((array) ($p['act_type'] ?? []) as $i => $type) {
             $value = trim((string) ($p['act_value'][$i] ?? ''));
             if (! in_array($type, AutomationEngine::ACTION_TYPES, true)) {
@@ -599,7 +628,7 @@ class AdminController extends BaseController
 
     private function fieldOptions(): string
     {
-        $raw = (string) $this->request->getPost('options');
+        $raw  = (string) $this->request->getPost('options');
         $opts = array_values(array_filter(array_map('trim', explode(',', $raw)), static fn ($o) => $o !== ''));
 
         return json_encode($opts);
@@ -614,17 +643,17 @@ class AdminController extends BaseController
             return redirect()->back();
         }
         $this->db->table('ticket_fields')->insert([
-            'label' => $p['label'], 'type' => $p['type'] ?? 'Text',
+            'label'    => $p['label'], 'type' => $p['type'] ?? 'Text',
             'required' => ($p['required'] ?? '') === 'yes' ? 1 : 0,
-            'agents' => isset($p['agents']) ? 1 : 0, 'portal' => isset($p['portal']) ? 1 : 0,
-            'options' => $this->fieldOptions(),
+            'agents'   => isset($p['agents']) ? 1 : 0, 'portal' => isset($p['portal']) ? 1 : 0,
+            'options'  => $this->fieldOptions(),
         ]);
         $this->toast(lang('Admin.msg.fields.added'));
 
         return redirect()->to('/app/admin/fields');
     }
 
-    /* ---------- routing rules ---------- */
+    // ---------- routing rules ----------
 
     private function routePayload(): ?array
     {
@@ -734,8 +763,8 @@ class AdminController extends BaseController
         // to copy it — same contract as every other API token worth trusting.
         $token = bin2hex(random_bytes(24));
         $this->db->table('api_tokens')->insert([
-            'user_id' => (int) $actsAs['id'],
-            'name' => mb_substr($name, 0, 60),
+            'user_id'    => (int) $actsAs['id'],
+            'name'       => mb_substr($name, 0, 60),
             'token_hash' => hash('sha256', $token),
             'expires_at' => $expiresAt,
             'created_at' => date('Y-m-d H:i:s'),
@@ -766,10 +795,10 @@ class AdminController extends BaseController
             $this->toast(lang('Admin.msg.fields.labelRequired'), 'warn');
         } else {
             $this->db->table('ticket_fields')->where('id', $id)->update([
-                'label' => $p['label'], 'type' => $p['type'] ?? 'Text',
+                'label'    => $p['label'], 'type' => $p['type'] ?? 'Text',
                 'required' => ($p['required'] ?? '') === 'yes' ? 1 : 0,
-                'agents' => isset($p['agents']) ? 1 : 0, 'portal' => isset($p['portal']) ? 1 : 0,
-                'options' => $this->fieldOptions(),
+                'agents'   => isset($p['agents']) ? 1 : 0, 'portal' => isset($p['portal']) ? 1 : 0,
+                'options'  => $this->fieldOptions(),
             ]);
             $this->toast(lang('Admin.msg.fields.updated'));
         }
@@ -795,8 +824,9 @@ class AdminController extends BaseController
     private function holidayDates(?string $raw): string
     {
         $out = [];
+
         foreach (preg_split('/[\s,;]+/', (string) $raw, -1, PREG_SPLIT_NO_EMPTY) as $bit) {
-            $d = \DateTimeImmutable::createFromFormat('Y-m-d', $bit);
+            $d = DateTimeImmutable::createFromFormat('!Y-m-d', $bit);
             if ($d && $d->format('Y-m-d') === $bit) {
                 $out[$bit] = true;
             }
@@ -814,8 +844,8 @@ class AdminController extends BaseController
             $this->toast(lang('Admin.msg.hours.nameRequired'), 'warn');
         } else {
             $this->db->table('business_hours')->insert([
-                'name' => $p['name'], 'tz' => ($p['tz'] ?? '') ?: 'UTC', 'days' => ($p['days'] ?? '') ?: 'Mon-Fri',
-                'time_range' => ($p['time_range'] ?? '') ?: '09:00 - 17:00', 'holidays' => ($p['holidays'] ?? '') ?: 'None',
+                'name'          => $p['name'], 'tz' => ($p['tz'] ?? '') ?: 'UTC', 'days' => ($p['days'] ?? '') ?: 'Mon-Fri',
+                'time_range'    => ($p['time_range'] ?? '') ?: '09:00 - 17:00', 'holidays' => ($p['holidays'] ?? '') ?: 'None',
                 'holiday_dates' => $this->holidayDates($p['holiday_dates'] ?? ''),
             ]);
             Audit::log('admin.hours_added', $p['name']);
@@ -832,8 +862,8 @@ class AdminController extends BaseController
             $this->toast(lang('Admin.msg.hours.nameRequired'), 'warn');
         } else {
             $this->db->table('business_hours')->where('id', $id)->update([
-                'name' => $p['name'], 'tz' => ($p['tz'] ?? '') ?: 'UTC', 'days' => ($p['days'] ?? '') ?: 'Mon-Fri',
-                'time_range' => ($p['time_range'] ?? '') ?: '09:00 - 17:00', 'holidays' => ($p['holidays'] ?? '') ?: 'None',
+                'name'          => $p['name'], 'tz' => ($p['tz'] ?? '') ?: 'UTC', 'days' => ($p['days'] ?? '') ?: 'Mon-Fri',
+                'time_range'    => ($p['time_range'] ?? '') ?: '09:00 - 17:00', 'holidays' => ($p['holidays'] ?? '') ?: 'None',
                 'holiday_dates' => $this->holidayDates($p['holiday_dates'] ?? ''),
             ]);
             Audit::log('admin.hours_updated', $p['name']);
@@ -860,12 +890,13 @@ class AdminController extends BaseController
     public function saveTimezone()
     {
         $tz = (string) $this->request->getPost('app_timezone');
+
         try {
-            new \DateTimeZone($tz);
+            new DateTimeZone($tz);
             Settings::set('app_timezone', $tz);
             Audit::log('admin.timezone_changed', $tz);
             $this->toast(lang('Admin.msg.hours.timezoneSet', [$tz]));
-        } catch (\Throwable) {
+        } catch (Throwable) {
             $this->toast(lang('Admin.msg.hours.timezoneInvalid'), 'warn');
         }
 
@@ -887,35 +918,35 @@ class AdminController extends BaseController
 
     public function fetchGraph()
     {
-        if (! \App\Libraries\GraphMail::configured()) {
+        if (! GraphMail::configured()) {
             $this->toast(lang('Admin.msg.mail.graphNotConfigured'), 'warn');
 
             return redirect()->to('/app/admin/mail');
         }
-        $actions = \App\Libraries\GraphMail::poll();
+        $actions = GraphMail::poll();
         Audit::log('admin.graph_fetch', count($actions) . ' line(s)');
         $this->toast(implode(' · ', array_slice($actions, 0, 3)) . (count($actions) > 3 ? ' …' : ''), str_contains(strtolower($actions[0] ?? ''), 'error') || str_contains(strtolower($actions[0] ?? ''), 'could not') ? 'warn' : 'ok');
 
         return redirect()->to('/app/admin/mail');
     }
 
-    /* ---------- IMAP mailbox ---------- */
+    // ---------- IMAP mailbox ----------
 
     public function saveImap()
     {
         $p          = $this->request->getPost();
         $host       = strtolower(trim((string) ($p['imap_host'] ?? '')));
-        $encryption = array_key_exists($p['imap_encryption'] ?? '', \App\Libraries\ImapMail::ENCRYPTIONS) ? $p['imap_encryption'] : 'ssl';
+        $encryption = array_key_exists($p['imap_encryption'] ?? '', ImapMail::ENCRYPTIONS) ? $p['imap_encryption'] : 'ssl';
         $port       = trim((string) ($p['imap_port'] ?? ''));
         $folder     = trim((string) ($p['imap_folder'] ?? ''));
         $authserv   = strtolower(trim((string) ($p['imap_trusted_authserv'] ?? '')));
         $problem    = match (true) {
             $host !== '' && ! preg_match('/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)*[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$|^\[?[0-9a-f:.]+\]?$/', $host) => lang('Admin.msg.mail.imapBadHost'),
-            $port !== '' && (! ctype_digit($port) || (int) $port < 1 || (int) $port > 65535) => lang('Admin.msg.mail.imapBadPort'),
-            $encryption === 'none' && $host !== '' && ! \App\Libraries\Mail\ImapClient::isLoopback($host) => lang('Admin.msg.mail.imapPlaintext'),
-            mb_strlen($folder) > 200 || preg_match('/[\x00-\x1F\x7F]/', $folder) === 1 => lang('Admin.msg.mail.imapBadFolder'),
-            $authserv !== '' && ! preg_match('/^[a-z0-9.\-_]{1,253}$/', $authserv) => lang('Admin.msg.mail.imapBadAuthserv'),
-            default => null,
+            $port !== '' && (! ctype_digit($port) || (int) $port < 1 || (int) $port > 65535)                                                               => lang('Admin.msg.mail.imapBadPort'),
+            $encryption === 'none' && $host !== '' && ! ImapClient::isLoopback($host)                                                                      => lang('Admin.msg.mail.imapPlaintext'),
+            mb_strlen($folder) > 200 || preg_match('/[\x00-\x1F\x7F]/', $folder) === 1                                                                     => lang('Admin.msg.mail.imapBadFolder'),
+            $authserv !== '' && ! preg_match('/^[a-z0-9.\-_]{1,253}$/', $authserv)                                                                         => lang('Admin.msg.mail.imapBadAuthserv'),
+            default                                                                                                                                        => null,
         };
         if ($problem !== null) {
             $this->toast($problem, 'warn');
@@ -940,7 +971,7 @@ class AdminController extends BaseController
 
     public function testImap()
     {
-        $result = \App\Libraries\ImapMail::test();
+        $result = ImapMail::test();
         $this->toast($result, str_starts_with($result, 'Connected') ? 'ok' : 'warn');
 
         return redirect()->to('/app/admin/mail');
@@ -948,12 +979,12 @@ class AdminController extends BaseController
 
     public function fetchImap()
     {
-        if (! \App\Libraries\ImapMail::configured()) {
+        if (! ImapMail::configured()) {
             $this->toast(lang('Admin.msg.mail.imapNotConfigured'), 'warn');
 
             return redirect()->to('/app/admin/mail');
         }
-        $actions = \App\Libraries\ImapMail::poll();
+        $actions = ImapMail::poll();
         Audit::log('admin.imap_fetch', count($actions) . ' line(s)');
         $first = strtolower($actions[0] ?? '');
         $this->toast(implode(' · ', array_slice($actions, 0, 3)) . (count($actions) > 3 ? ' …' : ''), str_contains($first, 'error') || str_contains($first, 'could not') ? 'warn' : 'ok');
@@ -961,7 +992,7 @@ class AdminController extends BaseController
         return redirect()->to('/app/admin/mail');
     }
 
-    /* ---------- PDQ Connect integration ---------- */
+    // ---------- PDQ Connect integration ----------
 
     public function savePdq()
     {
@@ -985,12 +1016,12 @@ class AdminController extends BaseController
 
     public function testPdq()
     {
-        if (! \App\Libraries\PdqConnect::configured()) {
+        if (! PdqConnect::configured()) {
             $this->toast(lang('Admin.msg.integrations.pdqNotConfigured'), 'warn');
 
             return redirect()->to('/app/admin/integrations');
         }
-        $res = \App\Libraries\PdqConnect::testConnection();
+        $res = PdqConnect::testConnection();
         Audit::log('admin.pdq_test', $res['message']);
         $this->toast($res['message'], $res['ok'] ? 'ok' : 'bad');
 
@@ -999,12 +1030,12 @@ class AdminController extends BaseController
 
     public function syncPdq()
     {
-        if (! \App\Libraries\PdqConnect::configured()) {
+        if (! PdqConnect::configured()) {
             $this->toast(lang('Admin.msg.integrations.pdqNotConfigured'), 'warn');
 
             return redirect()->back();
         }
-        $res = \App\Libraries\PdqConnect::sync();
+        $res = PdqConnect::sync();
         Audit::log('admin.pdq_sync', $res['message']);
         $this->toast($res['message'], $res['ok'] ? 'ok' : 'bad');
 
@@ -1032,7 +1063,7 @@ class AdminController extends BaseController
     public function updateTemplate(int $id)
     {
         $tpl = $this->db->table('email_templates')->where('id', $id)->get()->getRowArray();
-        $p = $this->request->getPost();
+        $p   = $this->request->getPost();
         if (! $tpl) {
             return redirect()->to('/app/admin/email');
         }
@@ -1101,7 +1132,7 @@ class AdminController extends BaseController
             $this->me['email'],
             'TicketHub test email',
             "This is a test message from TicketHub.\n\nIf you are reading it, the " . ($graph ? 'Microsoft 365 (Graph)' : 'SMTP')
-            . " settings work.\n\nSent " . date('j M Y, H:i') . ' to ' . $this->me['email'] . '.'
+            . " settings work.\n\nSent " . date('j M Y, H:i') . ' to ' . $this->me['email'] . '.',
         );
         if ($ok) {
             $this->toast($graph
@@ -1118,7 +1149,7 @@ class AdminController extends BaseController
 
     public function saveSso()
     {
-        $p = $this->request->getPost();
+        $p      = $this->request->getPost();
         $tenant = strtolower(trim((string) ($p['azure_tenant_id'] ?? '')));
         // GUID only: "common"/"organizations" would let any Entra tenant assert
         // one of our users' email addresses (see AuthController::azureTenant).
@@ -1128,7 +1159,8 @@ class AdminController extends BaseController
             return redirect()->to('/app/admin/sso');
         }
         $groupIdRule = '/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/';
-        $groups = [];
+        $groups      = [];
+
         foreach (['sso_agent_group', 'sso_admin_group'] as $k) {
             $v = strtolower(trim((string) ($p[$k] ?? '')));
             if ($v !== '' && ! preg_match($groupIdRule, $v)) {
@@ -1173,7 +1205,7 @@ class AdminController extends BaseController
                 $this->db->table($table)->where('id', $id)->update(['active' => (int) $on]);
                 if ($table === 'users' && ! $on) {
                     // Reactivating later must not bring the old sessions or remembered devices back.
-                    \App\Libraries\Users::signOutEverywhere($id);
+                    Users::signOutEverywhere($id);
                 }
                 Audit::log('admin.toggle', $kind . ' "' . $row[$label] . '" → ' . ($on ? 'on' : 'off'));
                 $this->toast(match ($kind) {

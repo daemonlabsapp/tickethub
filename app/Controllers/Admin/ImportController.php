@@ -7,6 +7,8 @@ use App\Libraries\Audit;
 use App\Libraries\Mailer;
 use App\Libraries\UserImport;
 use App\Libraries\Users;
+use RuntimeException;
+use Throwable;
 
 /**
  * Admin → People & access → Import: people from a CSV file, in two steps.
@@ -21,17 +23,23 @@ use App\Libraries\Users;
  */
 class ImportController extends BaseController
 {
-    /** How long a preview stays usable. */
+    /**
+     * How long a preview stays usable.
+     */
     public const TTL = 3600;
 
     private const SESSION_KEY = 'people_import';
 
-    /** After this many failed invite emails in a row, stop trying (the mail server is down). */
+    /**
+     * After this many failed invite emails in a row, stop trying (the mail server is down).
+     */
     private const MAX_MAIL_FAILURES = 3;
 
-    /* ------------------------------------------------------------ staging */
+    // ------------------------------------------------------------ staging
 
-    /** Under writable/uploads/ so git ignores it; FilesController only serves uploads/tickets/. */
+    /**
+     * Under writable/uploads/ so git ignores it; FilesController only serves uploads/tickets/.
+     */
     private static function dir(): string
     {
         return WRITEPATH . 'uploads/imports';
@@ -42,7 +50,9 @@ class ImportController extends BaseController
         return preg_match('/^[a-f0-9]{32}$/', $id) ? self::dir() . '/people-' . $id . '.json' : null;
     }
 
-    /** The staged preview for this session and admin, or null (none, expired or someone else's). */
+    /**
+     * The staged preview for this session and admin, or null (none, expired or someone else's).
+     */
     public static function current(int $userId): ?array
     {
         $id   = (string) (session()->get(self::SESSION_KEY) ?? '');
@@ -60,7 +70,9 @@ class ImportController extends BaseController
         return $stage;
     }
 
-    /** Forget this session's staged preview and delete its file. */
+    /**
+     * Forget this session's staged preview and delete its file.
+     */
     private static function discard(): void
     {
         $path = self::path((string) (session()->get(self::SESSION_KEY) ?? ''));
@@ -70,7 +82,9 @@ class ImportController extends BaseController
         session()->remove(self::SESSION_KEY);
     }
 
-    /** Delete previews nobody came back for. */
+    /**
+     * Delete previews nobody came back for.
+     */
     private static function purgeStale(): void
     {
         foreach (glob(self::dir() . '/people-*.json') ?: [] as $f) {
@@ -91,15 +105,18 @@ class ImportController extends BaseController
         return $path !== null && file_put_contents($path, json_encode($stage, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR), LOCK_EX) !== false;
     }
 
-    /* -------------------------------------------------------------- plan */
+    // -------------------------------------------------------------- plan
 
-    /** Organizations keyed by lower-cased name, or null before the organizations migration. */
+    /**
+     * Organizations keyed by lower-cased name, or null before the organizations migration.
+     */
     private function orgMap(): ?array
     {
         if (! $this->db->tableExists('organizations')) {
             return null;
         }
         $map = [];
+
         foreach ($this->db->table('organizations')->select('id, name')->get()->getResultArray() as $o) {
             $map[mb_strtolower((string) $o['name'], 'UTF-8')] = ['id' => (int) $o['id'], 'name' => (string) $o['name']];
         }
@@ -119,9 +136,11 @@ class ImportController extends BaseController
         );
     }
 
-    /* ----------------------------------------------------------- actions */
+    // ----------------------------------------------------------- actions
 
-    /** GET app/admin/import/template — header row plus one example line. */
+    /**
+     * GET app/admin/import/template — header row plus one example line.
+     */
     public function template()
     {
         return $this->response
@@ -131,7 +150,9 @@ class ImportController extends BaseController
             ->setBody(UserImport::template());
     }
 
-    /** POST app/admin/import/preview — step 1: parse, validate, plan; store; show. */
+    /**
+     * POST app/admin/import/preview — step 1: parse, validate, plan; store; show.
+     */
     public function preview()
     {
         $back = redirect()->to('/app/admin/import');
@@ -212,7 +233,9 @@ class ImportController extends BaseController
         return $back;
     }
 
-    /** POST app/admin/import/cancel — throw the preview away. */
+    /**
+     * POST app/admin/import/cancel — throw the preview away.
+     */
     public function cancel()
     {
         self::discard();
@@ -220,7 +243,9 @@ class ImportController extends BaseController
         return redirect()->to('/app/admin/import');
     }
 
-    /** POST app/admin/import/run — step 2: apply exactly what the preview showed. */
+    /**
+     * POST app/admin/import/run — step 2: apply exactly what the preview showed.
+     */
     public function run()
     {
         $stage = self::current((int) $this->me['id']);
@@ -261,9 +286,11 @@ class ImportController extends BaseController
 
         try {
             $orgIds = [];
+
             foreach ($this->orgMap() ?? [] as $key => $o) {
                 $orgIds[$key] = $o['id'];
             }
+
             foreach ($plan['new_orgs'] as $name) {
                 $this->db->table('organizations')->insert(['name' => $name, 'created_at' => $now, 'updated_at' => $now]);
                 $orgIds[mb_strtolower($name, 'UTF-8')] = (int) $this->db->insertID();
@@ -276,8 +303,8 @@ class ImportController extends BaseController
                 if ($p['action'] === 'create') {
                     $this->db->table('users')->insert($p['set'] + [
                         'password_hash' => $sealed,
-                        'color'  => $p['set']['role'] === 'Requester' ? ['brand', 'ink', 'violet', 'signal'][random_int(0, 3)] : 'violet',
-                        'active' => 1, 'must_change_password' => 1, 'created_at' => $now, 'updated_at' => $now,
+                        'color'         => $p['set']['role'] === 'Requester' ? ['brand', 'ink', 'violet', 'signal'][random_int(0, 3)] : 'violet',
+                        'active'        => 1, 'must_change_password' => 1, 'created_at' => $now, 'updated_at' => $now,
                     ] + $org($p['org']));
                     $created[] = ['id' => (int) $this->db->insertID(), 'name' => $p['set']['name'], 'email' => $p['set']['email']];
                 } elseif ($p['action'] === 'update') {
@@ -287,10 +314,10 @@ class ImportController extends BaseController
                 }
             }
             if ($this->db->transStatus() === false) {
-                throw new \RuntimeException('a database write failed');
+                throw new RuntimeException('a database write failed');
             }
             $this->db->transCommit();
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             $this->db->transRollback();
             log_message('error', 'People import failed: {msg}', ['msg' => $e->getMessage()]);
             $this->toast(lang('Admin.msg.import.failed', [$e->getMessage()]), 'bad');
@@ -305,7 +332,10 @@ class ImportController extends BaseController
         $c = $plan['counts'];
         Audit::log('admin.people_imported', sprintf(
             '%d created, %d updated, %d skipped, %d not imported (errors)%s%s — %s',
-            $c['create'], $c['update'], $c['skip'], $c['error'],
+            $c['create'],
+            $c['update'],
+            $c['skip'],
+            $c['error'],
             $orgsNew ? ', ' . $orgsNew . ' organizations created' : '',
             $mailed ? ', ' . $mailed . ' invites emailed' : '',
             $stage['filename'],
@@ -337,6 +367,7 @@ class ImportController extends BaseController
         ignore_user_abort(true);
         $mailed   = 0;
         $failures = 0;
+
         foreach ($people as $u) {
             if ($failures >= self::MAX_MAIL_FAILURES) {
                 break;
@@ -348,7 +379,7 @@ class ImportController extends BaseController
                 'Your TicketHub account',
                 'Hi ' . explode(' ', $u['name'])[0] . ",\n\nAn account has been created for you.\n\n"
                 . 'Sign in at: ' . site_url('login') . "\nEmail: " . $u['email'] . "\nTemporary password: " . $temp
-                . "\n\nYou will be asked to choose your own password straight away.\n\n— TicketHub"
+                . "\n\nYou will be asked to choose your own password straight away.\n\n— TicketHub",
             );
             // On failure the password is simply lost with this request: nobody saw it.
             if ($sent) {

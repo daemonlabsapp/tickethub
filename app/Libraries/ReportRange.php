@@ -4,6 +4,7 @@ namespace App\Libraries;
 
 use DateTimeImmutable;
 use DateTimeZone;
+use IntlDateFormatter;
 
 /**
  * The window the Reports page covers: one of the fixed presets ("last 30
@@ -19,7 +20,9 @@ use DateTimeZone;
  */
 final class ReportRange
 {
-    /** Preset windows in days => label. Order is the order of the menu. */
+    /**
+     * Preset windows in days => label. Order is the order of the menu.
+     */
     public const PRESETS = [
         7   => 'Last 7 days',
         30  => 'Last 30 days',
@@ -30,35 +33,58 @@ final class ReportRange
 
     public const DEFAULT_PRESET = 30;
 
-    /** Longest custom range, in years. */
+    /**
+     * Longest custom range, in years.
+     */
     public const MAX_YEARS = 3;
 
-    /** Up to this many days the time series is daily, up to WEEKLY_MAX_DAYS weekly, then monthly. */
-    public const DAILY_MAX_DAYS  = 31;
+    /**
+     * Up to this many days the time series is daily, up to WEEKLY_MAX_DAYS weekly, then monthly.
+     */
+    public const DAILY_MAX_DAYS = 31;
+
     public const WEEKLY_MAX_DAYS = 184; // six calendar months at their longest
 
-    /** @var list<array{start:int,end:int,label:string,title:string}>|null */
+    /**
+     * @var list<array{start:int,end:int,label:string,title:string}>|null
+     */
     private ?array $bucketCache = null;
 
     private function __construct(
-        /** Preset length in days, or 0 for a custom range. */
+        /**
+         * Preset length in days, or 0 for a custom range.
+         */
         public readonly int $preset,
-        /** First second inside the window (Unix time). */
+        /**
+         * First second inside the window (Unix time).
+         */
         public readonly int $start,
-        /** First second after the window; null for presets, which run up to now and beyond. */
+        /**
+         * First second after the window; null for presets, which run up to now and beyond.
+         */
         public readonly ?int $end,
         public readonly int $now,
         public readonly DateTimeZone $tz,
-        /** Custom range only: Y-m-d in $tz, inclusive at both ends (To after clamping). */
+        /**
+         * Custom range only: Y-m-d in $tz, inclusive at both ends (To after clamping).
+         */
         public readonly ?string $from = null,
         public readonly ?string $to = null,
-        /** range=custom was asked for (even if it fell back): keep the date fields on screen. */
+        /**
+         * range=custom was asked for (even if it fell back): keep the date fields on screen.
+         */
         public readonly bool $customRequested = false,
-        /** Why the custom dates were rejected; the window is then the default preset. */
+        /**
+         * Why the custom dates were rejected; the window is then the default preset.
+         */
         public readonly ?string $error = null,
-        /** A correction that was applied, such as a future To clamped to today. */
+        /**
+         * A correction that was applied, such as a future To clamped to today.
+         */
         public readonly ?string $notice = null,
-        /** What was typed, to put back in the fields after an error. */
+        /**
+         * What was typed, to put back in the fields after an error.
+         */
         public readonly string $rawFrom = '',
         public readonly string $rawTo = '',
     ) {
@@ -148,7 +174,9 @@ final class ReportRange
         return new self(0, $start, $end, $now, $tz, $from->format('Y-m-d'), $to->format('Y-m-d'), true, null, $notice, $rawFrom, $rawTo);
     }
 
-    /** A strict Y-m-d calendar date at local midnight, or null (2026-02-30, 2026-2-1, "yesterday" are all null). */
+    /**
+     * A strict Y-m-d calendar date at local midnight, or null (2026-02-30, 2026-2-1, "yesterday" are all null).
+     */
     public static function parseDate(string $raw, DateTimeZone $tz): ?DateTimeImmutable
     {
         if (! preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $raw, $m)) {
@@ -168,13 +196,17 @@ final class ReportRange
         return $this->preset === 0;
     }
 
-    /** Value for the range menu: the preset's days, or "custom". */
+    /**
+     * Value for the range menu: the preset's days, or "custom".
+     */
     public function key(): string
     {
         return $this->isCustom() ? 'custom' : (string) $this->preset;
     }
 
-    /** GET parameters that reproduce this window (for the export link, bookmarks). */
+    /**
+     * GET parameters that reproduce this window (for the export link, bookmarks).
+     */
     public function query(): array
     {
         return $this->isCustom()
@@ -182,7 +214,9 @@ final class ReportRange
             : ['range' => $this->preset];
     }
 
-    /** Length in days: the preset's, or the number of calendar days From–To inclusive. */
+    /**
+     * Length in days: the preset's, or the number of calendar days From–To inclusive.
+     */
     public function days(): int
     {
         if (! $this->isCustom()) {
@@ -255,6 +289,7 @@ final class ReportRange
             }
         }
         $pairs = [];
+
         foreach ($args as $k => $v) {
             $pairs['{' . $k . '}'] = (string) $v;
         }
@@ -262,26 +297,32 @@ final class ReportRange
         return strtr($fallback, $pairs);
     }
 
-    /** A date: the PHP pattern in English, the ICU pattern (localised names) in other locales. */
+    /**
+     * A date: the PHP pattern in English, the ICU pattern (localised names) in other locales.
+     */
     private static function fmt(DateTimeImmutable $d, string $php, string $icu): string
     {
         $locale = function_exists('service') ? (string) service('language')->getLocale() : 'en';
-        if ($locale === '' || $locale === 'en' || ! class_exists(\IntlDateFormatter::class)) {
+        if ($locale === '' || $locale === 'en' || ! class_exists(IntlDateFormatter::class)) {
             return $d->format($php);
         }
-        $f   = new \IntlDateFormatter($locale, \IntlDateFormatter::NONE, \IntlDateFormatter::NONE, $d->getTimezone(), null, $icu);
+        $f   = new IntlDateFormatter($locale, IntlDateFormatter::NONE, IntlDateFormatter::NONE, $d->getTimezone(), null, $icu);
         $out = $f->format($d);
 
         return $out === false ? $d->format($php) : $out;
     }
 
-    /** Is this Unix timestamp inside the window? */
+    /**
+     * Is this Unix timestamp inside the window?
+     */
     public function containsTs(int $ts): bool
     {
         return $ts >= $this->start && ($this->end === null || $ts < $this->end);
     }
 
-    /** Time-series bucket for this window: "day", "week" or "month". */
+    /**
+     * Time-series bucket for this window: "day", "week" or "month".
+     */
     public function bucket(): string
     {
         return self::chooseBucket($this->days());
@@ -319,10 +360,11 @@ final class ReportRange
         $step = ['day' => '+1 day', 'week' => '+1 week', 'month' => 'first day of next month'][$unit];
 
         $out = [];
+
         while ($c->getTimestamp() < $last) {
-            $next = $c->modify($step)->setTime(0, 0);
-            $s    = max($c->getTimestamp(), $this->start);
-            $sd   = (new DateTimeImmutable('@' . $s))->setTimezone($this->tz);
+            $next  = $c->modify($step)->setTime(0, 0);
+            $s     = max($c->getTimestamp(), $this->start);
+            $sd    = (new DateTimeImmutable('@' . $s))->setTimezone($this->tz);
             $out[] = [
                 'start' => $s,
                 'end'   => min($next->getTimestamp(), $last),
@@ -339,12 +381,15 @@ final class ReportRange
         return $this->bucketCache = $out;
     }
 
-    /** Index into buckets() for a UTC timestamp, or null when it falls outside them. */
+    /**
+     * Index into buckets() for a UTC timestamp, or null when it falls outside them.
+     */
     public function bucketIndex(int $ts): ?int
     {
         $b  = $this->buckets();
         $lo = 0;
         $hi = count($b) - 1;
+
         while ($lo <= $hi) {
             $mid = intdiv($lo + $hi, 2);
             if ($ts < $b[$mid]['start']) {

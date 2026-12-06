@@ -17,7 +17,9 @@ use RuntimeException;
  */
 final class TestIdp
 {
-    /** @var array<string, OpenSSLAsymmetricKey> */
+    /**
+     * @var array<string, OpenSSLAsymmetricKey>
+     */
     private static array $keys = [];
 
     public static function key(string $name = 'a'): OpenSSLAsymmetricKey
@@ -30,7 +32,9 @@ final class TestIdp
         return 'test-key-' . $name;
     }
 
-    /** The public half of a key as a JWK. */
+    /**
+     * The public half of a key as a JWK.
+     */
     public static function jwk(string $name = 'a'): array
     {
         $rsa = openssl_pkey_get_details(self::key($name))['rsa'];
@@ -41,7 +45,9 @@ final class TestIdp
         ];
     }
 
-    /** @param list<string> $names */
+    /**
+     * @param list<string> $names
+     */
     public static function jwks(array $names = ['a']): array
     {
         return ['keys' => array_map(self::jwk(...), $names)];
@@ -62,7 +68,9 @@ final class TestIdp
         return $input . '.' . self::b64url($sig);
     }
 
-    /** A JWT with an arbitrary header and signature, for algorithm-confusion cases. */
+    /**
+     * A JWT with an arbitrary header and signature, for algorithm-confusion cases.
+     */
     public static function unsigned(array $claims, array $header, string $signature = ''): string
     {
         return self::b64url((string) json_encode($header)) . '.' . self::b64url((string) json_encode($claims)) . '.' . self::b64url($signature);

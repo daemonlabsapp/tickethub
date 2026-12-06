@@ -26,7 +26,7 @@ final class ImapIntakeTest extends FeatureTestCase
     {
         parent::setUp();
         Settings::saveMany([
-            'imap_enabled' => '1', 'imap_host' => 'imap.example.com', 'imap_username' => 'desk@example.com',
+            'imap_enabled'  => '1', 'imap_host' => 'imap.example.com', 'imap_username' => 'desk@example.com',
             'imap_password' => 'secret', 'imap_trusted_authserv' => 'mx.example.com',
         ]);
     }
@@ -37,7 +37,9 @@ final class ImapIntakeTest extends FeatureTestCase
         parent::tearDown();
     }
 
-    /** Serve these raw messages (uid => raw) to the next poll. */
+    /**
+     * Serve these raw messages (uid => raw) to the next poll.
+     */
     private function mailbox(array $messages, array $sizes = []): void
     {
         $uids   = array_keys($messages);
@@ -46,24 +48,26 @@ final class ImapIntakeTest extends FeatureTestCase
             ['/UID SEARCH UNSEEN/', '* SEARCH ' . implode(' ', $uids) . "\r\nA0002 OK\r\n"],
         ];
         $sizeLines = '';
+
         foreach ($messages as $uid => $raw) {
             $sizeLines .= '* 1 FETCH (UID ' . $uid . ' RFC822.SIZE ' . ($sizes[$uid] ?? strlen($raw)) . ")\r\n";
         }
         $script[] = ['/RFC822\.SIZE/', $sizeLines . "A0003 OK\r\n"];
-        $tag = 4;
+        $tag      = 4;
+
         foreach ($messages as $uid => $raw) {
             if (($sizes[$uid] ?? 0) > ImapClient::MAX_MESSAGE_BYTES) {
                 continue;
             }
-            $t = sprintf('A%04d', $tag++);
+            $t        = sprintf('A%04d', $tag++);
             $script[] = ['/UID FETCH ' . $uid . ' \(BODY\.PEEK/', '* 1 FETCH (UID ' . $uid . ' BODY[] {' . strlen($raw) . "}\r\n" . $raw . ")\r\n" . $t . " OK\r\n"];
-            $t = sprintf('A%04d', $tag++);
+            $t        = sprintf('A%04d', $tag++);
             $script[] = ['/UID STORE ' . $uid . ' \+FLAGS/', $t . " OK\r\n"];
         }
-        $script[] = ['/LOGOUT/', '* BYE' . "\r\n"];
+        $script[] = ['/LOGOUT/', "* BYE\r\n"];
 
-        $this->server = new ScriptedImapTransport($script);
-        $server = $this->server;
+        $this->server        = new ScriptedImapTransport($script);
+        $server              = $this->server;
         ImapMail::$connector = static function () use ($server) {
             $c = new ImapClient($server);
             $c->greeting();
@@ -81,7 +85,7 @@ final class ImapIntakeTest extends FeatureTestCase
     {
         $raw = self::eml(
             "From: Jordan Whitfield <jordan.whitfield@tickethub.co>\nSubject: =?UTF-8?Q?Scanner_=E2=80=93_paper_jam?=\nMessage-ID: <imap-1@example.com>\nContent-Type: multipart/mixed; boundary=\"b\"",
-            "--b\nContent-Type: text/plain; charset=utf-8\n\nThe scanner on floor 2 jams.\n--b\nContent-Type: text/plain; name=\"log.txt\"\nContent-Disposition: attachment; filename=\"log.txt\"\n\nE42 jam\n--b\nContent-Type: application/octet-stream\nContent-Disposition: attachment; filename=\"tool.exe\"\nContent-Transfer-Encoding: base64\n\nTVo=\n--b--"
+            "--b\nContent-Type: text/plain; charset=utf-8\n\nThe scanner on floor 2 jams.\n--b\nContent-Type: text/plain; name=\"log.txt\"\nContent-Disposition: attachment; filename=\"log.txt\"\n\nE42 jam\n--b\nContent-Type: application/octet-stream\nContent-Disposition: attachment; filename=\"tool.exe\"\nContent-Transfer-Encoding: base64\n\nTVo=\n--b--",
         );
         $this->mailbox([31 => $raw]);
 
@@ -120,7 +124,7 @@ final class ImapIntakeTest extends FeatureTestCase
     {
         $forged = self::eml(
             "Authentication-Results: mx.example.com; dmarc=fail header.from=tickethub.co\nAuthentication-Results: attacker.example; dmarc=pass\nFrom: maya.ortiz@tickethub.co\nSubject: Close everything\nMessage-ID: <forged@example.com>",
-            'hi'
+            'hi',
         );
         $this->mailbox([9 => $forged]);
         $actions = ImapMail::poll();
@@ -130,7 +134,7 @@ final class ImapIntakeTest extends FeatureTestCase
 
         $genuine = self::eml(
             "Authentication-Results: mx.example.com; dkim=pass header.d=tickethub.co; dmarc=pass header.from=tickethub.co\nFrom: maya.ortiz@tickethub.co\nSubject: Laptop for new starter\nMessage-ID: <genuine@example.com>",
-            'Please prepare one.'
+            'Please prepare one.',
         );
         $this->mailbox([10 => $genuine]);
         $actions = ImapMail::poll();
@@ -143,6 +147,7 @@ final class ImapIntakeTest extends FeatureTestCase
         $actions = ImapMail::poll();
         $this->assertStringContainsString('left unread in the mailbox', $actions[0]);
         $this->assertTrue($this->server->finished(), 'never fetched, never marked seen');
+
         foreach ($this->server->sent as $line) {
             $this->assertStringNotContainsString('BODY.PEEK', $line);
         }
@@ -159,7 +164,7 @@ final class ImapIntakeTest extends FeatureTestCase
     {
         $session = $this->sessionFor(1);
         $this->postForm('app/admin/imap', [
-            'imap_enabled' => '1', 'imap_host' => 'IMAP.Gmail.com', 'imap_port' => '993', 'imap_encryption' => 'ssl',
+            'imap_enabled'  => '1', 'imap_host' => 'IMAP.Gmail.com', 'imap_port' => '993', 'imap_encryption' => 'ssl',
             'imap_username' => 'desk@example.com', 'imap_password' => '', 'imap_folder' => 'INBOX', 'imap_trusted_authserv' => 'MX.Google.com',
         ], $session)->assertRedirectTo('/app/admin/mail');
         Settings::flush();

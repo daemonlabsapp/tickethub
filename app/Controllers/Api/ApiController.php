@@ -3,6 +3,8 @@
 namespace App\Controllers\Api;
 
 use App\Controllers\BaseController;
+use App\Libraries\TicketAccess;
+use Throwable;
 
 /**
  * Shared plumbing for the JSON API: body parsing, error shape, pagination.
@@ -23,7 +25,7 @@ abstract class ApiController extends BaseController
     {
         try {
             $body = $this->request->getJSON(true);
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             return null;
         }
         if ($body === null && trim((string) $this->request->getBody()) !== ''
@@ -54,7 +56,9 @@ abstract class ApiController extends BaseController
         return $this->response->setStatusCode($code)->setJSON($data);
     }
 
-    /** [page, perPage] from the query string, clamped. */
+    /**
+     * [page, perPage] from the query string, clamped.
+     */
     protected function paging(): array
     {
         return [
@@ -63,12 +67,16 @@ abstract class ApiController extends BaseController
         ];
     }
 
-    /** Paginate a query builder: runs the count, then the page. */
+    /**
+     * Paginate a query builder: runs the count, then the page.
+     *
+     * @param mixed $builder
+     */
     protected function paginate($builder, callable $shape, string $orderBy = 'id', string $dir = 'DESC')
     {
         [$page, $perPage] = $this->paging();
-        $total = (int) $builder->countAllResults(false);
-        $rows  = $builder->orderBy($orderBy, $dir)->limit($perPage, ($page - 1) * $perPage)->get()->getResultArray();
+        $total            = (int) $builder->countAllResults(false);
+        $rows             = $builder->orderBy($orderBy, $dir)->limit($perPage, ($page - 1) * $perPage)->get()->getResultArray();
 
         return $this->ok([
             'data' => array_map($shape, $rows),
@@ -76,7 +84,9 @@ abstract class ApiController extends BaseController
         ]);
     }
 
-    /** Paginate an already-filtered PHP array (used where scoping is done in PHP). */
+    /**
+     * Paginate an already-filtered PHP array (used where scoping is done in PHP).
+     */
     protected function paginateArray(array $rows, callable $shape)
     {
         [$page, $perPage] = $this->paging();
@@ -103,7 +113,7 @@ abstract class ApiController extends BaseController
     protected function canSeeTicket(array $t): bool
     {
         if ($this->me && ! $this->isAgentRole()) {
-            return \App\Libraries\TicketAccess::requesterCanSee($this->me, $t);
+            return TicketAccess::requesterCanSee($this->me, $t);
         }
 
         return parent::canSeeTicket($t);
@@ -112,7 +122,7 @@ abstract class ApiController extends BaseController
     protected function scopeTickets(array $tickets): array
     {
         if ($this->me && ! $this->isAgentRole()) {
-            return \App\Libraries\TicketAccess::filter($this->me, $tickets);
+            return TicketAccess::filter($this->me, $tickets);
         }
 
         return parent::scopeTickets($tickets);
@@ -121,7 +131,7 @@ abstract class ApiController extends BaseController
     protected function scopeWhere($builder, string $alias = '')
     {
         if ($this->me && ! $this->isAgentRole()) {
-            return \App\Libraries\TicketAccess::scope($builder, $this->me, $alias);
+            return TicketAccess::scope($builder, $this->me, $alias);
         }
 
         return parent::scopeWhere($builder, $alias);
@@ -137,7 +147,9 @@ abstract class ApiController extends BaseController
         return $value !== null && in_array($value, $allowed, true) ? $value : $fallback;
     }
 
-    /** Small public view of a user for embedding in other resources. */
+    /**
+     * Small public view of a user for embedding in other resources.
+     */
     protected function userRef(?int $id): ?array
     {
         $u = $this->userById($id);

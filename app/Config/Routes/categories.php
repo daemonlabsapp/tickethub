@@ -1,10 +1,12 @@
 <?php
 
+use CodeIgniter\Router\RouteCollection;
+
 /**
  * Admin → Ticket setup → Categories (the GET is served by AdminController as
  * the `categories` plug-in tab).
  *
- * @var \CodeIgniter\Router\RouteCollection $routes
+ * @var RouteCollection $routes
  */
 $routes->group('app', ['filter' => 'adminAuth'], static function ($routes) {
     $routes->post('admin/categories', 'Admin\CategoriesController::create');

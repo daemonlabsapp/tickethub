@@ -52,7 +52,7 @@ final class OidcTest extends CIUnitTestCase
     private function claims(array $over = []): array
     {
         return $over + [
-            'iss' => self::ISSUER, 'aud' => self::CLIENT, 'sub' => 'user-123',
+            'iss'   => self::ISSUER, 'aud' => self::CLIENT, 'sub' => 'user-123',
             'email' => 'casey@example.org', 'iat' => time(), 'exp' => time() + 300,
         ];
     }
@@ -67,7 +67,7 @@ final class OidcTest extends CIUnitTestCase
         $this->fail('The identity token was accepted');
     }
 
-    /* ---------------------------------------------- id_token verification */
+    // ---------------------------------------------- id_token verification
 
     public function testValidTokenReturnsItsClaims(): void
     {
@@ -170,7 +170,7 @@ final class OidcTest extends CIUnitTestCase
         $this->assertSame('identity token carries no subject.', $this->refusal(TestIdp::idToken($claims)));
     }
 
-    /* ---------------------------------------------- discovery */
+    // ---------------------------------------------- discovery
 
     public function testDiscoveryRequiresAnHttpsIssuer(): void
     {
@@ -219,7 +219,7 @@ final class OidcTest extends CIUnitTestCase
         $this->assertSame(self::ISSUER . '/.well-known/openid-configuration', $http->sent[0]['url']);
     }
 
-    /* ---------------------------------------------- role mapping */
+    // ---------------------------------------------- role mapping
 
     public function testNoRoleMappingConfiguredLeavesTheRoleAlone(): void
     {

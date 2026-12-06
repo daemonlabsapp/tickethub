@@ -2,6 +2,9 @@
 
 namespace App\Controllers;
 
+use App\Libraries\Audit;
+use App\Libraries\TicketValues;
+
 class CatalogController extends BaseController
 {
     private const FIELD_TYPES = ['text', 'select', 'textarea', 'date', 'number'];
@@ -9,14 +12,16 @@ class CatalogController extends BaseController
     public function index()
     {
         return view('agent/catalog', $this->agentShared() + [
-            'title' => lang('Catalog.title'), 'nav' => 'catalog',
-            'items' => $this->db->table('catalog_items')->orderBy('id')->get()->getResultArray(),
-            'cat' => (string) ($this->request->getGet('cat') ?: 'All'),
+            'title'     => lang('Catalog.title'), 'nav' => 'catalog',
+            'items'     => $this->db->table('catalog_items')->orderBy('id')->get()->getResultArray(),
+            'cat'       => (string) ($this->request->getGet('cat') ?: 'All'),
             'canManage' => $this->canManageCatalog(),
         ]);
     }
 
-    /** Catalog items are shared service-desk content, so shaping them is supervisory. */
+    /**
+     * Catalog items are shared service-desk content, so shaping them is supervisory.
+     */
     private function canManageCatalog(): bool
     {
         return in_array($this->me['role'] ?? '', ['Administrator', 'Supervisor'], true);
@@ -29,7 +34,9 @@ class CatalogController extends BaseController
         return redirect()->to('/app/catalog');
     }
 
-    /** Agent raises a catalog request on behalf of a requester. */
+    /**
+     * Agent raises a catalog request on behalf of a requester.
+     */
     public function request(int $id)
     {
         $item = $this->db->table('catalog_items')->where('id', $id)->get()->getRowArray();
@@ -37,7 +44,7 @@ class CatalogController extends BaseController
             return redirect()->to('/app/catalog');
         }
         $requesterId = (int) $this->request->getPost('requester_id');
-        $requester = $requesterId ? $this->db->table('users')->where('id', $requesterId)->where('active', 1)->get()->getRowArray() : null;
+        $requester   = $requesterId ? $this->db->table('users')->where('id', $requesterId)->where('active', 1)->get()->getRowArray() : null;
         if (! $requester) {
             $this->toast(lang('Catalog.toast.chooseRequester'), 'warn');
 
@@ -56,7 +63,7 @@ class CatalogController extends BaseController
      * Parse and validate the form-fields JSON an admin typed. Returns the
      * normalised field list, or a list of problems (strings) when it is unusable.
      *
-     * @return array{0: array, 1: string[]}
+     * @return array{0: array, 1: list<string>}
      */
     public static function parseFields(string $json): array
     {
@@ -71,9 +78,10 @@ class CatalogController extends BaseController
         if (! array_is_list($decoded)) {
             return [[], [lang('Catalog.fields.notArray')]];
         }
-        $out = [];
+        $out      = [];
         $problems = [];
-        $seen = [];
+        $seen     = [];
+
         foreach ($decoded as $i => $f) {
             $n = $i + 1;
             if (! is_array($f) || array_is_list($f)) {
@@ -88,7 +96,7 @@ class CatalogController extends BaseController
                 $problems[] = lang('Catalog.fields.keyUsed', ['n' => $n, 'key' => $k]);
             }
             $seen[$k] = true;
-            $label = isset($f['label']) && is_scalar($f['label']) ? trim((string) $f['label']) : '';
+            $label    = isset($f['label']) && is_scalar($f['label']) ? trim((string) $f['label']) : '';
             if ($label === '') {
                 $problems[] = lang('Catalog.fields.noLabel', [$n]);
             }
@@ -99,7 +107,7 @@ class CatalogController extends BaseController
             $options = $f['options'] ?? $f['opts'] ?? [];
             if (! is_array($options) || ! array_is_list($options)) {
                 $problems[] = lang('Catalog.fields.badOptions', [$n]);
-                $options = [];
+                $options    = [];
             }
             $options = array_values(array_filter(array_map(static fn ($o) => is_scalar($o) ? trim((string) $o) : '', $options), static fn ($o) => $o !== ''));
             if ($type === 'select' && ! $options) {
@@ -134,10 +142,10 @@ class CatalogController extends BaseController
         }
 
         return [
-            'name' => mb_substr(trim($p['name']), 0, 120), 'category' => ($p['category'] ?? '') ?: 'Hardware',
-            'icon' => ($p['icon'] ?? '') ?: 'layers', 'description' => $p['description'] ?? '',
-            'sla' => ($p['sla'] ?? '') ?: '3 business days', 'approval' => ($p['approval'] ?? '') ?: 'None',
-            'fields' => json_encode($fields, JSON_UNESCAPED_UNICODE),
+            'name'     => mb_substr(trim($p['name']), 0, 120), 'category' => ($p['category'] ?? '') ?: 'Hardware',
+            'icon'     => ($p['icon'] ?? '') ?: 'layers', 'description' => $p['description'] ?? '',
+            'sla'      => ($p['sla'] ?? '') ?: '3 business days', 'approval' => ($p['approval'] ?? '') ?: 'None',
+            'fields'   => json_encode($fields, JSON_UNESCAPED_UNICODE),
             'group_id' => ! empty($p['group_id']) ? (int) $p['group_id'] : null,
         ];
     }
@@ -190,7 +198,7 @@ class CatalogController extends BaseController
             return redirect()->to('/app/catalog');
         }
         $this->db->table('catalog_items')->where('id', $id)->delete();
-        \App\Libraries\Audit::log('catalog.deleted', $item['name']);
+        Audit::log('catalog.deleted', $item['name']);
         $this->toast(lang('Catalog.toast.deleted', [$item['name']]), 'bad');
 
         return redirect()->to('/app/catalog');
@@ -206,7 +214,8 @@ class CatalogController extends BaseController
         // Stored JSON is re-validated on the way out too: an item saved before
         // validation existed must not be able to break the request form.
         [$fields] = self::parseFields((string) ($item['fields'] ?? '[]'));
-        $lines = [];
+        $lines    = [];
+
         foreach ($fields as $f) {
             $value = trim((string) ($p[$f['k']] ?? ''));
             if ($value === '' && $f['required']) {
@@ -227,23 +236,23 @@ class CatalogController extends BaseController
         }
         $category = match ($item['category']) {
             'Accounts & access', 'Onboarding' => 'Access',
-            default => $item['category'],
+            default                           => $item['category'],
         };
         // Catalog sections are their own list: a name that isn't an active
         // ticket category (or was renamed in Admin -> Categories) gets the default.
         if (! in_array($category, th_categories(), true)) {
-            $category = \App\Libraries\TicketValues::defaultCategory();
+            $category = TicketValues::defaultCategory();
         }
 
         $t = $this->createTicket([
-            'subject' => $item['name'],
-            'body' => implode("\n", $lines),
+            'subject'      => $item['name'],
+            'body'         => implode("\n", $lines),
             'requester_id' => $requesterId,
-            'type' => 'Service request',
-            'category' => $category,
-            'priority' => 'Medium',
-            'source' => 'Portal',
-            'tags' => ['catalog-' . $item['id']],
+            'type'         => 'Service request',
+            'category'     => $category,
+            'priority'     => 'Medium',
+            'source'       => 'Portal',
+            'tags'         => ['catalog-' . $item['id']],
             // Item's fulfilling team wins; otherwise the routing rules decide.
             'group_id' => $item['group_id'] ? (int) $item['group_id'] : null,
             // Honour the turnaround the catalog advertised for this item.
@@ -256,7 +265,7 @@ class CatalogController extends BaseController
             // requested_by: whoever raised it can't approve it (App\Libraries\Approvals).
             $this->db->table('ticket_approvals')->insert([
                 'ticket_id' => $t['id'], 'required_of' => $item['approval'],
-                'status' => 'Pending', 'created_at' => date('Y-m-d H:i:s'),
+                'status'    => 'Pending', 'created_at' => date('Y-m-d H:i:s'),
             ] + ($this->db->fieldExists('requested_by', 'ticket_approvals') ? ['requested_by' => (int) $this->me['id']] : []));
             $this->addSystemNote((int) $t['id'], 'Waiting on ' . $item['approval'] . ' approval');
         }

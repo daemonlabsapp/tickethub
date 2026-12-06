@@ -1,10 +1,12 @@
 <?php
 
+use CodeIgniter\Router\RouteCollection;
+
 /**
  * Identity module routes: two-factor sign-in, generic OIDC, account security
  * and notification preferences, and the admin Identity tab actions.
  *
- * @var \CodeIgniter\Router\RouteCollection $routes
+ * @var RouteCollection $routes
  */
 
 // Second sign-in step (no session user yet — the pending user lives in the session).

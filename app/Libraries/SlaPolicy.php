@@ -2,6 +2,8 @@
 
 namespace App\Libraries;
 
+use Throwable;
+
 /**
  * Which SLA policy (Admin → SLA policies, table slas) applies to a priority.
  *
@@ -15,7 +17,9 @@ namespace App\Libraries;
  */
 class SlaPolicy
 {
-    /** The priority words policies can carry. */
+    /**
+     * The priority words policies can carry.
+     */
     public static function priorities(): array
     {
         return defined('TH_PRIORITY') ? array_keys(TH_PRIORITY) : ['Urgent', 'High', 'Medium', 'Low'];
@@ -30,11 +34,13 @@ class SlaPolicy
         if ($priority === '') {
             return null;
         }
+
         foreach ($policies as $p) {
             if (strcasecmp(trim((string) ($p['priority'] ?? '')), $priority) === 0) {
                 return $p;
             }
         }
+
         foreach ($policies as $p) {
             if (trim((string) ($p['priority'] ?? '')) === '' && self::nameMentions((string) ($p['name'] ?? ''), $priority)) {
                 return $p;
@@ -55,12 +61,14 @@ class SlaPolicy
         return count($found) === 1 ? $found[0] : null;
     }
 
-    /** The active policy for a priority, from the database (null when none, or the table is unavailable). */
+    /**
+     * The active policy for a priority, from the database (null when none, or the table is unavailable).
+     */
     public static function forPriority(string $priority): ?array
     {
         try {
             $active = db_connect()->table('slas')->where('active', 1)->orderBy('id')->get()->getResultArray();
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             log_message('error', 'SLA policy lookup failed: {msg}', ['msg' => $e->getMessage()]);
 
             return null;
@@ -69,7 +77,9 @@ class SlaPolicy
         return self::pick($active, $priority);
     }
 
-    /** Whole-word, case-insensitive: "Low" matches "Priority 4 — Low", not "Slow lane". */
+    /**
+     * Whole-word, case-insensitive: "Low" matches "Priority 4 — Low", not "Slow lane".
+     */
     private static function nameMentions(string $name, string $priority): bool
     {
         return $priority !== '' && preg_match('/(?<![\p{L}\p{N}])' . preg_quote($priority, '/') . '(?![\p{L}\p{N}])/iu', $name) === 1;

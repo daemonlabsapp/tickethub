@@ -35,12 +35,12 @@ final class AutomationEngineTest extends FeatureTestCase
         $this->db->table('automations')->where('active', 1)->update(['active' => 0]);
     }
 
-    /* ------------------------------------------------------------ helpers */
+    // ------------------------------------------------------------ helpers
 
     private function rule(string $name, string $when, array $conditions, array $actions, int $active = 1): int
     {
         $this->db->table('automations')->insert([
-            'name' => $name, 'when_event' => $when, 'conditions' => json_encode($conditions),
+            'name'    => $name, 'when_event' => $when, 'conditions' => json_encode($conditions),
             'actions' => json_encode($actions), 'runs' => 0, 'active' => $active,
         ]);
 
@@ -57,11 +57,13 @@ final class AutomationEngineTest extends FeatureTestCase
         return ['type' => $type, 'value' => $value];
     }
 
-    /** Raise a ticket through the one intake path, so "Ticket is created" rules run. */
+    /**
+     * Raise a ticket through the one intake path, so "Ticket is created" rules run.
+     */
     private function raise(string $subject, array $over = []): array
     {
         $t = (new TicketIntake(1))->create($over + [
-            'subject' => $subject, 'body' => 'Raised by AutomationEngineTest.', 'requester_id' => 7,
+            'subject'  => $subject, 'body' => 'Raised by AutomationEngineTest.', 'requester_id' => 7,
             'group_id' => 1, 'priority' => 'Low', 'type' => 'Incident', 'category' => 'Hardware', 'source' => 'Phone',
         ]);
 
@@ -111,7 +113,7 @@ final class AutomationEngineTest extends FeatureTestCase
         return date('Y-m-d H:i:s', time() + (int) round($hours * 3600));
     }
 
-    /* ------------------------------------------------------- event rules */
+    // ------------------------------------------------------- event rules
 
     public function testCreatedRuleSetsPriorityMovesGroupAndTags(): void
     {
@@ -253,7 +255,7 @@ final class AutomationEngineTest extends FeatureTestCase
         $this->assertSame('email to requester NOT sent (mail off or refused)', $summary);
     }
 
-    /* -------------------------------------------------------- time rules */
+    // -------------------------------------------------------- time rules
 
     public function testResolvedTicketsAreAutoClosedAfterTheConfiguredHours(): void
     {
@@ -354,7 +356,7 @@ final class AutomationEngineTest extends FeatureTestCase
     {
         $sr = $this->ticket('SR-4379');
         $this->db->table('ticket_approvals')->insert([
-            'ticket_id' => (int) $sr['id'], 'required_of' => 'Manager', 'status' => 'Rejected', 'decided_by' => 1,
+            'ticket_id'  => (int) $sr['id'], 'required_of' => 'Manager', 'status' => 'Rejected', 'decided_by' => 1,
             'created_at' => self::ago(2), 'decided_at' => self::ago(1),
         ]);
         $this->setTicket('SR-4379', ['status' => 'Closed', 'resolved_at' => self::ago(1)]);

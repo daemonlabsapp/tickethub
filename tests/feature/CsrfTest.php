@@ -22,7 +22,7 @@ final class CsrfTest extends CIUnitTestCase
 {
     use FeatureTestTrait;
 
-    #[DataProvider('protectedPostRoutes')]
+    #[DataProvider('providePostWithoutTokenIsForbidden')]
     public function testPostWithoutTokenIsForbidden(string $path, array $data): void
     {
         try {
@@ -36,10 +36,12 @@ final class CsrfTest extends CIUnitTestCase
         $result->assertStatus(403);
     }
 
-    public static function protectedPostRoutes(): iterable
+    public static function providePostWithoutTokenIsForbidden(): iterable
     {
-        yield 'login'  => ['login', ['email' => 'maya.ortiz@tickethub.co', 'password' => 'password']];
+        yield 'login' => ['login', ['email' => 'maya.ortiz@tickethub.co', 'password' => 'password']];
+
         yield 'logout' => ['logout', []];
+
         yield 'forgot' => ['forgot', ['email' => 'maya.ortiz@tickethub.co']];
     }
 
@@ -57,7 +59,9 @@ final class CsrfTest extends CIUnitTestCase
         $this->assertSame(['api/*', 'auth/saml/acs'], $filters->globals['before']['csrf']['except']);
     }
 
-    /** The ACS exemption is narrow: it lets the request past the filter, nothing more. */
+    /**
+     * The ACS exemption is narrow: it lets the request past the filter, nothing more.
+     */
     public function testSamlAcsIsCsrfExemptButStillRequiresAValidResponse(): void
     {
         $result = $this->post('auth/saml/acs', []);

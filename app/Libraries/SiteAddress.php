@@ -6,6 +6,7 @@ namespace App\Libraries;
 
 use CodeIgniter\HTTP\IncomingRequest;
 use Config\App;
+use InvalidArgumentException;
 
 /**
  * Admin → Address & HTTPS: what address TicketHub believes it lives at, how
@@ -27,7 +28,9 @@ final class SiteAddress
      */
     public const ROOT_CA_PATH = '/caddy-public/tickethub-root-ca.crt';
 
-    /** @return array{url: string, scheme: string, host: string, port: int, authority: string} */
+    /**
+     * @return array{url: string, scheme: string, host: string, port: int, authority: string}
+     */
     public static function parse(string $url): array
     {
         $p      = parse_url($url) ?: [];
@@ -49,14 +52,14 @@ final class SiteAddress
         $host = trim(strtolower($host), '[]');
 
         return $host === 'localhost' || str_ends_with($host, '.localhost')
-            || str_starts_with($host, '127.') || $host === '::1';
+                                     || str_starts_with($host, '127.') || $host === '::1';
     }
 
     /**
      * Normalises what an operator typed into a base URL: scheme required,
      * no path beyond "/", no query, always a trailing slash.
      *
-     * @throws \InvalidArgumentException with a message fit for the operator
+     * @throws InvalidArgumentException with a message fit for the operator
      */
     public static function normalise(string $input): string
     {
@@ -66,25 +69,27 @@ final class SiteAddress
         }
         $p = parse_url($input);
         if ($p === false || empty($p['host'])) {
-            throw new \InvalidArgumentException('That is not a valid address. Example: https://helpdesk.example.com/');
+            throw new InvalidArgumentException('That is not a valid address. Example: https://helpdesk.example.com/');
         }
         $scheme = strtolower($p['scheme'] ?? '');
         if (! in_array($scheme, ['http', 'https'], true)) {
-            throw new \InvalidArgumentException('The address must start with https:// (or http:// for a local demo).');
+            throw new InvalidArgumentException('The address must start with https:// (or http:// for a local demo).');
         }
         if (isset($p['query']) || isset($p['fragment']) || isset($p['user']) || isset($p['pass'])) {
-            throw new \InvalidArgumentException('Use just the address — no ?query, #fragment or user:password@.');
+            throw new InvalidArgumentException('Use just the address — no ?query, #fragment or user:password@.');
         }
         $host = strtolower($p['host']);
         if (! preg_match('/^(\[[0-9a-f:.]+\]|[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*)$/', $host)) {
-            throw new \InvalidArgumentException('"' . $p['host'] . '" is not a valid host name.');
+            throw new InvalidArgumentException('"' . $p['host'] . '" is not a valid host name.');
         }
         $path = '/' . trim($p['path'] ?? '', '/');
 
         return $scheme . '://' . $host . (isset($p['port']) ? ':' . (int) $p['port'] : '') . rtrim($path, '/') . '/';
     }
 
-    /** True when $ip is inside one of the proxyIPs CIDRs (CodeIgniter's own rule). */
+    /**
+     * True when $ip is inside one of the proxyIPs CIDRs (CodeIgniter's own rule).
+     */
     public static function ipInProxies(string $ip, array $proxyIPs): bool
     {
         foreach (array_keys($proxyIPs) as $cidr) {
@@ -99,12 +104,12 @@ final class SiteAddress
     public static function ipInCidr(string $ip, string $cidr): bool
     {
         [$net, $bits] = str_contains($cidr, '/') ? explode('/', $cidr, 2) : [$cidr, null];
-        $a = @inet_pton($ip);
-        $b = @inet_pton($net);
+        $a            = @inet_pton($ip);
+        $b            = @inet_pton($net);
         if ($a === false || $b === false || strlen($a) !== strlen($b)) {
             return false;
         }
-        $bits = $bits === null ? strlen($a) * 8 : max(0, min(strlen($a) * 8, (int) $bits));
+        $bits  = $bits === null ? strlen($a) * 8 : max(0, min(strlen($a) * 8, (int) $bits));
         $bytes = intdiv($bits, 8);
         if (substr($a, 0, $bytes) !== substr($b, 0, $bytes)) {
             return false;
@@ -118,7 +123,9 @@ final class SiteAddress
         return (ord($a[$bytes]) & $mask) === (ord($b[$bytes]) & $mask);
     }
 
-    /** How the platform is set up, from the container environment (empty for manual installs). */
+    /**
+     * How the platform is set up, from the container environment (empty for manual installs).
+     */
     public static function platform(): array
     {
         $docker = getenv('TICKETHUB_DOCKER') === '1';
@@ -131,7 +138,9 @@ final class SiteAddress
         ];
     }
 
-    /** Snapshot of config + request for check(). */
+    /**
+     * Snapshot of config + request for check().
+     */
     public static function gather(IncomingRequest $request): array
     {
         /** @var App $app */
@@ -163,28 +172,28 @@ final class SiteAddress
      * optional fix — a line to paste somewhere, with where in `fixWhere`.
      *
      * @param array{config: array, request: array} $state
-     * @param array|null                            $cert result of certificate()
+     * @param array|null                           $cert  result of certificate()
      *
      * @return list<array{level: string, title: string, detail: string, fix?: string, fixWhere?: string}>
      */
     public static function check(array $state, ?array $cert = null): array
     {
-        $c       = $state['config'];
-        $r       = $state['request'];
-        $base    = self::parse($c['baseURL']);
-        $prod    = $c['environment'] === 'production';
-        $docker  = ! empty($c['platform']['docker']);
-        $issues  = [];
+        $c        = $state['config'];
+        $r        = $state['request'];
+        $base     = self::parse($c['baseURL']);
+        $prod     = $c['environment'] === 'production';
+        $docker   = ! empty($c['platform']['docker']);
+        $issues   = [];
         $setWhere = $docker ? 'the Docker .env (next to compose.yaml), then `docker compose up -d`' : 'the server shell, in the TicketHub folder';
 
         // 1. Reached on a different address than the configured one.
         $reqAuthority = self::requestAuthority($r['host'], $r['secure']);
         if ($r['host'] !== '' && $reqAuthority !== $base['authority']) {
-            $seen = ($r['secure'] ? 'https' : 'http') . '://' . $reqAuthority . '/';
+            $seen    = ($r['secure'] ? 'https' : 'http') . '://' . $reqAuthority . '/';
             $reqHost = (string) preg_replace('/:\d+$/', '', $reqAuthority);
             // Suggest the https form unless this is plainly a local demo (the
             // command refuses http:// for real hosts anyway).
-            $suggest = $r['secure'] || self::isLocalHost($reqHost) ? $seen : 'https://' . $reqHost . '/';
+            $suggest  = $r['secure'] || self::isLocalHost($reqHost) ? $seen : 'https://' . $reqHost . '/';
             $issues[] = [
                 'level'    => 'warning',
                 'title'    => 'You opened TicketHub at a different address than it is configured for',
@@ -238,9 +247,9 @@ final class SiteAddress
         // 4. Development mode reachable by others.
         if (! $prod && ! self::isLocalHost($base['host'])) {
             $issues[] = [
-                'level'  => 'warning',
-                'title'  => 'Development mode on a shared address',
-                'detail' => 'CI_ENVIRONMENT is "' . $c['environment'] . '": detailed error pages and the debug toolbar are on, HTTPS is not enforced and the demo seeder is allowed. Use production for anything other people reach.',
+                'level'    => 'warning',
+                'title'    => 'Development mode on a shared address',
+                'detail'   => 'CI_ENVIRONMENT is "' . $c['environment'] . '": detailed error pages and the debug toolbar are on, HTTPS is not enforced and the demo seeder is allowed. Use production for anything other people reach.',
                 'fix'      => $docker ? 'CI_ENVIRONMENT=production' : 'CI_ENVIRONMENT = production',
                 'fixWhere' => $docker ? 'the Docker .env (next to compose.yaml), then `docker compose up -d`' : '.env',
             ];
@@ -254,7 +263,9 @@ final class SiteAddress
         return $issues;
     }
 
-    /** @return list<array{level: string, title: string, detail: string}> */
+    /**
+     * @return list<array{level: string, title: string, detail: string}>
+     */
     public static function certIssues(array $cert, string $host, string $tlsMode, ?int $now = null): array
     {
         $now ??= time();
@@ -301,7 +312,9 @@ final class SiteAddress
         return false;
     }
 
-    /** host[:port] as sent, with the default port for the scheme dropped. */
+    /**
+     * host[:port] as sent, with the default port for the scheme dropped.
+     */
     private static function requestAuthority(string $hostHeader, bool $secure): string
     {
         $default = $secure ? '443' : '80';
@@ -343,7 +356,9 @@ final class SiteAddress
         cache()->delete(self::CERT_CACHE_KEY . '_' . md5($base['authority']));
     }
 
-    /** Cached certificate result only — never opens a connection (for the banner). */
+    /**
+     * Cached certificate result only — never opens a connection (for the banner).
+     */
     public static function cachedCertificate(): ?array
     {
         $base = self::parse(config(App::class)->baseURL);
@@ -357,7 +372,7 @@ final class SiteAddress
         $target = $connect . ':' . $port;
         // $verify checks the issuer chain only; whether the name matches is
         // judged separately (certCoversHost) so the two problems are reported apart.
-        $open   = static function (bool $verify) use ($connect, $port, $sni, &$err) {
+        $open = static function (bool $verify) use ($connect, $port, $sni, &$err) {
             $ctx = stream_context_create(['ssl' => [
                 'peer_name'         => $sni,
                 'SNI_enabled'       => true,
@@ -383,6 +398,7 @@ final class SiteAddress
             if ($s === false) {
                 // OpenSSL's own reason ("certificate verify failed") beats "Unable to connect".
                 $err = trim($errstr);
+
                 foreach ($warnings as $w) {
                     if (preg_match('/error:[0-9A-F]+:[^:]*:[^:]*:(.+)$/i', $w, $m) || preg_match('/(certificate verify failed|getaddrinfo.*|Connection refused|timed out)/i', $w, $m)) {
                         $err = trim($m[1]);
@@ -395,7 +411,7 @@ final class SiteAddress
             return [$s, $ctx];
         };
 
-        $err = '';
+        $err       = '';
         [$s, $ctx] = $open(false);
         if ($s === false) {
             return ['target' => $target, 'error' => $err ?: 'connection failed', 'checkedAt' => time()];
@@ -408,6 +424,7 @@ final class SiteAddress
         }
 
         $names = [];
+
         foreach (explode(',', (string) ($x['extensions']['subjectAltName'] ?? '')) as $san) {
             $san = trim($san);
             if (str_starts_with($san, 'DNS:')) {
@@ -420,8 +437,8 @@ final class SiteAddress
             $names[] = (string) $x['subject']['CN'];
         }
 
-        $err = '';
-        [$v] = $open(true);
+        $err     = '';
+        [$v]     = $open(true);
         $trusted = $v !== false;
         if ($v) {
             fclose($v);
@@ -430,19 +447,21 @@ final class SiteAddress
         $issuer = $x['issuer']['O'] ?? $x['issuer']['CN'] ?? '';
 
         return [
-            'target'      => $target,
-            'names'       => $names,
-            'issuer'      => is_array($issuer) ? implode(', ', $issuer) : (string) $issuer,
-            'issuerCN'    => is_array($x['issuer']['CN'] ?? '') ? implode(', ', $x['issuer']['CN']) : (string) ($x['issuer']['CN'] ?? ''),
-            'validFrom'   => (int) $x['validFrom_time_t'],
-            'validTo'     => (int) $x['validTo_time_t'],
-            'trusted'     => $trusted,
-            'trustError'  => $trusted ? '' : $err,
-            'checkedAt'   => time(),
+            'target'     => $target,
+            'names'      => $names,
+            'issuer'     => is_array($issuer) ? implode(', ', $issuer) : (string) $issuer,
+            'issuerCN'   => is_array($x['issuer']['CN'] ?? '') ? implode(', ', $x['issuer']['CN']) : (string) ($x['issuer']['CN'] ?? ''),
+            'validFrom'  => (int) $x['validFrom_time_t'],
+            'validTo'    => (int) $x['validTo_time_t'],
+            'trusted'    => $trusted,
+            'trustError' => $trusted ? '' : $err,
+            'checkedAt'  => time(),
         ];
     }
 
-    /** Addresses operators paste into identity providers and other systems. */
+    /**
+     * Addresses operators paste into identity providers and other systems.
+     */
     public static function callbacks(): array
     {
         return [
