@@ -7,19 +7,35 @@ use App\Libraries\Settings;
 use App\Libraries\TicketIntake;
 
 /**
- * Inbound email webhook — point your mail provider's inbound parse
- * (Mailgun routes, SendGrid inbound parse, Postmark inbound, etc.) here.
- * (Prefer the Graph mailbox poller for Microsoft 365 — Admin → Email settings.)
+ * Inbound email webhook. It accepts ONE format only: TicketHub's own JSON body,
+ * described below. It does not understand any mail provider's native webhook
+ * (Mailgun routes, SendGrid Inbound Parse, Postmark inbound, ...): those post
+ * multipart/form-data or their own JSON shapes, so they need a small relay
+ * (a serverless function or script) that maps their fields onto this format.
+ * (For Microsoft 365, use the Graph mailbox poller instead — Admin → Email settings.)
  *
- * POST /api/inbound-email  with header X-Inbound-Secret: <secret>
- * JSON body: {
- *   "from": "user@example.com" | "Name <user@example.com>", "from_name": "...",
- *   "subject": "...", "text": "...",
- *   "message_id": "<...>", "in_reply_to": "<...>", "references": "<...> <...>",
- *   "headers": { "Auto-Submitted": "...", "Precedence": "...", ... },
- *   "attachments": [{ "name": "log.txt", "content": "<base64>" }]
- * }
- * Everything but from/subject/text is optional.
+ * POST /api/inbound-email
+ *   Header  X-Inbound-Secret: <secret from Admin → Email settings>
+ *   Header  Content-Type: application/json
+ * Body (UTF-8 JSON object):
+ *   "from"        required  "user@example.com" or "Name <user@example.com>"
+ *   "subject"     subject and/or text required; an INC-/SR- code in the subject threads the reply
+ *   "text"        plain-text body (HTML is not read)
+ *   "from_name"   optional  display name, if not already in "from"
+ *   "message_id"  optional  "<...>", used to skip duplicates and for threading
+ *   "in_reply_to" optional  "<...>"
+ *   "references"  optional  "<...> <...>" (string) or a list of ids
+ *   "headers"     optional  object of raw header name => string value. Read:
+ *                           Message-ID / In-Reply-To / References (fallbacks for the
+ *                           fields above), Auto-Submitted / Precedence /
+ *                           X-Auto-Response-Suppress (auto-reply loop guard) and
+ *                           Authentication-Results (mail claiming to be from staff
+ *                           is dropped without a DMARC or aligned DKIM pass).
+ *   "attachments" optional  [{ "name": "log.txt", "content": "<base64>" }, ...]
+ *
+ * Responses: 200 {"ok":true,"ticket":"INC-…","action":…,"attachments":n};
+ * 200 {"ok":false,…} for duplicates and auto-replies (so the sender stops retrying);
+ * 400 bad JSON; 401 bad secret; 403 disabled; 415 form-encoded body; 422 not filed.
  */
 class InboundEmailController extends BaseController
 {
@@ -32,6 +48,14 @@ class InboundEmailController extends BaseController
         $secret = (string) $this->request->getHeaderLine('X-Inbound-Secret');
         if ($secret === '' || ! hash_equals(Settings::get('inbound_email_secret'), $secret)) {
             return $this->response->setStatusCode(401)->setJSON(['error' => 'bad secret']);
+        }
+
+        // Providers' native inbound-parse webhooks post form data; say so plainly
+        // instead of failing later with "empty message".
+        $type = strtolower($this->request->getHeaderLine('Content-Type'));
+        if (str_contains($type, 'multipart/form-data') || str_contains($type, 'application/x-www-form-urlencoded')) {
+            return $this->response->setStatusCode(415)->setJSON(['error' => 'This endpoint accepts only TicketHub\'s JSON format (Content-Type: application/json). '
+                . 'A mail provider\'s inbound-parse webhook needs a relay that converts its fields; see "Inbound email" in the README.']);
         }
 
         try {
@@ -49,11 +73,13 @@ class InboundEmailController extends BaseController
         $stored = [];
         $atts   = static function () use (&$stored, $payload) {
             foreach ((array) ($payload['attachments'] ?? []) as $a) {
-                if (! is_array($a) || empty($a['name']) || empty($a['content'])) {
+                if (! is_array($a) || empty($a['name'])) {
                     continue;
                 }
-                $bytes = base64_decode((string) $a['content'], true);
+                $bytes = base64_decode((string) ($a['content'] ?? ''), true);
                 if ($bytes === false || $bytes === '') {
+                    TicketIntake::refuseAttachment((string) $a['name'], $bytes === '' ? 'empty file' : 'could not be read');
+
                     continue;
                 }
                 if ($s = TicketIntake::storeRawAttachment((string) $a['name'], $bytes)) {

@@ -35,3 +35,6 @@ northgate-service-desk.html linguist-documentation
 .gitignore       export-ignore
 tests/           export-ignore
 phpunit.dist.xml export-ignore
+
+# Vendored libraries are pinned by Subresource Integrity: keep their bytes exact.
+public/assets/vendor/** -text

@@ -173,18 +173,18 @@ abstract class BaseController extends Controller
             if (! $file || ! $file->isValid() || $file->hasMoved()) {
                 continue;
             }
-            $ext = strtolower($file->getClientExtension() ?: $file->guessExtension());
+            $ext      = strtolower($file->getClientExtension() ?: $file->guessExtension());
+            $original = \App\Libraries\UploadName::clean((string) $file->getClientName());
             if (! in_array($ext, $allowed, true)) {
-                $this->toast('Skipped ' . $file->getClientName() . ' — file type not allowed', 'warn');
+                $this->toast('Skipped ' . $original . ' — file type not allowed', 'warn');
 
                 continue;
             }
             if ($file->getSize() > 10 * 1024 * 1024) {
-                $this->toast('Skipped ' . $file->getClientName() . ' — larger than 10 MB', 'warn');
+                $this->toast('Skipped ' . $original . ' — larger than 10 MB', 'warn');
 
                 continue;
             }
-            $original = $file->getClientName();
             $size     = $file->getSize();
             $name     = bin2hex(random_bytes(16)) . '.' . $ext;
             $file->move($dir, $name);
@@ -372,7 +372,11 @@ abstract class BaseController extends Controller
 
         $unread = 0;
         try {
-            $unread = (int) $this->db->table('notifications')->where('user_id', (int) $this->me['id'])->where('read_at', null)->countAllResults();
+            // Kinds the user switched off for In-app don't count towards the badge.
+            $unread = (int) \App\Libraries\NotificationPrefs::excludeMuted(
+                $this->db->table('notifications')->where('user_id', (int) $this->me['id'])->where('read_at', null),
+                (int) $this->me['id'],
+            )->countAllResults();
         } catch (\Throwable $e) {
             // table not migrated yet — the bell just has no badge
         }
@@ -381,10 +385,13 @@ abstract class BaseController extends Controller
         // only when something is newer than this user's last "Mark all read".
         $attention = false;
         if ($unread === 0) {
-            $seen = SearchController::seenMarker((int) $this->me['id']);
-            $attention = $pastDue()->where('res_due >', $seen['at'])->countAllResults() > 0
-                || $this->db->table('changes')->where('state', 'Awaiting approval')->where('id >', $seen['change'])->countAllResults() > 0;
-            if (! $attention) {
+            $seen  = SearchController::seenMarker((int) $this->me['id']);
+            $prefs = \App\Libraries\NotificationPrefs::load((int) $this->me['id']);
+            $attention = (\App\Libraries\NotificationPrefs::inAppAllowed('sla_breach', $prefs)
+                    && $pastDue()->where('res_due >', $seen['at'])->countAllResults() > 0)
+                || (\App\Libraries\NotificationPrefs::inAppAllowed('change_approval', $prefs)
+                    && $this->db->table('changes')->where('state', 'Awaiting approval')->where('id >', $seen['change'])->countAllResults() > 0);
+            if (! $attention && \App\Libraries\NotificationPrefs::inAppAllowed('announcement', $prefs)) {
                 $ann = SearchController::currentAnnouncement($this->db);
                 $attention = $ann !== null && (string) $ann['created_at'] > $seen['at'];
             }
@@ -472,7 +479,7 @@ abstract class BaseController extends Controller
         $first = $this->db->table('ticket_messages')->where('ticket_id', (int) $ticket['id'])->orderBy('id')->limit(1)->get()->getRowArray();
         if ($first) {
             $atts   = json_decode($first['attachments'] ?? '[]', true) ?: [];
-            $atts[] = ['n' => $file->getClientName() ?: $name, 'f' => $name, 's' => $size, 'inline' => 1];
+            $atts[] = ['n' => \App\Libraries\UploadName::clean((string) $file->getClientName(), $name), 'f' => $name, 's' => $size, 'inline' => 1];
             $this->db->table('ticket_messages')->where('id', $first['id'])->update(['attachments' => json_encode($atts)]);
         }
 
