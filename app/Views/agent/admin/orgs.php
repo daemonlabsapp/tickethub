@@ -1,5 +1,5 @@
 <?php
-/** @var array $orgs @var array $orgMembers @var bool $orgsReady @var string $inputCls */
+/** @var array $orgs @var array $orgMembers @var string $inputCls */
 $orgFields = static function (array $o = []) use ($inputCls) {
     return '<div class="grid sm:grid-cols-2 gap-3.5">'
         . '<label class="block"><span class="block text-[12px] font-medium text-ink-500 mb-1.5">' . lang('Common.label.name') . '<span class="text-alert"> *</span></span>'
@@ -19,9 +19,6 @@ $orgFields = static function (array $o = []) use ($inputCls) {
         . '</div>';
 };
 ?>
-<?php if (! $orgsReady): ?>
-<?= th_card('<div class="p-4 text-[13px] text-muted">' . lang('Admin.orgs.migrate', ['<code class="font-mono">php spark migrate</code>']) . '</div>') ?>
-<?php else: ?>
 <?= th_card(
     th_card_head(esc(lang('Admin.orgs.label')), th_btn(esc(lang('Admin.orgs.new')), 'data-modal="addOrg"', 'brand', 'plus'))
     . th_table(th_table_head([[lang('Admin.orgs.col.org'), 'flex-1'], [lang('Admin.orgs.col.domain'), 'w-[200px]'], [lang('Admin.orgs.col.sharing'), 'w-[120px]'], [lang('Admin.orgs.col.members'), 'w-[80px] text-right'], ['', 'w-[70px]']]),
@@ -61,4 +58,3 @@ $orgFields = static function (array $o = []) use ($inputCls) {
   </div>
 </template>
 <?php endforeach ?>
-<?php endif ?>

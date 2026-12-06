@@ -3,7 +3,7 @@
  * Admin → Ticket setup → Categories.
  *
  * @var list<array{id:int,name:string,position:int,active:bool}> $catRows
- * @var bool $catReady @var string $catDefault
+ * @var string $catDefault
  * @var array<string,int> $catTickets @var array<string,int> $catRoutes @var array<string,int> $catTemplates
  * @var string $inputCls
  */
@@ -13,9 +13,6 @@ $postBtn = static fn (string $action, string $label, string $attrs, string $kind
 $activeCount = count(array_filter($catRows, static fn ($r) => $r['active']));
 $last        = count($catRows) - 1;
 ?>
-<?php if (! $catReady): ?>
-<?= th_card('<div class="p-4 text-[13px] text-muted">' . lang('Admin.categories.migrate', ['<code class="font-mono">php spark migrate</code>']) . '</div>') ?>
-<?php else: ?>
 <?= th_card(
     th_card_head(esc(lang('Admin.categories.label')), th_btn(esc(lang('Admin.categories.new')), 'data-modal="addCategory"', 'brand', 'plus'))
     . '<div class="px-4 py-2.5 bg-canvas border-b border-line text-[12px] text-muted">'
@@ -85,4 +82,3 @@ $last        = count($catRows) - 1;
   </form>
 </template>
 <?php endforeach ?>
-<?php endif ?>

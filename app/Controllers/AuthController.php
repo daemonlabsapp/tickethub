@@ -4,7 +4,6 @@ namespace App\Controllers;
 
 use App\Libraries\Audit;
 use App\Libraries\Branding;
-use App\Libraries\Groups;
 use App\Libraries\Ldap;
 use App\Libraries\Oidc;
 use App\Libraries\PasswordFailures;
@@ -14,8 +13,10 @@ use App\Libraries\SsoErrors;
 use App\Libraries\Totp;
 use App\Libraries\Users;
 use CodeIgniter\Exceptions\PageNotFoundException;
+use CodeIgniter\HTTP\Exceptions\HTTPException;
+use Exception;
+use OneLogin\Saml2\Error as SamlError;
 use RuntimeException;
-use Throwable;
 
 class AuthController extends BaseController
 {
@@ -235,7 +236,7 @@ class AuthController extends BaseController
                 'headers' => ['Authorization' => 'Bearer ' . $token['access_token']],
             ]);
             $profile = json_decode((string) $meRes->getBody(), true) ?: [];
-        } catch (Throwable $e) {
+        } catch (HTTPException $e) {
             log_message('error', 'Azure SSO exception: {msg}', ['msg' => $e->getMessage()]);
             $this->session->setFlashdata('error', 'Microsoft sign-in failed: could not reach Microsoft. Check the network and try again.');
 
@@ -250,88 +251,54 @@ class AuthController extends BaseController
             return redirect()->to('/login');
         }
 
-        // Match on the immutable directory object id first; email can be renamed.
-        $user = null;
-        if ($azureOid !== '') {
-            $user = $this->db->table('users')->where('azure_oid', $azureOid)->get()->getRowArray();
-        }
-        if (! $user) {
-            $user = Users::byEmail($email);
-            if ($user && ! empty($user['azure_oid']) && $user['azure_oid'] !== $azureOid) {
-                // Already bound to a different directory object: a second
-                // identity claiming the same mailbox never takes the account over.
-                log_message('warning', 'Azure SSO: {email} is bound to another directory object; refusing to rebind.', ['email' => $email]);
-                Audit::log('sso.rebind_refused', $email, (int) $user['id']);
-                $this->session->setFlashdata('error', 'Microsoft sign-in failed: this account is linked to a different Microsoft identity. Contact an administrator.');
+        // Matched on the immutable directory object id first (an email can be
+        // renamed), bound on first sign-in; see Users::provision().
+        // Entra-specific, on purpose: no domain list (the tenant is pinned
+        // above) and creating accounts is opt-in (azure_autoprovision).
+        $result = Users::provision(
+            'azure',
+            $email,
+            $name,
+            subject: $azureOid,
+            mappedRole: $this->roleFromGroups($claims),
+            mayCreate: Settings::get('azure_autoprovision') === '1',
+        );
 
-                return redirect()->to('/login');
-            }
-            if ($user && empty($user['azure_oid']) && self::isLocalAdministrator($user)) {
-                Audit::log('sso.admin_link_refused', $email, (int) $user['id']);
-                $this->session->setFlashdata('error', 'That email belongs to a local administrator account. Sign in with its email and password instead.');
+        return $this->signInProvisioned($result, 'azure', [
+            Users::REFUSED_CONFLICT   => 'Microsoft sign-in failed: that email conflicts with an existing account. Contact an administrator.',
+            Users::REFUSED_REBIND     => 'Microsoft sign-in failed: this account is linked to a different Microsoft identity. Contact an administrator.',
+            Users::REFUSED_CREATE_OFF => 'Microsoft sign-in failed: no matching account. Ask an administrator to invite you.',
+            Users::REFUSED_INVALID    => 'Microsoft sign-in failed: your account has no email address we can match.',
+        ]);
+    }
 
-                return redirect()->to('/login');
-            }
-            // First successful sign-in binds this account to the directory object.
-            if ($user && $azureOid !== '' && empty($user['azure_oid'])) {
-                $this->db->table('users')->where('id', $user['id'])->update(['azure_oid' => $azureOid]);
-            }
-        }
-
-        $mappedRole = $this->roleFromGroups($claims);
-
-        if (! $user && Users::emailTaken($email)) {
-            // A look-alike of an existing address (accents, case): never link, never duplicate.
-            $this->session->setFlashdata('error', 'Microsoft sign-in failed: that email conflicts with an existing account. Contact an administrator.');
+    /**
+     * The end of every external sign-in: refuse with the provider's wording
+     * when Users::provision() said no, refuse deactivated accounts, otherwise
+     * continue to beginLogin(). The local-administrator refusal reads the
+     * same for every provider.
+     *
+     * @param array{user: ?array, refused: ?string, error: string} $result
+     * @param array<string, string>                                $messages refusal reason => flash message
+     */
+    private function signInProvisioned(array $result, string $provider, array $messages)
+    {
+        $messages += [
+            Users::REFUSED_ADMIN_LINK => 'That email belongs to a local administrator account. Sign in with its email and password instead.',
+        ];
+        $user = $result['user'];
+        if ($user === null) {
+            $this->session->setFlashdata('error', $messages[$result['refused']] ?? 'Sign-in failed. Contact an administrator if this continues.');
 
             return redirect()->to('/login');
         }
-        if (! $user) {
-            if (Settings::get('azure_autoprovision') !== '1') {
-                $this->session->setFlashdata('error', 'Microsoft sign-in failed: no matching account. Ask an administrator to invite you.');
-
-                return redirect()->to('/login');
-            }
-            $now  = date('Y-m-d H:i:s');
-            $role = $mappedRole ?? 'Requester';
-            $this->db->table('users')->insert([
-                'name'          => $name, 'email' => $email,
-                'password_hash' => password_hash(bin2hex(random_bytes(24)), PASSWORD_DEFAULT),
-                'role'          => $role, 'title' => $role === 'Requester' ? 'Employee' : 'Support Analyst',
-                'group_id'      => $role === 'Requester' ? null : Groups::defaultId(),
-                'color'         => ['brand', 'ink', 'violet', 'signal'][random_int(0, 3)],
-                'active'        => 1, 'azure_oid' => $azureOid ?: null,
-                'created_at'    => $now, 'updated_at' => $now,
-            ]);
-            $user = $this->db->table('users')->where('id', $this->db->insertID())->get()->getRowArray();
-            Audit::log('sso.provisioned', $email . ' as ' . $role, (int) $user['id']);
-        } elseif ($mappedRole !== null && $mappedRole !== $user['role']) {
-            // Directory group membership is the source of truth once mapping is on.
-            // Supervisor has no directory equivalent, so it is only ever set by hand.
-            $lastAdmin = $user['role'] === 'Administrator'
-                && $this->db->table('users')->where('role', 'Administrator')->where('active', 1)->countAllResults() <= 1;
-            if ($user['role'] === 'Supervisor' && $mappedRole === 'Agent') {
-                // Keep the manual promotion.
-            } elseif ($lastAdmin) {
-                log_message('warning', 'Azure SSO: refusing to demote the last active Administrator ({email}) via group mapping.', ['email' => $email]);
-            } else {
-                $update = ['role' => $mappedRole, 'updated_at' => date('Y-m-d H:i:s')];
-                if ($mappedRole !== 'Requester' && empty($user['group_id'])) {
-                    $update['group_id'] = Groups::defaultId();
-                }
-                $this->db->table('users')->where('id', $user['id'])->update($update);
-                Audit::log('sso.role_mapped', $email . ' ' . $user['role'] . ' → ' . $mappedRole, (int) $user['id']);
-                $user['role'] = $mappedRole;
-            }
-        }
-
         if (! (int) $user['active']) {
             $this->session->setFlashdata('error', 'This account has been deactivated. Contact an administrator.');
 
             return redirect()->to('/login');
         }
 
-        return $this->beginLogin($user, false, 'azure');
+        return $this->beginLogin($user, false, $provider);
     }
 
     public function attempt()
@@ -370,7 +337,8 @@ class AuthController extends BaseController
         if (Ldap::enabled() && (! $user || ($user['auth_provider'] ?? '') === 'ldap')) {
             try {
                 $entry = Ldap::authenticate($email, $password);
-            } catch (Throwable $e) {
+            } catch (RuntimeException $e) {
+                // Ldap throws only for infrastructure problems (no extension, host down, service bind failed).
                 log_message('error', 'LDAP login error: {msg}', ['msg' => $e->getMessage()]);
                 Audit::log('login.failed', $email . ' (directory unreachable)');
                 $this->session->setFlashdata('error', 'The directory could not be reached. Try again shortly or contact an administrator.');
@@ -489,11 +457,7 @@ class AuthController extends BaseController
             $this->issueRememberCookie((int) $user['id']);
         }
         if (($user['auth_provider'] ?? null) !== $provider) {
-            try {
-                $this->db->table('users')->where('id', $user['id'])->update(['auth_provider' => $provider]);
-            } catch (Throwable $e) {
-                // column not migrated yet
-            }
+            $this->db->table('users')->where('id', $user['id'])->update(['auth_provider' => $provider]);
         }
         Audit::log('login.success', $user['email'] . ' via ' . $provider, (int) $user['id']);
 
@@ -569,12 +533,8 @@ class AuthController extends BaseController
                 // cannot both succeed.
                 $q = $this->db->table('users')->where('id', $user['id']);
                 $last === null ? $q->where('totp_last_step IS NULL', null, false) : $q->where('totp_last_step', $last);
-                if ($this->db->fieldExists('totp_last_step', 'users')) {
-                    $q->update(['totp_last_step' => $step]);
-                    $ok = $this->db->affectedRows() === 1;
-                } else {
-                    $ok = true;
-                }
+                $q->update(['totp_last_step' => $step]);
+                $ok = $this->db->affectedRows() === 1;
             }
         } else {
             $stored = (string) ($user['totp_recovery'] ?? '[]');
@@ -619,107 +579,37 @@ class AuthController extends BaseController
 
             return null;
         }
-        if (! $user) {
-            // The login may have been a sAMAccountName; match the mail attribute too.
-            $user = Users::byEmail($email);
-            if (! $user && Users::emailTaken($email)) {
-                $this->session->setFlashdata('error', 'Directory sign-in failed: that email conflicts with an existing account. Contact an administrator.');
+        // LDAP-specific, on purpose: the directory's name, title, phone and
+        // department are refreshed on every sign-in, and a linked local
+        // account hands its password over to the directory (Users::provision).
+        $result = Users::provision(
+            'ldap',
+            $email,
+            $entry['name'],
+            mappedRole: Ldap::roleFromGroups($entry['groups']),
+            mayCreate: Settings::get('ldap_create_users', '1') === '1',
+            profile: array_filter([
+                'name'  => $entry['name'],
+                'title' => $entry['title'],
+                'phone' => $entry['phone'],
+                'dept'  => $entry['dept'],
+            ], static fn ($v) => $v !== ''),
+            // The account the typed login matched; otherwise the login may have
+            // been a sAMAccountName, and the mail attribute is matched instead.
+            account: $user,
+        );
+        if ($result['user'] === null) {
+            $this->session->setFlashdata('error', match ($result['refused']) {
+                Users::REFUSED_CONFLICT   => 'Directory sign-in failed: that email conflicts with an existing account. Contact an administrator.',
+                Users::REFUSED_ADMIN_LINK => 'That email belongs to a local administrator account. Sign in with its email and password instead.',
+                Users::REFUSED_CREATE_OFF => 'Directory sign-in failed: no matching TicketHub account. Ask an administrator to invite you.',
+                default                   => 'Directory sign-in failed: your directory account has no email address we can use.',
+            });
 
-                return null;
-            }
-            // A local Administrator is the break-glass account: a directory entry
-            // that happens to carry the same mail attribute never converts it.
-            if ($user && ($user['auth_provider'] ?? 'local') !== 'ldap' && $user['role'] === 'Administrator') {
-                Audit::log('ldap.admin_link_refused', $email, (int) $user['id']);
-                $this->session->setFlashdata('error', 'That email belongs to a local administrator account. Sign in with its email and password instead.');
-
-                return null;
-            }
-        }
-        $mappedRole = Ldap::roleFromGroups($entry['groups']);
-        $now        = date('Y-m-d H:i:s');
-        $profile    = array_filter([
-            'name'  => mb_substr($entry['name'], 0, 100),
-            'title' => mb_substr($entry['title'], 0, 100),
-            'phone' => mb_substr($entry['phone'], 0, 40),
-            'dept'  => mb_substr($entry['dept'], 0, 60),
-        ], static fn ($v) => $v !== '');
-
-        if (! $user) {
-            if (Settings::get('ldap_create_users', '1') !== '1') {
-                $this->session->setFlashdata('error', 'Directory sign-in failed: no matching TicketHub account. Ask an administrator to invite you.');
-
-                return null;
-            }
-            $role = $mappedRole ?? 'Requester';
-            $this->db->table('users')->insert($profile + [
-                'name'          => $email, 'email' => $email,
-                'password_hash' => password_hash(bin2hex(random_bytes(24)), PASSWORD_DEFAULT),
-                'role'          => $role, 'title' => $role === 'Requester' ? 'Employee' : 'Support Analyst',
-                'group_id'      => $role === 'Requester' ? null : Groups::defaultId(),
-                'color'         => ['brand', 'ink', 'violet', 'signal'][random_int(0, 3)],
-                'active'        => 1, 'auth_provider' => 'ldap',
-                'created_at'    => $now, 'updated_at' => $now,
-            ]);
-            $user = $this->db->table('users')->where('id', $this->db->insertID())->get()->getRowArray();
-            Audit::log('ldap.provisioned', $email . ' as ' . $role, (int) $user['id']);
-
-            return $user;
+            return null;
         }
 
-        $update = $profile + ['auth_provider' => 'ldap', 'updated_at' => $now];
-        if (($user['auth_provider'] ?? 'local') !== 'ldap') {
-            // From now on the directory decides. The old local password must not
-            // quietly start working again if LDAP is ever switched off, when
-            // whoever was disabled in the directory would get back in with it.
-            $update['password_hash']        = password_hash(bin2hex(random_bytes(24)), PASSWORD_DEFAULT);
-            $update['must_change_password'] = 0;
-            $this->db->table('password_resets')->where('email', $user['email'])->delete();
-            Audit::log('ldap.linked', $user['email'], (int) $user['id']);
-        }
-        $this->applyMappedRole($user, $mappedRole, $update, 'ldap');
-        $this->db->table('users')->where('id', $user['id'])->update($update);
-
-        return $this->db->table('users')->where('id', $user['id'])->get()->getRowArray();
-    }
-
-    /**
-     * A local Administrator is the break-glass account: an identity provider
-     * whose user happens to carry the same email never takes it over (LDAP has
-     * the same rule in provisionDirectoryUser). An admin account that was
-     * created or first linked through SSO is already bound and not affected.
-     */
-    private static function isLocalAdministrator(array $user): bool
-    {
-        return ($user['role'] ?? '') === 'Administrator'
-            && in_array($user['auth_provider'] ?? 'local', ['local', '', null], true);
-    }
-
-    /**
-     * Fold a directory-mapped role into $update, with the same safety rules as
-     * the Entra mapping: Supervisors keep their manual promotion when the
-     * directory says Agent, and the last active Administrator is never demoted.
-     */
-    private function applyMappedRole(array $user, ?string $mappedRole, array &$update, string $source): void
-    {
-        if ($mappedRole === null || $mappedRole === $user['role']) {
-            return;
-        }
-        $lastAdmin = $user['role'] === 'Administrator'
-            && $this->db->table('users')->where('role', 'Administrator')->where('active', 1)->countAllResults() <= 1;
-        if ($user['role'] === 'Supervisor' && $mappedRole === 'Agent') {
-            return;
-        }
-        if ($lastAdmin) {
-            log_message('warning', '{src}: refusing to demote the last active Administrator ({email}) via group mapping.', ['src' => $source, 'email' => $user['email']]);
-
-            return;
-        }
-        $update['role'] = $mappedRole;
-        if ($mappedRole !== 'Requester' && empty($user['group_id'])) {
-            $update['group_id'] = Groups::defaultId();
-        }
-        Audit::log($source . '.role_mapped', $user['email'] . ' ' . $user['role'] . ' → ' . $mappedRole, (int) $user['id']);
+        return $result['user'];
     }
 
     /**
@@ -750,7 +640,15 @@ class AuthController extends BaseController
 
         try {
             return redirect()->to(Oidc::authorizationUrl(site_url('auth/oidc/callback')));
-        } catch (Throwable $e) {
+        } catch (HTTPException $e) {
+            // Network trouble reaching the discovery document: the curl error
+            // (host names, addresses) is for the log, not the sign-in page.
+            log_message('error', 'OIDC start failed: {msg}', ['msg' => $e->getMessage()]);
+            $this->session->setFlashdata('error', 'Single sign-on failed: could not reach the identity provider.');
+
+            return redirect()->to('/login');
+        } catch (RuntimeException $e) {
+            // Oidc's own refusals are worded for the person signing in.
             log_message('error', 'OIDC start failed: {msg}', ['msg' => $e->getMessage()]);
             $this->session->setFlashdata('error', 'Single sign-on failed: ' . $e->getMessage());
 
@@ -778,14 +676,15 @@ class AuthController extends BaseController
                 (string) $this->request->getGet('state'),
                 site_url('auth/oidc/callback'),
             );
+        } catch (HTTPException $e) {
+            // Caught before RuntimeException, its parent: the curl error is for the log only.
+            log_message('error', 'OIDC exception: {msg}', ['msg' => $e->getMessage()]);
+            $this->session->setFlashdata('error', $label . ' failed: could not reach the identity provider.');
+
+            return redirect()->to('/login');
         } catch (RuntimeException $e) {
             log_message('error', 'OIDC callback rejected: {msg}', ['msg' => $e->getMessage()]);
             $this->session->setFlashdata('error', $label . ' failed: ' . $e->getMessage());
-
-            return redirect()->to('/login');
-        } catch (Throwable $e) {
-            log_message('error', 'OIDC exception: {msg}', ['msg' => $e->getMessage()]);
-            $this->session->setFlashdata('error', $label . ' failed: could not reach the identity provider.');
 
             return redirect()->to('/login');
         }
@@ -818,18 +717,17 @@ class AuthController extends BaseController
 
     /**
      * Shared tail of the OIDC and SAML callbacks: find or create the account
-     * for a verified external identity, then hand over to beginLogin().
+     * for a verified external identity (Users::provision: subject binding,
+     * exact email matching, the local-administrator rule, role mapping), then
+     * hand over to beginLogin().
      *
-     * - The provider's own stable id ($subject) is bound on first sign-in;
-     *   a later sign-in with the same email but a different subject is
-     *   refused, so an IdP account that merely claims an address cannot take
-     *   over whoever already owns it.
-     * - Emails are matched exactly (Users::byEmail), never through the
-     *   accent/case-folding column collation; a look-alike is a conflict.
+     * Specific to these two, on purpose:
      * - An optional "<provider>_allowed_domains" list restricts who may sign
      *   in at all (essential when the issuer is a public one like Google).
-     * - $canLinkExisting=false (an unverified email) may create a new account
-     *   but never attaches to an existing one.
+     * - "<provider>_autoprovision" (on by default) decides whether unknown
+     *   people get an account.
+     * - $canLinkExisting=false (the provider did not confirm the email)
+     *   neither attaches to an existing account nor creates one.
      */
     private function ssoSignIn(string $provider, string $subject, string $email, string $name, ?string $mappedRole, string $label, bool $canLinkExisting = true)
     {
@@ -846,88 +744,24 @@ class AuthController extends BaseController
             return redirect()->to('/login');
         }
 
-        $user = Users::byEmail($email);
-        if (! $user && Users::emailTaken($email)) {
-            $this->session->setFlashdata('error', $label . ' failed: that email conflicts with an existing account. Contact an administrator.');
+        $result = Users::provision(
+            $provider,
+            $email,
+            $name,
+            subject: $subject,
+            mappedRole: $mappedRole,
+            emailVerified: $canLinkExisting,
+            mayCreate: Settings::get($provider . '_autoprovision', '1') === '1',
+        );
 
-            return redirect()->to('/login');
-        }
-        $hasColumn = $this->db->fieldExists('sso_subject', 'users');
-
-        if ($user) {
-            $bound = $hasColumn ? (string) ($user['sso_subject'] ?? '') : '';
-            if ($bound !== '' && ! hash_equals($bound, $subject)) {
-                log_message('warning', '{p}: {email} is bound to another identity; refusing sign-in.', ['p' => $provider, 'email' => $email]);
-                Audit::log($provider . '.rebind_refused', $email, (int) $user['id']);
-                $this->session->setFlashdata('error', $label . ' failed: this account is linked to a different identity. Contact an administrator.');
-
-                return redirect()->to('/login');
-            }
-            if ($bound === '' && self::isLocalAdministrator($user)) {
-                Audit::log($provider . '.admin_link_refused', $email, (int) $user['id']);
-                $this->session->setFlashdata('error', 'That email belongs to a local administrator account. Sign in with its email and password instead.');
-
-                return redirect()->to('/login');
-            }
-            if ($bound === '' && ! $canLinkExisting) {
-                $this->session->setFlashdata('error', $label . ' failed: the provider did not confirm your email address, so it cannot be linked to an existing account.');
-
-                return redirect()->to('/login');
-            }
-            $update = [];
-            if ($hasColumn && $bound === '') {
-                $update['sso_subject'] = $subject;
-                Audit::log($provider . '.linked', $email, (int) $user['id']);
-            }
-            $this->applyMappedRole($user, $mappedRole, $update, $provider);
-            if ($update) {
-                $update['updated_at'] = date('Y-m-d H:i:s');
-                $this->db->table('users')->where('id', $user['id'])->update($update);
-                $user = array_merge($user, $update);
-            }
-        } else {
-            // No account yet. An unconfirmed email never creates one either: on a
-            // provider with self-registration, someone could otherwise claim
-            // victim@yourco before the real person exists here, then receive
-            // their email-to-ticket replies. Admins can also turn creation off.
-            if (! $canLinkExisting) {
-                Audit::log($provider . '.provision_unverified', $email);
-                $this->session->setFlashdata('error', $label . ' failed: the provider did not confirm your email address, so no account can be created for it.');
-
-                return redirect()->to('/login');
-            }
-            if (in_array($provider, ['oidc', 'saml'], true) && Settings::get($provider . '_autoprovision', '1') !== '1') {
-                Audit::log($provider . '.provision_disabled', $email);
-                $this->session->setFlashdata('error', $label . ' failed: there is no TicketHub account for ' . $email . '. Ask an administrator to create one.');
-
-                return redirect()->to('/login');
-            }
-            $now  = date('Y-m-d H:i:s');
-            $role = $mappedRole ?? 'Requester';
-            $row  = [
-                'name'          => mb_substr($name, 0, 100), 'email' => $email,
-                'password_hash' => password_hash(bin2hex(random_bytes(24)), PASSWORD_DEFAULT),
-                'role'          => $role, 'title' => $role === 'Requester' ? 'Employee' : 'Support Analyst',
-                'group_id'      => $role === 'Requester' ? null : Groups::defaultId(),
-                'color'         => ['brand', 'ink', 'violet', 'signal'][random_int(0, 3)],
-                'active'        => 1, 'auth_provider' => $provider,
-                'created_at'    => $now, 'updated_at' => $now,
-            ];
-            if ($hasColumn) {
-                $row['sso_subject'] = $subject;
-            }
-            $this->db->table('users')->insert($row);
-            $user = $this->db->table('users')->where('id', $this->db->insertID())->get()->getRowArray();
-            Audit::log($provider . '.provisioned', $email . ' as ' . $role, (int) $user['id']);
-        }
-
-        if (! (int) $user['active']) {
-            $this->session->setFlashdata('error', 'This account has been deactivated. Contact an administrator.');
-
-            return redirect()->to('/login');
-        }
-
-        return $this->beginLogin($user, false, $provider);
+        return $this->signInProvisioned($result, $provider, [
+            Users::REFUSED_CONFLICT          => $label . ' failed: that email conflicts with an existing account. Contact an administrator.',
+            Users::REFUSED_REBIND            => $label . ' failed: this account is linked to a different identity. Contact an administrator.',
+            Users::REFUSED_UNVERIFIED_LINK   => $label . ' failed: the provider did not confirm your email address, so it cannot be linked to an existing account.',
+            Users::REFUSED_UNVERIFIED_CREATE => $label . ' failed: the provider did not confirm your email address, so no account can be created for it.',
+            Users::REFUSED_CREATE_OFF        => $label . ' failed: there is no TicketHub account for ' . $email . '. Ask an administrator to create one.',
+            Users::REFUSED_INVALID           => $label . ' failed: the account details from the provider could not be saved. Contact an administrator.',
+        ]);
     }
 
     // ---------- SAML 2.0 ----------
@@ -954,7 +788,9 @@ class AuthController extends BaseController
             ]);
 
             return redirect()->to($start['url'])->withCookies();
-        } catch (Throwable $e) {
+        } catch (Exception $e) {
+            // The SAML toolkit throws its own Error for unusable settings and a
+            // plain Exception from xmlseclibs when signing the request fails.
             log_message('error', 'SAML start failed: {msg}', ['msg' => $e->getMessage()]);
             $this->session->setFlashdata('error', 'Single sign-on failed: could not build the sign-in request.');
 
@@ -980,7 +816,9 @@ class AuthController extends BaseController
             $this->session->setFlashdata('error', $label . ' failed: ' . $e->getMessage());
 
             return redirect()->to('/login');
-        } catch (Throwable $e) {
+        } catch (SamlError $e) {
+            // Saml::processAcs() turns everything about the response itself into a
+            // RuntimeException; what is left is the toolkit refusing our settings.
             log_message('error', 'SAML exception: {msg}', ['msg' => $e->getMessage()]);
             $this->session->setFlashdata('error', $label . ' failed: could not reach the identity provider.');
 
@@ -1010,7 +848,8 @@ class AuthController extends BaseController
 
         try {
             $xml = Saml::metadataXml();
-        } catch (Throwable $e) {
+        } catch (Exception $e) {
+            // The toolkit's Error (unusable settings) or xmlseclibs' Exception (signing).
             log_message('error', 'SAML metadata generation failed: {msg}', ['msg' => $e->getMessage()]);
 
             return $this->response->setStatusCode(500)->setBody('Could not generate metadata.');

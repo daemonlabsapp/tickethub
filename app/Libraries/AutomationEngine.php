@@ -2,6 +2,7 @@
 
 namespace App\Libraries;
 
+use CodeIgniter\Database\Exceptions\DatabaseException;
 use RuntimeException;
 use Throwable;
 
@@ -82,13 +83,14 @@ class AutomationEngine
                     $this->db->table('automation_runs')->insert([
                         'rule_id' => $rule['id'], 'ticket_id' => $t['id'], 'created_at' => date('Y-m-d H:i:s'),
                     ]);
-                } catch (Throwable $e) {
+                } catch (DatabaseException) {
                     // A concurrent pass got here first; the unique key did its job.
                 }
 
                 try {
                     $this->dispatchWebhooks('Time is reached', (int) $t['id'], $this->watchesSla($rule) ? ['ticket.sla_warning'] : []);
                 } catch (Throwable $e) {
+                    // Deliberately broad: a webhook problem must not stop the time pass.
                     log_message('error', 'Webhook dispatch failed: {msg}', ['msg' => $e->getMessage()]);
                 }
                 $out[] = $t['code'] . ' — "' . $rule['name'] . '": ' . $summary;
@@ -160,6 +162,7 @@ class AutomationEngine
         try {
             $this->dispatchWebhooks($trigger, $ticketId);
         } catch (Throwable $e) {
+            // Deliberately broad: see above.
             log_message('error', 'Webhook dispatch failed: {msg}', ['msg' => $e->getMessage()]);
         }
 
@@ -199,13 +202,10 @@ class AutomationEngine
         $extra = [];
         // An approval decision is known by its link to the approval row
         // (ticket_messages.approval_id), not by the wording of its note.
-        $linked = TicketTransitions::messagesLinkApprovals();
-        $query  = $this->db->table('ticket_messages m')->select('m.*')
-            ->where('m.ticket_id', $ticketId)->where('m.created_at >=', $since)->orderBy('m.id');
-        if ($linked) {
-            $query->select('a.status AS approval_status')->join('ticket_approvals a', 'a.id = m.approval_id', 'left');
-        }
-        $recent = $query->get()->getResultArray();
+        $recent = $this->db->table('ticket_messages m')->select('m.*, a.status AS approval_status')
+            ->join('ticket_approvals a', 'a.id = m.approval_id', 'left')
+            ->where('m.ticket_id', $ticketId)->where('m.created_at >=', $since)->orderBy('m.id')
+            ->get()->getResultArray();
 
         foreach ($recent as $m) {
             $body     = (string) $m['body'];
@@ -281,6 +281,7 @@ class AutomationEngine
                 ? 'webhook delivered (' . $code . ')'
                 : 'webhook rejected (HTTP ' . $code . ')';
         } catch (Throwable $e) {
+            // Deliberately broad: a dead endpoint is reported in the summary, never thrown.
             log_message('error', 'Webhook to {url} failed: {msg}', ['url' => $url, 'msg' => $e->getMessage()]);
 
             return 'webhook failed (' . mb_substr($e->getMessage(), 0, 60) . ')';
@@ -467,7 +468,7 @@ class AutomationEngine
 
                 case 'email_requester':
                     if (! empty($requester['email'])) {
-                        $done[] = Mailer::send($requester['email'], strtr('Update on {{ticket.id}} — {{ticket.subject}}', $vars), strtr($value, $vars))
+                        $done[] = service('mailer')->send($requester['email'], strtr('Update on {{ticket.id}} — {{ticket.subject}}', $vars), strtr($value, $vars))
                             ? 'emailed requester'
                             : 'email to requester NOT sent (mail off or refused)';
                     }
@@ -475,7 +476,7 @@ class AutomationEngine
 
                 case 'email_agent':
                     if (! empty($agent['email'])) {
-                        $done[] = Mailer::send($agent['email'], strtr('{{ticket.id}} needs attention — {{ticket.subject}}', $vars), strtr($value, $vars))
+                        $done[] = service('mailer')->send($agent['email'], strtr('{{ticket.id}} needs attention — {{ticket.subject}}', $vars), strtr($value, $vars))
                             ? 'emailed assignee'
                             : 'email to assignee NOT sent (mail off or refused)';
                     } else {
@@ -503,7 +504,7 @@ class AutomationEngine
                         $sent    = 0;
 
                         foreach ($to as $addr) {
-                            $sent += Mailer::send($addr, $subject, $body) ? 1 : 0;
+                            $sent += service('mailer')->send($addr, $subject, $body) ? 1 : 0;
                         }
                         // Report what actually left. Saying "sent" while SMTP is off
                         // makes the cron log useless for diagnosing silent mail.

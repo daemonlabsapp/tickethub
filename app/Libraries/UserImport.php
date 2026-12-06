@@ -176,12 +176,12 @@ final class UserImport
      *
      * @param callable(string): ?array                          $findUser   the account whose email is exactly this (Users::byEmail)
      * @param callable(string): bool                            $emailTaken true when the address collides under the column collation (Users::emailTaken)
-     * @param array<string, array{id:int, name:string}>|null    $orgs       organizations keyed by mb_strtolower(name); null when the table is missing
+     * @param array<string, array{id:int, name:string}>         $orgs       organizations keyed by mb_strtolower(name)
      * @param array{update_existing?: bool, create_orgs?: bool} $options
      *
      * @return array{rows: list<array>, counts: array<string,int>, new_orgs: list<string>}
      */
-    public static function plan(array $rows, callable $findUser, callable $emailTaken, ?array $orgs, array $options): array
+    public static function plan(array $rows, callable $findUser, callable $emailTaken, array $orgs, array $options): array
     {
         $update  = ! empty($options['update_existing']);
         $mkOrgs  = ! empty($options['create_orgs']);
@@ -202,9 +202,7 @@ final class UserImport
             $orgId   = null;
             if (! $errors && $v['organization'] !== '') {
                 $key = mb_strtolower($v['organization'], 'UTF-8');
-                if ($orgs === null) {
-                    $errors[] = 'Organizations are not set up yet (run the database migrations)';
-                } elseif (isset($orgs[$key])) {
+                if (isset($orgs[$key])) {
                     $orgName = $orgs[$key]['name'];
                     $orgId   = (int) $orgs[$key]['id'];
                 } elseif ($mkOrgs) {

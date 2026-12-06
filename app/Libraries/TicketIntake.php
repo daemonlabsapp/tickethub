@@ -2,6 +2,9 @@
 
 namespace App\Libraries;
 
+use App\Models\TicketModel;
+use CodeIgniter\Database\Exceptions\DatabaseException;
+use DateInvalidTimeZoneException;
 use DateTimeImmutable;
 use DateTimeZone;
 use RuntimeException;
@@ -73,7 +76,7 @@ class TicketIntake
             if (! $held) {
                 log_message('warning', 'TicketIntake: could not obtain the ticket-code lock within 5 s; proceeding unlocked.');
             }
-        } catch (Throwable $e) {
+        } catch (DatabaseException $e) {
             log_message('warning', 'TicketIntake: GET_LOCK unavailable ({msg}); proceeding unlocked.', ['msg' => $e->getMessage()]);
         }
 
@@ -83,7 +86,7 @@ class TicketIntake
             if ($held) {
                 try {
                     $db->query('SELECT RELEASE_LOCK(?)', [self::CODE_LOCK]);
-                } catch (Throwable $e) {
+                } catch (DatabaseException) {
                     // connection gone — the lock died with it
                 }
             }
@@ -99,7 +102,9 @@ class TicketIntake
      */
     private function insertLocked(array $data, ?callable $children = null): array
     {
-        return self::withCodeLock(function () use ($data, $children) {
+        $tickets = new TicketModel();
+
+        return self::withCodeLock(function () use ($data, $children, $tickets) {
             // Ends by returning the ticket or by throwing (the second duplicate too).
             for ($attempt = 0;; $attempt++) {
                 $data['code'] = self::nextTicketCode($data['type']);
@@ -109,8 +114,7 @@ class TicketIntake
                 $this->db->transException(true)->transBegin();
 
                 try {
-                    $this->db->table('tickets')->insert($data);
-                    $data['id'] = (int) $this->db->insertID();
+                    $data['id'] = $tickets->insertChecked($data);
                     if ($children !== null) {
                         $children($data);
                     }
@@ -123,6 +127,7 @@ class TicketIntake
 
                     return $data;
                 } catch (Throwable $e) {
+                    // Whatever failed (a refused row included) is rolled back and rethrown.
                     if ((int) $this->db->transDepth > $depth) {
                         $this->db->transRollback();
                     }
@@ -170,6 +175,7 @@ class TicketIntake
         try {
             db_connect()->table('notifications')->insertBatch($rows);
         } catch (Throwable $e) {
+            // Deliberately broad: a missed bell entry must never break the action it reports.
             log_message('error', 'notifyUsers failed: {msg}', ['msg' => $e->getMessage()]);
         }
     }
@@ -209,14 +215,10 @@ class TicketIntake
      */
     public static function watcherIds(int $ticketId): array
     {
-        try {
-            return array_map('intval', array_column(
-                db_connect()->table('ticket_watchers')->select('user_id')->where('ticket_id', $ticketId)->get()->getResultArray(),
-                'user_id',
-            ));
-        } catch (Throwable $e) {
-            return [];
-        }
+        return array_map('intval', array_column(
+            db_connect()->table('ticket_watchers')->select('user_id')->where('ticket_id', $ticketId)->get()->getResultArray(),
+            'user_id',
+        ));
     }
 
     /**
@@ -254,8 +256,9 @@ class TicketIntake
         $ids    = array_map('intval', array_column($targets, 'id'));
 
         try {
-            Mailer::sendTemplate('Ticket escalated', $t, $requester, $agent, ['to' => $emails, 'message' => $why]);
+            service('mailer')->sendTemplate('Ticket escalated', $t, $requester, $agent, ['to' => $emails, 'message' => $why]);
         } catch (Throwable $e) {
+            // Deliberately broad: a mail failure must never undo the escalation.
             log_message('error', 'Escalation mail failed: {msg}', ['msg' => $e->getMessage()]);
         }
         self::notifyUsers(
@@ -268,11 +271,8 @@ class TicketIntake
             $t['subject'],
         );
 
-        try {
-            (new AutomationEngine())->event('Ticket is updated', (int) $t['id']);
-        } catch (Throwable $e) {
-            log_message('error', 'Automation event failed: {msg}', ['msg' => $e->getMessage()]);
-        }
+        // Never fatal (see fireUpdated()).
+        TicketTransitions::fireUpdated((int) $t['id']);
     }
 
     /**
@@ -383,7 +383,8 @@ class TicketIntake
         $requester = $this->userById((int) $o['requester_id']);
 
         $data = [
-            'subject'      => $o['subject'],
+            // Cut to the column, as the database used to do silently.
+            'subject'      => mb_substr((string) $o['subject'], 0, TicketModel::SUBJECT_MAX),
             'requester_id' => $o['requester_id'],
             'agent_id'     => $agentId,
             'group_id'     => $groupId,
@@ -412,7 +413,7 @@ class TicketIntake
                 'ticket_id' => $t['id'], 'kind' => 'description', 'user_id' => $o['requester_id'],
                 'body'      => $o['body'], 'attachments' => json_encode($o['attachments'] ?? []), 'created_at' => $now,
             ];
-            if (($o['format'] ?? '') === 'markdown' && self::hasMessageFormat()) {
+            if (($o['format'] ?? '') === 'markdown') {
                 $descRow['format'] = 'markdown';
             }
             if (! empty($o['message_id'])) {
@@ -460,11 +461,13 @@ class TicketIntake
         });
 
         try {
-            Mailer::sendTemplate('Ticket created', $data, $requester ?? [], $agentId ? $this->userById($agentId) : null);
+            $mailer = service('mailer');
+            $mailer->sendTemplate('Ticket created', $data, $requester ?? [], $agentId ? $this->userById($agentId) : null);
             if ($agentId && $agentId !== ($this->actorId ?: 0)) {
-                Mailer::sendTemplate('Ticket assigned', $data, $requester ?? [], $this->userById($agentId));
+                $mailer->sendTemplate('Ticket assigned', $data, $requester ?? [], $this->userById($agentId));
             }
         } catch (Throwable $e) {
+            // Deliberately broad: the ticket is stored; a mail failure must not fail the intake.
             log_message('error', 'TicketIntake notify failed: {msg}', ['msg' => $e->getMessage()]);
         }
         if ($agentId) {
@@ -474,6 +477,7 @@ class TicketIntake
         try {
             (new AutomationEngine())->event('Ticket is created', (int) $data['id']);
         } catch (Throwable $e) {
+            // Deliberately broad: automations (and the webhooks after them) must not fail the intake.
             log_message('error', 'Automation event failed: {msg}', ['msg' => $e->getMessage()]);
         }
 
@@ -486,19 +490,18 @@ class TicketIntake
      */
     public static function storeRawAttachment(string $filename, string $bytes): ?array
     {
-        $allowed = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'pdf', 'txt', 'log', 'csv', 'doc', 'docx', 'xls', 'xlsx', 'zip', 'json', 'eml', 'msg'];
-        $ext     = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
-        if (! in_array($ext, $allowed, true)) {
+        $ext = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
+        if (! in_array($ext, Attachments::ALLOWED, true)) {
             self::refuseAttachment($filename, 'file type not allowed');
 
             return null;
         }
-        if (strlen($bytes) > 10 * 1024 * 1024) {
-            self::refuseAttachment($filename, 'larger than 10 MB');
+        if (strlen($bytes) > Attachments::MAX_BYTES) {
+            self::refuseAttachment($filename, 'larger than ' . intdiv(Attachments::MAX_BYTES, 1024 * 1024) . ' MB');
 
             return null;
         }
-        $dir = WRITEPATH . 'uploads/tickets';
+        $dir = Attachments::dir();
         if (! is_dir($dir)) {
             mkdir($dir, 0775, true);
         }
@@ -570,24 +573,7 @@ class TicketIntake
         return mb_strlen($name) > 80 ? mb_substr($name, 0, 79) . '…' : $name;
     }
 
-    // ---------- message format / email hygiene ----------
-
-    /**
-     * Has the ticket_messages.format column been migrated in? Cached per request.
-     */
-    public static function hasMessageFormat(): bool
-    {
-        static $has = null;
-        if ($has === null) {
-            try {
-                $has = db_connect()->fieldExists('format', 'ticket_messages');
-            } catch (Throwable $e) {
-                $has = false;
-            }
-        }
-
-        return $has;
-    }
+    // ---------- email hygiene ----------
 
     /**
      * Cut the quoted history off an email reply: everything from the first
@@ -725,7 +711,7 @@ class TicketIntake
     {
         try {
             $tz = new DateTimeZone($r['tz'] ?: 'UTC');
-        } catch (Throwable $e) {
+        } catch (DateInvalidTimeZoneException) {
             $tz = new DateTimeZone('UTC');
         }
         $from ??= new DateTimeImmutable('now', new DateTimeZone('UTC'));
@@ -769,9 +755,6 @@ class TicketIntake
     public static function runDueRecurring(): array
     {
         $db = db_connect();
-        if (! $db->tableExists('recurring_tickets')) {
-            return [];
-        }
         helper('tickethub');
         $now = date('Y-m-d H:i:s');
         $due = $db->query(
@@ -810,6 +793,7 @@ class TicketIntake
                 ]);
                 $out[] = 'Recurring "' . $tpl['name'] . '" raised ' . $t['code'] . ' (next ' . $next . ' UTC)';
             } catch (Throwable $e) {
+                // Deliberately broad: one schedule that fails must not stop the others.
                 log_message('error', 'Recurring ticket #{id} failed: {msg}', ['id' => $r['id'], 'msg' => $e->getMessage()]);
                 $out[] = 'Recurring "' . $tpl['name'] . '" failed: ' . $e->getMessage();
             }
@@ -959,7 +943,7 @@ class TicketIntake
                 'role'                 => 'Requester', 'active' => 1, 'color' => 'ink',
                 'must_change_password' => 1, 'created_at' => $now, 'updated_at' => $now,
             ]);
-        } catch (Throwable $e) {
+        } catch (DatabaseException $e) {
             log_message('error', 'Could not auto-create requester {from}: {msg}', ['from' => $from, 'msg' => $e->getMessage()]);
 
             return null;
@@ -1078,7 +1062,7 @@ class TicketIntake
             try {
                 $this->db->table('ticket_cc')->where('ticket_id', (int) $t['id'])->where('email', $from)
                     ->where('user_id', null)->update(['user_id' => (int) $user['id']]);
-            } catch (Throwable $e) {
+            } catch (DatabaseException) {
                 // only a convenience link
             }
         }
@@ -1172,19 +1156,17 @@ class TicketIntake
                 // when someone else (an agent, a watcher or a colleague) replies.
                 if ($isAgent || (int) $user['id'] !== (int) $t['requester_id']) {
                     try {
-                        Mailer::sendTemplate('Public reply sent', $fresh, $this->userById((int) $t['requester_id']) ?? [], $user, ['message' => $row['body']]);
+                        service('mailer')->sendTemplate('Public reply sent', $fresh, $this->userById((int) $t['requester_id']) ?? [], $user, ['message' => $row['body']]);
                     } catch (Throwable $e) {
+                        // Deliberately broad: the reply is stored; a mail failure must not lose it.
                         log_message('error', 'Reply-by-email notify failed: {msg}', ['msg' => $e->getMessage()]);
                     }
                 }
                 self::notifyReply($fresh, (int) $user['id'], $user['name']);
             }
 
-            try {
-                (new AutomationEngine())->event('Ticket is updated', (int) $t['id']);
-            } catch (Throwable $e) {
-                log_message('error', 'Automation event failed: {msg}', ['msg' => $e->getMessage()]);
-            }
+            // Never fatal (see fireUpdated()).
+            TicketTransitions::fireUpdated((int) $t['id']);
 
             return ['ok' => true, 'ticket' => $t['code'], 'action' => $kind === 'note' ? 'noted' : 'replied', 'reason' => ''];
         }
@@ -1227,7 +1209,7 @@ class TicketIntake
                     'from_id'    => (int) $t['id'], 'to_id' => (int) $followUpOf['id'], 'kind' => 'related',
                     'created_by' => null, 'created_at' => $now,
                 ]);
-            } catch (Throwable $e) {
+            } catch (DatabaseException) {
                 // already linked — harmless
             }
             $this->db->table('ticket_messages')->insert([

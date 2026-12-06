@@ -6,6 +6,8 @@ use App\Libraries\Audit;
 use App\Libraries\Mailer;
 use App\Libraries\UserImport;
 use App\Libraries\Users;
+use App\Models\OrganizationModel;
+use App\Models\UserModel;
 use CodeIgniter\HTTP\IncomingRequest;
 use RuntimeException;
 use Throwable;
@@ -122,13 +124,12 @@ class ImportController extends AdminBaseController
     // -------------------------------------------------------------- plan
 
     /**
-     * Organizations keyed by lower-cased name, or null before the organizations migration.
+     * Organizations keyed by lower-cased name.
+     *
+     * @return array<string, array{id: int, name: string}>
      */
-    private function orgMap(): ?array
+    private function orgMap(): array
     {
-        if (! $this->db->tableExists('organizations')) {
-            return null;
-        }
         $map = [];
 
         foreach ($this->db->table('organizations')->select('id, name')->get()->getResultArray() as $o) {
@@ -285,7 +286,6 @@ class ImportController extends AdminBaseController
         }
 
         @set_time_limit(0);
-        $now = date('Y-m-d H:i:s');
 
         // Nobody needs to know a new person's first password unless it is emailed
         // to them: they get one shared, never-revealed random secret (one hash per
@@ -294,37 +294,41 @@ class ImportController extends AdminBaseController
         $sealed  = password_hash(bin2hex(random_bytes(32)), PASSWORD_DEFAULT);
         $created = [];
         $orgsNew = 0;
-        $hasOrg  = $this->db->fieldExists('org_id', 'users');
+        $users   = new UserModel();
+        $orgs    = new OrganizationModel();
 
         $this->db->transBegin();
 
         try {
-            $orgIds = [];
-
-            foreach ($this->orgMap() ?? [] as $key => $o) {
-                $orgIds[$key] = $o['id'];
-            }
+            $orgIds = array_map(static fn (array $o): int => $o['id'], $this->orgMap());
 
             foreach ($plan['new_orgs'] as $name) {
-                $this->db->table('organizations')->insert(['name' => $name, 'created_at' => $now, 'updated_at' => $now]);
-                $orgIds[mb_strtolower($name, 'UTF-8')] = (int) $this->db->insertID();
+                $orgId = $orgs->insert(['name' => $name]);
+                if ($orgId === false) {
+                    throw new RuntimeException($name . ': ' . $orgs->firstError());
+                }
+                $orgIds[mb_strtolower($name, 'UTF-8')] = (int) $orgId;
                 $orgsNew++;
             }
-            $org = static fn (?string $name): array => $name !== null && $hasOrg
+            $org = static fn (?string $name): array => $name !== null
                 ? ['org_id' => $orgIds[mb_strtolower($name, 'UTF-8')] ?? null] : [];
 
             foreach ($plan['rows'] as $p) {
                 if ($p['action'] === 'create') {
-                    $this->db->table('users')->insert($p['set'] + [
+                    $id = $users->insert($p['set'] + [
                         'password_hash' => $sealed,
-                        'color'         => $p['set']['role'] === 'Requester' ? ['brand', 'ink', 'violet', 'signal'][random_int(0, 3)] : 'violet',
-                        'active'        => 1, 'must_change_password' => 1, 'created_at' => $now, 'updated_at' => $now,
+                        'color'         => $p['set']['role'] === 'Requester' ? Users::randomColor() : 'violet',
+                        'active'        => 1, 'must_change_password' => 1,
                     ] + $org($p['org']));
-                    $created[] = ['id' => (int) $this->db->insertID(), 'name' => $p['set']['name'], 'email' => $p['set']['email']];
+                    if ($id === false) {
+                        throw new RuntimeException($p['set']['email'] . ': ' . $users->firstError());
+                    }
+                    $created[] = ['id' => (int) $id, 'name' => $p['set']['name'], 'email' => $p['set']['email']];
                 } elseif ($p['action'] === 'update') {
                     $set = array_intersect_key($p['set'], array_flip(UserImport::COLUMNS));
-                    $this->db->table('users')->where('id', (int) $p['user_id'])
-                        ->update($set + ['updated_at' => $now] + $org($p['org']));
+                    if (! $users->update((int) $p['user_id'], $set + $org($p['org']))) {
+                        throw new RuntimeException($p['email'] . ': ' . $users->firstError());
+                    }
                 }
             }
             if ($this->db->transStatus() === false) {
@@ -332,6 +336,8 @@ class ImportController extends AdminBaseController
             }
             $this->db->transCommit();
         } catch (Throwable $e) {
+            // Deliberately broad: whatever fails (a row refused by validation, a
+            // database constraint), the whole import is rolled back.
             $this->db->transRollback();
             log_message('error', 'People import failed: {msg}', ['msg' => $e->getMessage()]);
             $this->toast(lang('Admin.msg.import.failed', [$e->getMessage()]), 'bad');

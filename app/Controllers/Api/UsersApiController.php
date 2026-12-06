@@ -4,6 +4,7 @@ namespace App\Controllers\Api;
 
 use App\Libraries\Audit;
 use App\Libraries\Users;
+use App\Models\UserModel;
 
 /**
  * Users. Agents can read everyone; a requester token sees only itself.
@@ -12,7 +13,7 @@ use App\Libraries\Users;
  */
 class UsersApiController extends ApiController
 {
-    private const ROLES = ['Administrator', 'Supervisor', 'Agent', 'Requester'];
+    private const ROLES = UserModel::ROLES;
 
     public function index()
     {
@@ -31,7 +32,7 @@ class UsersApiController extends ApiController
             }
             $b->where('role', $role);
         }
-        if (($org = $this->request->getGet('org')) !== null && $org !== '' && $this->db->fieldExists('org_id', 'users')) {
+        if (($org = $this->request->getGet('org')) !== null && $org !== '') {
             $b->where('org_id', (int) $org);
         }
         if (($active = $this->request->getGet('active')) !== null && $active !== '') {
@@ -61,34 +62,38 @@ class UsersApiController extends ApiController
             return $this->fail('Invalid JSON body', 400);
         }
         $name  = trim((string) ($in['name'] ?? ''));
-        $email = strtolower(trim((string) ($in['email'] ?? '')));
+        $email = Users::normalize((string) ($in['email'] ?? ''));
         if ($name === '' || $email === '') {
             return $this->fail('name and email are required', 422);
         }
         if (! filter_var($email, FILTER_VALIDATE_EMAIL)) {
             return $this->fail('email is not a valid address', 422);
         }
-        if ($this->db->table('users')->where('email', $email)->countAllResults()) {
+        // Look-alikes count as taken (Users::emailTaken): never a second account for one mailbox.
+        if (Users::emailTaken($email)) {
             return $this->fail('That email is already registered', 422);
         }
-        $now = date('Y-m-d H:i:s');
-        $row = [
-            'name' => mb_substr($name, 0, 100), 'email' => mb_substr($email, 0, 150),
+        $row = UserModel::fit([
+            'name' => $name, 'email' => $email,
             // Unusable until reset: the account exists to own tickets, not to sign in.
-            'password_hash' => password_hash(bin2hex(random_bytes(24)), PASSWORD_DEFAULT),
+            'password_hash' => Users::sealedPassword(),
             'role'          => 'Requester',
-            'title'         => mb_substr(trim((string) ($in['title'] ?? '')), 0, 100) ?: 'Employee',
-            'dept'          => mb_substr(trim((string) ($in['dept'] ?? '')), 0, 60) ?: null,
-            'site'          => mb_substr(trim((string) ($in['site'] ?? '')), 0, 60) ?: null,
-            'phone'         => mb_substr(trim((string) ($in['phone'] ?? '')), 0, 40) ?: null,
-            'color'         => ['brand', 'ink', 'violet', 'signal'][random_int(0, 3)],
-            'active'        => 1, 'must_change_password' => 1, 'created_at' => $now, 'updated_at' => $now,
-        ];
+            'title'         => trim((string) ($in['title'] ?? '')) ?: 'Employee',
+            'dept'          => trim((string) ($in['dept'] ?? '')) ?: null,
+            'site'          => trim((string) ($in['site'] ?? '')) ?: null,
+            'phone'         => trim((string) ($in['phone'] ?? '')) ?: null,
+            'color'         => Users::randomColor(),
+            'active'        => 1, 'must_change_password' => 1,
+        ]);
         if ($err = $this->applyOrg($row, $in)) {
             return $err;
         }
-        $this->db->table('users')->insert($row);
-        $id = (int) $this->db->insertID();
+        $model = new UserModel();
+        $id    = $model->insert($row);
+        if ($id === false) {
+            return $this->fail($model->firstError(), 422);
+        }
+        $id = (int) $id;
         Audit::log('api.user_created', $email);
 
         return $this->ok($this->shape($this->db->table('users')->where('id', $id)->get()->getRowArray()), 201);
@@ -113,7 +118,7 @@ class UsersApiController extends ApiController
 
         $upd = [];
 
-        foreach (['name' => 100, 'title' => 100, 'dept' => 60, 'site' => 60, 'phone' => 40] as $k => $max) {
+        foreach (UserModel::WIDTHS as $k => $max) {
             if (array_key_exists($k, $in)) {
                 $v = mb_substr(trim((string) $in[$k]), 0, $max);
                 if ($k === 'name' && $v === '') {
@@ -138,11 +143,11 @@ class UsersApiController extends ApiController
         }
         if ($this->isAdmin()) {
             if (array_key_exists('email', $in)) {
-                $email = strtolower(trim((string) $in['email']));
+                $email = Users::normalize((string) $in['email']);
                 if (! filter_var($email, FILTER_VALIDATE_EMAIL)) {
                     return $this->fail('email is not a valid address', 422);
                 }
-                if ($this->db->table('users')->where('email', $email)->where('id !=', $id)->countAllResults()) {
+                if (Users::emailTaken($email, $id)) {
                     return $this->fail('That email is already registered', 422);
                 }
                 $upd['email'] = $email;
@@ -177,13 +182,15 @@ class UsersApiController extends ApiController
         if (! $upd) {
             return $this->fail('Nothing to change', 422);
         }
-        $upd['updated_at'] = date('Y-m-d H:i:s');
-        $this->db->table('users')->where('id', $id)->update($upd);
+        $model = new UserModel();
+        if (! $model->update($id, $upd)) {
+            return $this->fail($model->firstError(), 422);
+        }
         if (($upd['active'] ?? null) === 0 && (int) $u['active'] === 1) {
             // Reactivating later must not bring the old sessions or remembered devices back.
             Users::signOutEverywhere($id);
         }
-        Audit::log('api.user_updated', $u['email'] . ' (' . implode(', ', array_keys($upd)) . ')');
+        Audit::log('api.user_updated', $u['email'] . ' (' . implode(', ', [...array_keys($upd), 'updated_at']) . ')');
 
         return $this->ok($this->shape($this->db->table('users')->where('id', $id)->get()->getRowArray()));
     }
@@ -195,9 +202,6 @@ class UsersApiController extends ApiController
     {
         if (! array_key_exists('org_id', $in)) {
             return null;
-        }
-        if (! $this->db->fieldExists('org_id', 'users')) {
-            return $this->fail('Organizations are not available (migration pending)', 422);
         }
         $orgId = $in['org_id'] === null || $in['org_id'] === '' ? null : (int) $in['org_id'];
         if ($orgId && ! $this->db->table('organizations')->where('id', $orgId)->countAllResults()) {
@@ -220,7 +224,7 @@ class UsersApiController extends ApiController
             'site'       => $u['site'],
             'phone'      => $u['phone'],
             'group_id'   => $u['group_id'] ? (int) $u['group_id'] : null,
-            'org_id'     => isset($u['org_id']) && $u['org_id'] ? (int) $u['org_id'] : null,
+            'org_id'     => $u['org_id'] ? (int) $u['org_id'] : null,
             'active'     => (bool) $u['active'],
             'created_at' => $u['created_at'],
             'updated_at' => $u['updated_at'],

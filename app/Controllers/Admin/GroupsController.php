@@ -86,9 +86,7 @@ class GroupsController extends AdminBaseController
      */
     private function groupUses(int $id): array
     {
-        $count = fn (string $table): int => $this->db->tableExists($table) && $this->db->fieldExists('group_id', $table)
-            ? $this->db->table($table)->where('group_id', $id)->countAllResults()
-            : 0;
+        $count  = fn (string $table): int => $this->db->table($table)->where('group_id', $id)->countAllResults();
         $counts = [
             'tickets'   => $count('tickets'),
             'people'    => $count('users'),
