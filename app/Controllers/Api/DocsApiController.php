@@ -1,9 +1,12 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Controllers\Api;
 
 use App\Libraries\Csp;
 use CodeIgniter\Controller;
+use CodeIgniter\HTTP\ResponseInterface;
 
 /**
  * Public: the OpenAPI document and a Swagger UI page that renders it. No auth.
@@ -12,7 +15,7 @@ class DocsApiController extends Controller
 {
     private const SPEC = ROOTPATH . 'docs/api/openapi.json';
 
-    public function spec()
+    public function spec(): ResponseInterface
     {
         if (! is_file(self::SPEC)) {
             return $this->response->setStatusCode(404)->setJSON(['error' => 'openapi.json not found']);
@@ -30,7 +33,7 @@ class DocsApiController extends Controller
             ->setBody(json_encode($spec, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
     }
 
-    public function docs()
+    public function docs(): ResponseInterface
     {
         $specUrl = site_url('api/openapi.json');
         $nonce   = Csp::nonce();

@@ -1,10 +1,13 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Controllers\Admin;
 
 use App\Libraries\Audit;
 use App\Models\OrganizationModel;
 use CodeIgniter\HTTP\IncomingRequest;
+use CodeIgniter\HTTP\RedirectResponse;
 
 /**
  * Admin → Organizations: CRUD plus "claim every user whose email matches the domain".
@@ -73,7 +76,7 @@ class OrgsController extends AdminBaseController
         return (int) $db->affectedRows();
     }
 
-    public function create()
+    public function create(): RedirectResponse
     {
         if (! $data = $this->payload()) {
             return redirect()->to('/app/admin/orgs');
@@ -99,7 +102,7 @@ class OrgsController extends AdminBaseController
         return redirect()->to('/app/admin/orgs');
     }
 
-    public function update(int $id)
+    public function update(int $id): RedirectResponse
     {
         $org = $this->db->table('organizations')->where('id', $id)->get()->getRowArray();
         if (! $org) {
@@ -133,7 +136,7 @@ class OrgsController extends AdminBaseController
         return redirect()->to('/app/admin/orgs');
     }
 
-    public function delete(int $id)
+    public function delete(int $id): RedirectResponse
     {
         $org = $this->db->table('organizations')->where('id', $id)->get()->getRowArray();
         if ($org) {

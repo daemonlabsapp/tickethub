@@ -1,8 +1,11 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Controllers\Admin;
 
 use App\Libraries\Audit;
+use CodeIgniter\HTTP\RedirectResponse;
 
 /**
  * Admin → SLA policies.
@@ -19,7 +22,7 @@ class SlaController extends AdminBaseController
         return ['priority' => array_key_exists($priority, TH_PRIORITY) ? $priority : null];
     }
 
-    public function create()
+    public function create(): RedirectResponse
     {
         $p = $this->request->getPost();
         if (empty($p['name'])) {
@@ -38,7 +41,7 @@ class SlaController extends AdminBaseController
         return redirect()->to('/app/admin/sla');
     }
 
-    public function update(int $id)
+    public function update(int $id): RedirectResponse
     {
         $p = $this->request->getPost();
         if (empty($p['name'])) {
@@ -56,7 +59,7 @@ class SlaController extends AdminBaseController
         return redirect()->to('/app/admin/sla');
     }
 
-    public function delete(int $id)
+    public function delete(int $id): RedirectResponse
     {
         $s = $this->db->table('slas')->where('id', $id)->get()->getRowArray();
         $this->db->table('slas')->where('id', $id)->delete();

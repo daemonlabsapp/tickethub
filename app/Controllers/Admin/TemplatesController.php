@@ -1,11 +1,15 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Controllers\Admin;
 
+use App\Enums\Role;
 use App\Libraries\Audit;
 use App\Libraries\TicketIntake;
 use App\Libraries\TicketValues;
 use CodeIgniter\HTTP\IncomingRequest;
+use CodeIgniter\HTTP\RedirectResponse;
 use DateInvalidTimeZoneException;
 use DateTimeZone;
 
@@ -33,7 +37,7 @@ class TemplatesController extends AdminBaseController
         ];
     }
 
-    private function back()
+    private function back(): RedirectResponse
     {
         return redirect()->to('/app/admin/templates');
     }
@@ -56,7 +60,7 @@ class TemplatesController extends AdminBaseController
             $groupId = null;
         }
         $agentId = (int) ($p['agent_id'] ?? 0) ?: null;
-        if ($agentId && ! $this->db->table('users')->where('id', $agentId)->whereIn('role', ['Administrator', 'Supervisor', 'Agent'])->countAllResults()) {
+        if ($agentId && ! $this->db->table('users')->where('id', $agentId)->whereIn('role', Role::STAFF)->countAllResults()) {
             $agentId = null;
         }
         $tasks = array_values(array_filter(array_map('trim', preg_split('/\r?\n/', (string) ($p['tasks'] ?? '')) ?: []), static fn ($t) => $t !== ''));
@@ -72,7 +76,7 @@ class TemplatesController extends AdminBaseController
         ];
     }
 
-    public function create()
+    public function create(): RedirectResponse
     {
         if ($row = $this->templatePayload()) {
             $row['created_by'] = (int) $this->me['id'];
@@ -85,7 +89,7 @@ class TemplatesController extends AdminBaseController
         return $this->back();
     }
 
-    public function update(int $id)
+    public function update(int $id): RedirectResponse
     {
         if (! $this->db->table('ticket_templates')->where('id', $id)->countAllResults()) {
             return $this->back();
@@ -99,7 +103,7 @@ class TemplatesController extends AdminBaseController
         return $this->back();
     }
 
-    public function delete(int $id)
+    public function delete(int $id): RedirectResponse
     {
         $t = $this->db->table('ticket_templates')->where('id', $id)->get()->getRowArray();
         if ($t) {
@@ -158,7 +162,7 @@ class TemplatesController extends AdminBaseController
         return $row;
     }
 
-    public function createRecurring()
+    public function createRecurring(): RedirectResponse
     {
         if ($row = $this->recurringPayload()) {
             $row['active']     = 1;
@@ -171,7 +175,7 @@ class TemplatesController extends AdminBaseController
         return $this->back();
     }
 
-    public function updateRecurring(int $id)
+    public function updateRecurring(int $id): RedirectResponse
     {
         if (! $this->db->table('recurring_tickets')->where('id', $id)->countAllResults()) {
             return $this->back();
@@ -185,7 +189,7 @@ class TemplatesController extends AdminBaseController
         return $this->back();
     }
 
-    public function toggleRecurring(int $id)
+    public function toggleRecurring(int $id): RedirectResponse
     {
         $r = $this->db->table('recurring_tickets')->where('id', $id)->get()->getRowArray();
         if ($r) {
@@ -202,7 +206,7 @@ class TemplatesController extends AdminBaseController
         return $this->back();
     }
 
-    public function deleteRecurring(int $id)
+    public function deleteRecurring(int $id): RedirectResponse
     {
         $this->db->table('recurring_tickets')->where('id', $id)->delete();
         $this->toast(lang('Admin.msg.templates.scheduleRemoved'), 'warn');

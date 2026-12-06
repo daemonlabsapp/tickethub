@@ -1,11 +1,15 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Controllers\Admin;
 
 use App\Commands\Retention;
+use App\Enums\TicketStatus;
 use App\Libraries\Audit;
 use App\Libraries\Settings;
 use CodeIgniter\HTTP\IncomingRequest;
+use CodeIgniter\HTTP\RedirectResponse;
 use Throwable;
 
 /**
@@ -30,7 +34,7 @@ class DataController extends AdminBaseController
             'retentionPlan'     => $plan,
             'retentionSettings' => Retention::settings(),
             'retentionTotals'   => [
-                'closed'  => (int) $db->table('tickets')->where('status', 'Closed')->countAllResults(),
+                'closed'  => (int) $db->table('tickets')->where('status', TicketStatus::Closed->value)->countAllResults(),
                 'audit'   => (int) $db->table('audit_log')->countAllResults(),
                 'webhook' => (int) $db->table('webhook_deliveries')->countAllResults(),
                 'notif'   => (int) $db->table('notifications')->where('read_at IS NOT NULL', null, false)->countAllResults(),
@@ -38,7 +42,7 @@ class DataController extends AdminBaseController
         ];
     }
 
-    public function save()
+    public function save(): RedirectResponse
     {
         $p    = $this->request->getPost();
         $days = static fn ($v) => (string) max(0, min(3650, (int) $v));

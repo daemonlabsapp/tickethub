@@ -11,7 +11,7 @@ foreach ($results as $r) {
     $u       = $r['u'];
     $isNow   = (int) $u['id'] === $currentId;
     $why     = $r['why'] ? implode(' · ', array_map('esc', $r['why'])) : '';
-    $isAgent = in_array($u['role'], ['Administrator', 'Supervisor', 'Agent'], true);
+    $isAgent = \App\Enums\Role::isStaff($u['role']);
 
     $rows .= '<label class="flex items-center gap-3 p-2.5 rounded-lg border ' . ($isNow ? 'border-brand bg-brand-50' : 'border-line') . ' hover:border-[#CBD1DC] hover:bg-canvas cursor-pointer transition has-checked:border-brand has-checked:bg-brand-50">'
         . '<input type="radio" name="user_id" value="' . (int) $u['id'] . '" ' . ($isNow ? 'checked' : '') . ' class="w-[15px] h-[15px] shrink-0">'

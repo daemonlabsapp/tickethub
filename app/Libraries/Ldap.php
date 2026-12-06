@@ -1,7 +1,10 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Libraries;
 
+use App\Enums\Role;
 use LDAP\Connection;
 use RuntimeException;
 
@@ -43,10 +46,8 @@ class Ldap
 
     /**
      * Open a connection and bind with the service account.
-     *
-     * @return Connection
      */
-    private static function connect()
+    private static function connect(): Connection
     {
         if (! self::available()) {
             throw new RuntimeException('The php-ldap extension is not installed on this server.');
@@ -191,12 +192,12 @@ class Ldap
         }
         $groups = array_map(static fn ($g) => strtolower(trim($g)), $memberOf);
         if ($admin !== '' && in_array($admin, $groups, true)) {
-            return 'Administrator';
+            return Role::Administrator->value;
         }
         if ($agent !== '' && in_array($agent, $groups, true)) {
-            return 'Agent';
+            return Role::Agent->value;
         }
 
-        return 'Requester';
+        return Role::Requester->value;
     }
 }

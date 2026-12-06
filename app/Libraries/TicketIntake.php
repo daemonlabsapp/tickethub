@@ -1,8 +1,13 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Libraries;
 
+use App\Enums\Role;
+use App\Enums\TicketStatus;
 use App\Models\TicketModel;
+use CodeIgniter\Database\BaseConnection;
 use CodeIgniter\Database\Exceptions\DatabaseException;
 use DateInvalidTimeZoneException;
 use DateTimeImmutable;
@@ -21,7 +26,7 @@ class TicketIntake
      */
     public const CODE_LOCK = 'tickethub_code';
 
-    private $db;
+    private BaseConnection $db;
 
     /**
      * Inbound attachments refused since the last takeRefusedAttachments(): [['name' => ..., 'reason' => ...]].
@@ -65,7 +70,7 @@ class TicketIntake
      * key on tickets.code is the last line of defence and insertLocked()
      * retries once on a duplicate.
      */
-    public static function withCodeLock(callable $fn)
+    public static function withCodeLock(callable $fn): mixed
     {
         $db   = db_connect();
         $held = false;
@@ -201,7 +206,7 @@ class TicketIntake
      */
     public static function requesterCanReopen(array $t): bool
     {
-        if (($t['status'] ?? '') !== 'Resolved' || empty($t['resolved_at'])) {
+        if (($t['status'] ?? '') !== TicketStatus::Resolved->value || empty($t['resolved_at'])) {
             return false;
         }
         $days = max(0, (int) Settings::get('inbound_reopen_days', '5'));
@@ -232,7 +237,7 @@ class TicketIntake
 
         return db_connect()->table('users')
             ->where('group_id', $groupId)->where('active', 1)
-            ->whereIn('role', ['Administrator', 'Supervisor'])
+            ->whereIn('role', Role::MANAGERS)
             ->get()->getResultArray();
     }
 
@@ -324,13 +329,13 @@ class TicketIntake
         $rows = $this->db->query(
             'SELECT u.id, (
                  SELECT COUNT(*) FROM tickets t
-                 WHERE t.agent_id = u.id AND t.status IN ("New", "Open", "Pending")
+                 WHERE t.agent_id = u.id AND t.status IN ?
              ) AS load_n
              FROM users u
-             WHERE u.group_id = ? AND u.active = 1 AND u.role IN ("Administrator", "Supervisor", "Agent")
+             WHERE u.group_id = ? AND u.active = 1 AND u.role IN ?
              ORDER BY load_n ASC, u.id ASC
              LIMIT 1',
-            [$groupId],
+            [TicketStatus::OPEN_STATES, $groupId, Role::STAFF],
         )->getRowArray();
 
         return $rows ? (int) $rows['id'] : null;
@@ -388,7 +393,7 @@ class TicketIntake
             'requester_id' => $o['requester_id'],
             'agent_id'     => $agentId,
             'group_id'     => $groupId,
-            'status'       => $o['status'] ?? 'New',
+            'status'       => $o['status'] ?? TicketStatus::New->value,
             'priority'     => $priority,
             'type'         => $type,
             'category'     => $o['category'] ?? TicketValues::defaultCategory(),
@@ -940,7 +945,7 @@ class TicketIntake
                 'name' => mb_substr($name, 0, 100), 'email' => mb_substr($from, 0, 150),
                 // Unusable until reset: the account exists to own tickets, not to sign in.
                 'password_hash'        => password_hash(bin2hex(random_bytes(24)), PASSWORD_DEFAULT),
-                'role'                 => 'Requester', 'active' => 1, 'color' => 'ink',
+                'role'                 => Role::Requester->value, 'active' => 1, 'color' => 'ink',
                 'must_change_password' => 1, 'created_at' => $now, 'updated_at' => $now,
             ]);
         } catch (DatabaseException $e) {
@@ -1005,7 +1010,7 @@ class TicketIntake
         if (! $user) {
             return $skip('skipped', 'unknown or inactive sender ' . $from);
         }
-        $isAgent = in_array($user['role'], ['Administrator', 'Supervisor', 'Agent'], true);
+        $isAgent = Role::isStaff($user['role']);
         $now     = date('Y-m-d H:i:s');
         // Staff powers by email need proof the mail really came from them.
         // An unverified message "from" an agent is not filed at all — neither
@@ -1129,8 +1134,8 @@ class TicketIntake
                 // The requester answering a Pending ticket resumes it; any reply
                 // reopens a finished one (inside the window, checked above); a
                 // staff reply takes a new ticket to Open.
-                if (($t['status'] === 'Pending' && ! $isAgent) || ! th_is_open($t) || ($isAgent && $t['status'] === 'New')) {
-                    $to = 'Open';
+                if (($t['status'] === TicketStatus::Pending->value && ! $isAgent) || ! th_is_open($t) || ($isAgent && $t['status'] === TicketStatus::New->value)) {
+                    $to = TicketStatus::Open->value;
                 }
                 if ($isAgent) {
                     $upd += TicketTransitions::firstResponse($t, $now);
@@ -1141,7 +1146,7 @@ class TicketIntake
             }
             $move = (new TicketTransitions())->change($t, $to, null, [
                 'set'    => $upd, 'now' => $now, 'guard' => false,
-                'note'   => $to === 'Open' && ! th_is_open($t) ? 'Reopened by an email reply from ' . $user['name'] : false,
+                'note'   => $to === TicketStatus::Open->value && ! th_is_open($t) ? 'Reopened by an email reply from ' . $user['name'] : false,
                 'notify' => false, 'automations' => false,
             ]);
             if (! empty($upd['agent_id'])) {

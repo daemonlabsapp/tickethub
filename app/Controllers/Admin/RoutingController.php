@@ -1,9 +1,12 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Controllers\Admin;
 
 use App\Libraries\Audit;
 use App\Libraries\Settings;
+use CodeIgniter\HTTP\RedirectResponse;
 
 /**
  * Admin → Routing: ordered rules that send new tickets to a group (and
@@ -30,7 +33,7 @@ class RoutingController extends AdminBaseController
         ];
     }
 
-    public function create()
+    public function create(): RedirectResponse
     {
         if ($data = $this->payload()) {
             $data['active'] = 1;
@@ -42,7 +45,7 @@ class RoutingController extends AdminBaseController
         return redirect()->to('/app/admin/routing');
     }
 
-    public function update(int $id)
+    public function update(int $id): RedirectResponse
     {
         if ($data = $this->payload()) {
             $this->db->table('routing_rules')->where('id', $id)->update($data);
@@ -53,7 +56,7 @@ class RoutingController extends AdminBaseController
         return redirect()->to('/app/admin/routing');
     }
 
-    public function delete(int $id)
+    public function delete(int $id): RedirectResponse
     {
         $this->db->table('routing_rules')->where('id', $id)->delete();
         Audit::log('admin.route_deleted', (string) $id);
@@ -65,7 +68,7 @@ class RoutingController extends AdminBaseController
     /**
      * The fallback group for tickets no rule matches, and load-balanced auto-assignment.
      */
-    public function saveDefaults()
+    public function saveDefaults(): RedirectResponse
     {
         $gid = (int) $this->request->getPost('default_group_id');
         if ($this->db->table('groups')->where('id', $gid)->countAllResults()) {

@@ -1,12 +1,15 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Controllers;
 
 use App\Libraries\TicketAccess;
+use CodeIgniter\HTTP\ResponseInterface;
 
 class FilesController extends BaseController
 {
-    public function serve(string $stored)
+    public function serve(string $stored): ResponseInterface
     {
         if (! preg_match('/^[a-f0-9]{32}\.[a-z0-9]{2,5}$/', $stored)) {
             return $this->response->setStatusCode(404, 'Not found');

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Controllers\Admin;
 
 use App\Libraries\Audit;
@@ -7,6 +9,7 @@ use App\Libraries\Branding;
 use App\Libraries\Settings;
 use CodeIgniter\HTTP\Files\UploadedFile;
 use CodeIgniter\HTTP\IncomingRequest;
+use CodeIgniter\HTTP\RedirectResponse;
 
 /**
  * Admin → Branding: service name and wording, logo, favicon and brand colour.
@@ -38,7 +41,7 @@ class BrandingController extends AdminBaseController
         ];
     }
 
-    public function save()
+    public function save(): RedirectResponse
     {
         $p = $this->request->getPost();
 
@@ -120,7 +123,7 @@ class BrandingController extends AdminBaseController
     /**
      * Everything back to the stock TicketHub look; stored images are deleted.
      */
-    public function reset()
+    public function reset(): RedirectResponse
     {
         foreach (['brand_logo', 'brand_favicon'] as $key) {
             Branding::deleteImage(Settings::get($key) ?: null);

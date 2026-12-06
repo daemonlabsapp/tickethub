@@ -1,12 +1,16 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Controllers;
 
+use App\Enums\Role;
 use App\Libraries\Audit;
 use App\Libraries\NotificationPrefs;
 use App\Libraries\PasswordFailures;
 use App\Libraries\Settings;
 use App\Libraries\Totp;
+use CodeIgniter\HTTP\RedirectResponse;
 
 class AccountController extends BaseController
 {
@@ -42,7 +46,7 @@ class AccountController extends BaseController
     /**
      * Forced first-run password change (see App\Filters\MustChangePassword).
      */
-    public function newPassword()
+    public function newPassword(): RedirectResponse|string
     {
         if (! $this->me) {
             return redirect()->to('/login');
@@ -54,7 +58,7 @@ class AccountController extends BaseController
         return view('auth/new_password', ['me' => $this->me]);
     }
 
-    public function password()
+    public function password(): RedirectResponse
     {
         $current = (string) $this->request->getPost('current');
         $new     = (string) $this->request->getPost('password');
@@ -126,7 +130,7 @@ class AccountController extends BaseController
             return true;
         }
         if ($policy === 'agents') {
-            return in_array($user['role'] ?? '', ['Administrator', 'Supervisor', 'Agent'], true);
+            return Role::isStaff($user['role'] ?? '');
         }
 
         return false;
@@ -134,7 +138,7 @@ class AccountController extends BaseController
 
     // ---------- two-factor authentication ----------
 
-    public function security()
+    public function security(): string
     {
         $account  = $this->account();
         $enabled  = ! empty($account['totp_enabled_at']);
@@ -165,7 +169,7 @@ class AccountController extends BaseController
     /**
      * Step 1: mint a secret and show the QR. Nothing is saved until a code verifies.
      */
-    public function securityEnrol()
+    public function securityEnrol(): RedirectResponse
     {
         if ($this->twoFactorOn()) {
             $this->toast(lang('Account.toast.alreadyOn'), 'warn');
@@ -180,7 +184,7 @@ class AccountController extends BaseController
     /**
      * Step 2: a correct code from the app proves the secret was captured; enable it.
      */
-    public function securityEnable()
+    public function securityEnable(): RedirectResponse
     {
         $secret = (string) $this->session->get('totp_pending_secret');
         if ($secret === '' || $this->twoFactorOn()) {
@@ -215,7 +219,7 @@ class AccountController extends BaseController
         return redirect()->to('/account/security');
     }
 
-    public function securityRecovery()
+    public function securityRecovery(): RedirectResponse
     {
         if (! $this->twoFactorOn()) {
             return redirect()->to('/account/security');
@@ -232,7 +236,7 @@ class AccountController extends BaseController
         return redirect()->to('/account/security');
     }
 
-    public function securityDisable()
+    public function securityDisable(): RedirectResponse
     {
         if (! $this->twoFactorOn()) {
             return redirect()->to('/account/security');
@@ -289,7 +293,7 @@ class AccountController extends BaseController
 
     // ---------- notification preferences ----------
 
-    public function notifications()
+    public function notifications(): string
     {
         return view('account/notifications', $this->accountShared(lang('Account.notif.title')) + [
             'triggers' => NotificationPrefs::triggers(),
@@ -299,7 +303,7 @@ class AccountController extends BaseController
         ]);
     }
 
-    public function saveNotifications()
+    public function saveNotifications(): RedirectResponse
     {
         $posted = (array) ($this->request->getPost('pref') ?? []);
         $prefs  = [];

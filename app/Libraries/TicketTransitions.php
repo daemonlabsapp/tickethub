@@ -1,8 +1,12 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Libraries;
 
+use App\Enums\TicketStatus;
 use App\Models\TicketModel;
+use CodeIgniter\Database\BaseConnection;
 use InvalidArgumentException;
 use Throwable;
 
@@ -45,9 +49,9 @@ final class TicketTransitions
     /**
      * Statuses that finish a ticket.
      */
-    public const FINISHED = ['Resolved', 'Closed'];
+    public const FINISHED = TicketStatus::FINISHED_STATES;
 
-    private $db;
+    private BaseConnection $db;
 
     public function __construct()
     {
@@ -129,13 +133,13 @@ final class TicketTransitions
     public static function resolvedAt(array $ticket, string $to, string $now): array
     {
         helper('tickethub');
-        if ($to === 'Resolved') {
+        if ($to === TicketStatus::Resolved->value) {
             return ['resolved_at' => $now];
         }
         if (in_array($to, TH_OPEN_STATES, true)) {
             return ['resolved_at' => null];
         }
-        if ($to === 'Closed' && empty($ticket['resolved_at'])) {
+        if ($to === TicketStatus::Closed->value && empty($ticket['resolved_at'])) {
             return ['resolved_at' => $now];
         }
 
@@ -237,7 +241,7 @@ final class TicketTransitions
         $after = [];
 
         $notify = $context['notify'] ?? true;
-        if ($notify === true && $changed && $to === 'Resolved') {
+        if ($notify === true && $changed && $to === TicketStatus::Resolved->value) {
             $notify = ['Status → Resolved', []];
         }
         if (is_array($notify)) {

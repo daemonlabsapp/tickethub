@@ -1,9 +1,12 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Controllers\Admin;
 
 use App\Libraries\Audit;
 use App\Libraries\Settings;
+use CodeIgniter\HTTP\RedirectResponse;
 use DateTimeImmutable;
 use DateTimeZone;
 use Throwable;
@@ -35,7 +38,7 @@ class HoursController extends AdminBaseController
         return json_encode($dates);
     }
 
-    public function create()
+    public function create(): RedirectResponse
     {
         $p = $this->request->getPost();
         if (empty($p['name'])) {
@@ -53,7 +56,7 @@ class HoursController extends AdminBaseController
         return redirect()->to('/app/admin/hours');
     }
 
-    public function update(int $id)
+    public function update(int $id): RedirectResponse
     {
         $p = $this->request->getPost();
         if (empty($p['name'])) {
@@ -71,7 +74,7 @@ class HoursController extends AdminBaseController
         return redirect()->to('/app/admin/hours');
     }
 
-    public function saveLocale()
+    public function saveLocale(): RedirectResponse
     {
         $locale = (string) $this->request->getPost('app_locale');
         if (! in_array($locale, config('App')->supportedLocales, true)) {
@@ -85,7 +88,7 @@ class HoursController extends AdminBaseController
         return redirect()->to('/app/admin/hours');
     }
 
-    public function saveTimezone()
+    public function saveTimezone(): RedirectResponse
     {
         $tz = (string) $this->request->getPost('app_timezone');
 

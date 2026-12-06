@@ -1,11 +1,15 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Controllers\Admin;
 
+use App\Enums\Role;
 use App\Libraries\Audit;
 use App\Libraries\PdqConnect;
 use App\Libraries\Settings;
 use CodeIgniter\HTTP\IncomingRequest;
+use CodeIgniter\HTTP\RedirectResponse;
 
 /**
  * Admin → Integrations: PDQ Connect (asset sync) and the JSON API's tokens.
@@ -28,7 +32,7 @@ class IntegrationsController extends AdminBaseController
 
     // ---------- PDQ Connect ----------
 
-    public function savePdq()
+    public function savePdq(): RedirectResponse
     {
         $p = $this->request->getPost();
         if ($err = th_outbound_url_error((string) ($p['pdq_base_url'] ?? ''))) {
@@ -48,7 +52,7 @@ class IntegrationsController extends AdminBaseController
         return redirect()->to('/app/admin/integrations');
     }
 
-    public function testPdq()
+    public function testPdq(): RedirectResponse
     {
         if (! PdqConnect::configured()) {
             $this->toast(lang('Admin.msg.integrations.pdqNotConfigured'), 'warn');
@@ -62,7 +66,7 @@ class IntegrationsController extends AdminBaseController
         return redirect()->to('/app/admin/integrations');
     }
 
-    public function syncPdq()
+    public function syncPdq(): RedirectResponse
     {
         if (! PdqConnect::configured()) {
             $this->toast(lang('Admin.msg.integrations.pdqNotConfigured'), 'warn');
@@ -78,7 +82,7 @@ class IntegrationsController extends AdminBaseController
 
     // ---------- API tokens ----------
 
-    public function createToken()
+    public function createToken(): RedirectResponse
     {
         $name = trim((string) $this->request->getPost('name'));
         if ($name === '') {
@@ -91,7 +95,7 @@ class IntegrationsController extends AdminBaseController
         // to every call, and the audit trail names them.
         $userId = (int) $this->request->getPost('user_id');
         $actsAs = $this->db->table('users')->where('id', $userId)->where('active', 1)
-            ->whereIn('role', ['Administrator', 'Supervisor', 'Agent'])->get()->getRowArray();
+            ->whereIn('role', Role::STAFF)->get()->getRowArray();
         if (! $actsAs) {
             $this->toast(lang('Admin.msg.api.pickUser'), 'warn');
 
@@ -100,7 +104,7 @@ class IntegrationsController extends AdminBaseController
         // Every call made with the token is recorded as that person's. One
         // administrator must not be able to act, and leave an audit trail, in
         // another administrator's name.
-        if ($actsAs['role'] === 'Administrator' && (int) $actsAs['id'] !== (int) $this->me['id']) {
+        if ($actsAs['role'] === Role::Administrator->value && (int) $actsAs['id'] !== (int) $this->me['id']) {
             $this->toast(lang('Admin.msg.api.noOtherAdmin'), 'warn');
 
             return redirect()->to('/app/admin/integrations');
@@ -134,7 +138,7 @@ class IntegrationsController extends AdminBaseController
         return redirect()->to('/app/admin/integrations');
     }
 
-    public function revokeToken(int $id)
+    public function revokeToken(int $id): RedirectResponse
     {
         $row = $this->db->table('api_tokens')->where('id', $id)->get()->getRowArray();
         if ($row) {

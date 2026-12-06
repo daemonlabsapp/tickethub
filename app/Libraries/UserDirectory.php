@@ -1,7 +1,10 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Libraries;
 
+use App\Enums\Role;
 use CodeIgniter\Database\BaseConnection;
 
 /**
@@ -30,7 +33,7 @@ final class UserDirectory
      */
     public const SELF_COLUMNS = [...self::COLUMNS, 'locale'];
 
-    public const STAFF_ROLES = ['Administrator', 'Supervisor', 'Agent'];
+    public const STAFF_ROLES = Role::STAFF;
 
     /**
      * The profile columns as a select list.
@@ -90,6 +93,6 @@ final class UserDirectory
     public static function requesters(BaseConnection $db): array
     {
         return $db->table('users')->select(self::columns())
-            ->where('role', 'Requester')->orderBy('name')->get()->getResultArray();
+            ->where('role', Role::Requester->value)->orderBy('name')->get()->getResultArray();
     }
 }

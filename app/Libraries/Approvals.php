@@ -1,6 +1,10 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Libraries;
+
+use App\Enums\Role;
 
 /**
  * Who may sign off a service-request approval (ticket_approvals). Supervisors
@@ -10,7 +14,7 @@ namespace App\Libraries;
  */
 final class Approvals
 {
-    public const DECIDER_ROLES = ['Administrator', 'Supervisor'];
+    public const DECIDER_ROLES = Role::MANAGERS;
 
     /**
      * Why $me may not decide $approval on $ticket, or null when they may.

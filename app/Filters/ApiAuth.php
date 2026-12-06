@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Filters;
 
 use App\Libraries\StatelessSession;
@@ -109,7 +111,7 @@ class ApiAuth implements FilterInterface
         }
     }
 
-    private function deny(string $message, int $code)
+    private function deny(string $message, int $code): ResponseInterface
     {
         $response = service('response')
             ->setStatusCode($code)

@@ -128,7 +128,7 @@ $orgSelect = static function (?int $current) use ($orgs) {
                   . '<span role="cell" class="flex items-center gap-2.5 flex-1 min-w-0">' . th_avatar($a, 30)
                   . '<span class="min-w-0"><span class="block text-[13px] font-medium text-ink truncate">' . esc($a['name']) . '</span>'
                   . '<span class="block text-[12px] text-faint truncate">' . esc($a['email']) . '</span></span></span>'
-                  . '<span role="cell" class="w-[130px] text-[13px] ' . ($a['role'] === 'Administrator' ? 'text-brand font-medium' : 'text-muted') . '">' . esc(th_t('Common.role.' . $a['role'], $a['role'])) . '</span>'
+                  . '<span role="cell" class="w-[130px] text-[13px] ' . ($a['role'] === \App\Enums\Role::Administrator->value ? 'text-brand font-medium' : 'text-muted') . '">' . esc(th_t('Common.role.' . $a['role'], $a['role'])) . '</span>'
                   . '<span role="cell" class="w-[160px] text-[13px] text-muted truncate">' . esc($gname) . '</span>'
                   . '<span role="cell" class="w-[70px] text-right font-mono text-[12px] text-muted">' . ($openByAgent[(int) $a['id']] ?? 0) . '</span>'
                   . '<span role="cell" class="w-[96px] flex justify-end">' . th_btn(esc(lang('Common.btn.edit')), 'data-modal="editAgent-' . $a['id'] . '" aria-label="' . esc(lang('Admin.editNamed', [$a['name']]), 'attr') . '"', 'ghost', 'edit') . '</span>'
@@ -676,7 +676,7 @@ $orgSelect = static function (?int $current) use ($orgs) {
             . '<input name="name" required aria-label="' . esc(lang('Admin.api.name'), 'attr') . '" placeholder="' . esc(lang('Admin.api.namePlaceholder'), 'attr') . '" class="flex-1 min-w-[220px] h-8 px-2.5 rounded-lg border border-line text-[13px] placeholder:text-faint focus:border-brand">'
             . '<select name="user_id" required aria-label="' . esc(lang('Admin.api.actsAsLabel'), 'attr') . '" title="' . esc(lang('Admin.api.actsAsTitle'), 'attr') . '" class="h-8 px-2 rounded-lg border border-line bg-white text-[13px] min-w-[180px]">'
             . '<option value="">' . esc(lang('Admin.api.actsAsPick')) . '</option>'
-            . implode('', array_map(static fn ($a) => (int) $a['active'] && ($a['role'] !== 'Administrator' || (int) $a['id'] === (int) $me['id'])
+            . implode('', array_map(static fn ($a) => (int) $a['active'] && ($a['role'] !== \App\Enums\Role::Administrator->value || (int) $a['id'] === (int) $me['id'])
                 ? '<option value="' . (int) $a['id'] . '"' . ((int) $a['id'] === (int) $me['id'] ? ' selected' : '') . '>' . esc($a['name']) . ' · ' . esc(th_t('Common.role.' . $a['role'], $a['role'])) . '</option>'
                 : '', $agents))
             . '</select>'

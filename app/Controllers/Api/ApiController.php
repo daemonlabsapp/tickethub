@@ -1,8 +1,11 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Controllers\Api;
 
 use App\Controllers\BaseController;
+use App\Enums\Role;
 use CodeIgniter\API\ResponseTrait;
 use CodeIgniter\HTTP\Exceptions\HTTPException;
 use CodeIgniter\HTTP\ResponseInterface;
@@ -56,20 +59,16 @@ abstract class ApiController extends BaseController
 
     /**
      * {error: $message} with this status.
-     *
-     * @return ResponseInterface
      */
-    protected function fail(string $message, int $code)
+    protected function fail(string $message, int $code): ResponseInterface
     {
         return $this->respond(['error' => $message], $code);
     }
 
     /**
      * $data as the JSON body with this status.
-     *
-     * @return ResponseInterface
      */
-    protected function ok(array $data, int $code = 200)
+    protected function ok(array $data, int $code = 200): ResponseInterface
     {
         return $this->respond($data, $code);
     }
@@ -90,7 +89,7 @@ abstract class ApiController extends BaseController
      *
      * @param mixed $builder
      */
-    protected function paginate($builder, callable $shape, string $orderBy = 'id', string $dir = 'DESC')
+    protected function paginate($builder, callable $shape, string $orderBy = 'id', string $dir = 'DESC'): ResponseInterface
     {
         [$page, $perPage] = $this->paging();
         $total            = (int) $builder->countAllResults(false);
@@ -114,7 +113,7 @@ abstract class ApiController extends BaseController
 
     protected function canManage(): bool
     {
-        return in_array($this->me['role'] ?? '', ['Administrator', 'Supervisor'], true);
+        return Role::isManager($this->me['role'] ?? '');
     }
 
     protected function pick(?string $value, array $allowed, ?string $fallback): ?string

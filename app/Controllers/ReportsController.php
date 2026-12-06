@@ -1,13 +1,16 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Controllers;
 
 use App\Libraries\ReportRange;
 use App\Libraries\TicketStats;
+use CodeIgniter\HTTP\ResponseInterface;
 
 class ReportsController extends BaseController
 {
-    public function index()
+    public function index(): string
     {
         $m = $this->metrics();
 
@@ -19,7 +22,7 @@ class ReportsController extends BaseController
      * the per-group breakdown. Shares metrics() with index() so an exported
      * number can never disagree with the one on screen.
      */
-    public function export()
+    public function export(): ResponseInterface
     {
         $m = $this->metrics();
 

@@ -1,7 +1,11 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Controllers;
 
+use App\Enums\Role;
+use App\Enums\TicketStatus;
 use App\Libraries\Approvals;
 use App\Libraries\Audit;
 use App\Libraries\ReplyGuard;
@@ -12,6 +16,8 @@ use App\Libraries\TicketTransitions;
 use App\Libraries\TicketValues;
 use App\Models\TicketModel;
 use CodeIgniter\Database\Exceptions\DatabaseException;
+use CodeIgniter\HTTP\RedirectResponse;
+use CodeIgniter\HTTP\ResponseInterface;
 use DateTimeImmutable;
 use Throwable;
 
@@ -51,7 +57,7 @@ class TicketsController extends BaseController
         )->getResultArray();
     }
 
-    public function saveView()
+    public function saveView(): RedirectResponse
     {
         $name = trim((string) $this->request->getPost('name'));
         if ($name === '') {
@@ -83,7 +89,7 @@ class TicketsController extends BaseController
         return redirect()->to('/app/tickets?' . http_build_query($qs));
     }
 
-    public function deleteView(int $id)
+    public function deleteView(int $id): RedirectResponse
     {
         // Own views only — a shared view is still owned by whoever made it.
         $this->db->table('saved_views')->where('id', $id)->where('user_id', (int) $this->me['id'])->delete();
@@ -116,7 +122,7 @@ class TicketsController extends BaseController
             case 'escalated':  $b->whereIn('status', TH_OPEN_STATES)->where('escalated', 1);
                 break;
 
-            case 'closed':     $b->whereIn('status', ['Resolved', 'Closed']);
+            case 'closed':     $b->whereIn('status', TicketStatus::FINISHED_STATES);
                 break;
 
             case 'every':      break;
@@ -133,7 +139,8 @@ class TicketsController extends BaseController
         $me      = (int) $this->me['id'];
         $myGroup = (int) ($this->me['group_id'] ?? 0);
         $now     = $this->db->escape(date('Y-m-d H:i:s'));
-        $open    = "status IN ('New','Open','Pending')";
+        $open    = "status IN ('" . implode("','", TicketStatus::OPEN_STATES) . "')";
+        $closed  = "status IN ('" . implode("','", TicketStatus::FINISHED_STATES) . "')";
         $row     = $this->scopeWhere($this->db->table('tickets'))->select(
             "COALESCE(SUM({$open}),0) AS c_all,
              COALESCE(SUM({$open} AND agent_id = {$me}),0) AS c_mine,
@@ -141,7 +148,7 @@ class TicketsController extends BaseController
              COALESCE(SUM({$open} AND agent_id IS NULL),0) AS c_unassigned,
              COALESCE(SUM({$open} AND res_due <= {$now}),0) AS c_overdue,
              COALESCE(SUM({$open} AND escalated = 1),0) AS c_escalated,
-             COALESCE(SUM(status IN ('Resolved','Closed')),0) AS c_closed,
+             COALESCE(SUM({$closed}),0) AS c_closed,
              COUNT(*) AS c_every",
             false,
         )->get()->getRowArray() ?? [];
@@ -232,7 +239,7 @@ class TicketsController extends BaseController
         return [$list, $view, $this->viewCounts(), $total, $page];
     }
 
-    public function index()
+    public function index(): string
     {
         $perPage                               = 25;
         [$list, $view, $counts, $total, $page] = $this->filtered(true, $perPage);
@@ -264,7 +271,7 @@ class TicketsController extends BaseController
         ]);
     }
 
-    public function export()
+    public function export(): ResponseInterface
     {
         [$list] = $this->filtered(false);
         $users  = $this->users();
@@ -292,7 +299,7 @@ class TicketsController extends BaseController
             ->setBody($csv);
     }
 
-    public function create()
+    public function create(): RedirectResponse
     {
         $p = $this->request->getPost();
         if (empty($p['subject']) || empty($p['body'])) {
@@ -388,7 +395,7 @@ class TicketsController extends BaseController
         return isset($keys[$problem]) ? lang($keys[$problem]) : $problem;
     }
 
-    public function show(string $code)
+    public function show(string $code): RedirectResponse|string
     {
         $t = $this->ticketScoped($code);
         if (! $t) {
@@ -454,7 +461,7 @@ class TicketsController extends BaseController
             'canDecide' => $approval
                 ? Approvals::decisionProblem($this->me, $t, $approval) === null
                 : in_array($this->me['role'] ?? '', Approvals::DECIDER_ROLES, true),
-            'canTemplate'   => in_array($this->me['role'] ?? '', ['Administrator', 'Supervisor'], true),
+            'canTemplate'   => Role::isManager($this->me['role'] ?? ''),
             't'             => $t, 'messages' => $messages, 'tasks' => $tasks,
             'linkedAssets'  => $linkedAssets, 'allAssets' => $allAssets,
             'users'         => $this->users(), 'requesterCount' => $requesterCount,
@@ -472,7 +479,7 @@ class TicketsController extends BaseController
         ]);
     }
 
-    public function message(string $code)
+    public function message(string $code): RedirectResponse
     {
         $t = $this->ticketScoped($code);
         if (! $t) {
@@ -526,14 +533,14 @@ class TicketsController extends BaseController
         $to = $t['status'];
         if ($kind === 'reply') {
             $set += TicketTransitions::firstResponse($t, $now);
-            $to = $t['status'] === 'New' ? 'Open' : $to;
+            $to = $t['status'] === TicketStatus::New->value ? TicketStatus::Open->value : $to;
         }
         $heldOpen  = false;
         $resolving = false;
         if ($this->request->getPost('resolve_on_send')) {
-            $heldOpen  = TicketTransitions::approvalBlocks((int) $t['id'], 'Resolved');
+            $heldOpen  = TicketTransitions::approvalBlocks((int) $t['id'], TicketStatus::Resolved->value);
             $resolving = ! $heldOpen;
-            $to        = $resolving ? 'Resolved' : $to;
+            $to        = $resolving ? TicketStatus::Resolved->value : $to;
         }
         $move = (new TicketTransitions())->change($t, $to, (int) $this->me['id'], [
             'set'  => $set, 'now' => $now, 'guard' => false, 'defer' => true, 'automations' => false,
@@ -584,7 +591,7 @@ class TicketsController extends BaseController
      * page load (flashdata; the composer re-renders it). Uploads already
      * stored for this attempt are removed, since the form cannot carry them back.
      */
-    private function holdReply(string $code, array $stale, array $storedFiles)
+    private function holdReply(string $code, array $stale, array $storedFiles): RedirectResponse
     {
         foreach ($storedFiles as $f) {
             $path = WRITEPATH . 'uploads/tickets/' . basename((string) ($f['f'] ?? ''));
@@ -629,7 +636,7 @@ class TicketsController extends BaseController
      * (or typing) and lists the other agents on the ticket. GET on purpose: a
      * background POST would rotate the CSRF token under the page's forms.
      */
-    public function presence(string $code)
+    public function presence(string $code): ResponseInterface
     {
         $this->response->setHeader('Cache-Control', 'no-store, max-age=0');
         $t = $this->ticketByCode($code);
@@ -644,7 +651,7 @@ class TicketsController extends BaseController
         return $this->response->setJSON(['others' => $others, 'ttl' => ReplyGuard::TTL]);
     }
 
-    public function update(string $code)
+    public function update(string $code): RedirectResponse
     {
         $t = $this->ticketScoped($code);
         if (! $t) {
@@ -786,7 +793,7 @@ class TicketsController extends BaseController
     /**
      * Custom-field values from the editable Details card (inputs cf_{id}).
      */
-    public function fields(string $code)
+    public function fields(string $code): RedirectResponse
     {
         $t = $this->ticketScoped($code);
         if (! $t) {
@@ -800,13 +807,13 @@ class TicketsController extends BaseController
         return redirect()->to('/app/tickets/' . $code);
     }
 
-    public function resolve(string $code)
+    public function resolve(string $code): RedirectResponse
     {
         $t = $this->ticketScoped($code);
         if ($t) {
             $this->db->transStart();
             $t    = $this->lockTicket((int) $t['id']) ?? $t;
-            $move = (new TicketTransitions())->change($t, 'Resolved', (int) $this->me['id'], ['defer' => true]);
+            $move = (new TicketTransitions())->change($t, TicketStatus::Resolved->value, (int) $this->me['id'], ['defer' => true]);
             $this->db->transComplete();
             if ($move['result'] === TicketTransitions::AWAITING_APPROVAL) {
                 $this->toast(lang('Tickets.toast.awaitingApproval'), 'warn');
@@ -820,13 +827,13 @@ class TicketsController extends BaseController
         return redirect()->back();
     }
 
-    public function reopen(string $code)
+    public function reopen(string $code): RedirectResponse
     {
         $t = $this->ticketScoped($code);
         if ($t) {
             $this->db->transStart();
             $t    = $this->lockTicket((int) $t['id']) ?? $t;
-            $move = (new TicketTransitions())->change($t, 'Open', (int) $this->me['id'], ['note' => 'Ticket reopened', 'defer' => true]);
+            $move = (new TicketTransitions())->change($t, TicketStatus::Open->value, (int) $this->me['id'], ['note' => 'Ticket reopened', 'defer' => true]);
             $this->db->transComplete();
             if ($move['result'] === TicketTransitions::REJECTED_REQUEST) {
                 $this->toast(lang('Tickets.toast.rejectedStaysClosed'), 'warn');
@@ -840,7 +847,7 @@ class TicketsController extends BaseController
         return redirect()->back();
     }
 
-    public function escalate(string $code)
+    public function escalate(string $code): RedirectResponse
     {
         $t = $this->ticketScoped($code);
         if ($t) {
@@ -857,7 +864,7 @@ class TicketsController extends BaseController
         return redirect()->back();
     }
 
-    public function delete(string $code)
+    public function delete(string $code): RedirectResponse
     {
         $t = $this->ticketScoped($code);
         if ($t) {
@@ -981,7 +988,7 @@ class TicketsController extends BaseController
      * about the same thing from anyone. Scored so obvious duplicates float up.
      * Returns the modal fragment (used both for the initial list and live search).
      */
-    public function mergeSearch(string $code)
+    public function mergeSearch(string $code): ResponseInterface|string
     {
         $src = $this->ticketScoped($code);
         if (! $src) {
@@ -1069,7 +1076,7 @@ class TicketsController extends BaseController
         ]);
     }
 
-    public function merge(string $code)
+    public function merge(string $code): RedirectResponse
     {
         $src = $this->ticketScoped($code);
         $tgt = $this->ticketScoped((string) $this->request->getPost('target'));
@@ -1099,12 +1106,12 @@ class TicketsController extends BaseController
             ->orderBy('id', 'DESC')->get()->getRowArray();
     }
 
-    public function approveRequest(string $code)
+    public function approveRequest(string $code): RedirectResponse
     {
         return $this->decideRequest($code, 'Approved');
     }
 
-    public function rejectRequest(string $code)
+    public function rejectRequest(string $code): RedirectResponse
     {
         return $this->decideRequest($code, 'Rejected');
     }
@@ -1115,13 +1122,13 @@ class TicketsController extends BaseController
      * "Manager" / "System owner" labels describe who is accountable, but the
      * user model has no reporting line to resolve them to a person.
      */
-    private function decideRequest(string $code, string $decision)
+    private function decideRequest(string $code, string $decision): RedirectResponse
     {
         $t = $this->ticketScoped($code);
         if (! $t) {
             return redirect()->to('/app/tickets');
         }
-        if (! in_array($this->me['role'] ?? '', ['Administrator', 'Supervisor'], true)) {
+        if (! Role::isManager($this->me['role'] ?? '')) {
             $this->toast(lang('Tickets.toast.decideRole'), 'warn');
 
             return redirect()->to('/app/tickets/' . $code);
@@ -1161,7 +1168,7 @@ class TicketsController extends BaseController
             // The clock restarts here: a request should not burn its turnaround
             // sitting in a queue waiting for a signature it never had.
             [$fr, $res] = th_sla_targets($t['priority']);
-            $move       = (new TicketTransitions())->change($t, 'Open', (int) $this->me['id'], [
+            $move       = (new TicketTransitions())->change($t, TicketStatus::Open->value, (int) $this->me['id'], [
                 'set' => [
                     'fr_due'  => date('Y-m-d H:i:s', th_due_at(time(), $fr, (int) $t['group_id'])),
                     'res_due' => date('Y-m-d H:i:s', th_due_at(time(), $res, (int) $t['group_id'])),
@@ -1174,7 +1181,7 @@ class TicketsController extends BaseController
                 'note' => 'Approved by ' . $this->me['name'] . ($note ? ' — ' . $note : '') . '; SLA clock started',
             ] + $context);
         } else {
-            $move = (new TicketTransitions())->change($t, 'Closed', (int) $this->me['id'], [
+            $move = (new TicketTransitions())->change($t, TicketStatus::Closed->value, (int) $this->me['id'], [
                 'set'  => ['resolved_at' => $now],
                 'note' => 'Rejected by ' . $this->me['name'] . ($note ? ' — ' . $note : ''),
             ] + $context);
@@ -1195,7 +1202,7 @@ class TicketsController extends BaseController
         return redirect()->to('/app/tickets/' . $code);
     }
 
-    public function claim(string $code)
+    public function claim(string $code): RedirectResponse
     {
         $t = $this->ticketScoped($code);
         if ($t) {
@@ -1208,7 +1215,7 @@ class TicketsController extends BaseController
         return redirect()->back();
     }
 
-    public function addWatcher(string $code)
+    public function addWatcher(string $code): RedirectResponse
     {
         $t      = $this->ticketScoped($code);
         $userId = (int) $this->request->getPost('user_id');
@@ -1242,7 +1249,7 @@ class TicketsController extends BaseController
         return redirect()->to('/app/tickets/' . $code);
     }
 
-    public function removeWatcher(string $code, int $userId)
+    public function removeWatcher(string $code, int $userId): RedirectResponse
     {
         $t = $this->ticketScoped($code);
         if ($t) {
@@ -1262,7 +1269,7 @@ class TicketsController extends BaseController
      * see; every address is checked (TicketCc::refusal) and the first refusal
      * is said, while the valid ones are still added.
      */
-    public function addCc(string $code)
+    public function addCc(string $code): RedirectResponse
     {
         $t = $this->ticketScoped($code);
         if (! $t) {
@@ -1307,7 +1314,7 @@ class TicketsController extends BaseController
     /**
      * Take an address off the Cc list (address in the POST body, not the URL).
      */
-    public function removeCc(string $code)
+    public function removeCc(string $code): RedirectResponse
     {
         $t = $this->ticketScoped($code);
         if (! $t) {
@@ -1327,7 +1334,7 @@ class TicketsController extends BaseController
      * Log effort against a ticket. Accepts "90", "1h30", "1h 30m" or "45m" —
      * agents record time between other tasks and should not have to convert it.
      */
-    public function logTime(string $code)
+    public function logTime(string $code): RedirectResponse
     {
         $t = $this->ticketScoped($code);
         if (! $t) {
@@ -1359,14 +1366,14 @@ class TicketsController extends BaseController
         return redirect()->to('/app/tickets/' . $code);
     }
 
-    public function deleteTime(string $code, int $entryId)
+    public function deleteTime(string $code, int $entryId): RedirectResponse
     {
         $t = $this->ticketScoped($code);
         if ($t) {
             // Own entries only, unless you supervise — a worklog others can edit
             // is not a worklog anyone can trust.
             $q = $this->db->table('ticket_time_entries')->where('id', $entryId)->where('ticket_id', $t['id']);
-            if (! in_array($this->me['role'] ?? '', ['Administrator', 'Supervisor'], true)) {
+            if (! Role::isManager($this->me['role'] ?? '')) {
                 $q->where('user_id', (int) $this->me['id']);
             }
             $q->delete();
@@ -1409,7 +1416,7 @@ class TicketsController extends BaseController
         return array_values(array_filter($rows, fn ($r) => $this->canSeeTicket($r)));
     }
 
-    public function linkTicket(string $code)
+    public function linkTicket(string $code): RedirectResponse
     {
         $t = $this->ticketScoped($code);
         if (! $t) {
@@ -1452,7 +1459,7 @@ class TicketsController extends BaseController
         return redirect()->to('/app/tickets/' . $code);
     }
 
-    public function unlinkTicket(string $code, int $linkId)
+    public function unlinkTicket(string $code, int $linkId): RedirectResponse
     {
         $t = $this->ticketScoped($code);
         if ($t) {
@@ -1474,7 +1481,7 @@ class TicketsController extends BaseController
         return redirect()->to('/app/tickets/' . $code);
     }
 
-    public function addTask(string $code)
+    public function addTask(string $code): RedirectResponse
     {
         $t     = $this->ticketScoped($code);
         $title = trim((string) $this->request->getPost('title'));
@@ -1497,7 +1504,7 @@ class TicketsController extends BaseController
         return redirect()->to('/app/tickets/' . $code);
     }
 
-    public function toggleTask(string $code, int $taskId)
+    public function toggleTask(string $code, int $taskId): RedirectResponse
     {
         $t = $this->ticketScoped($code);
         if ($t) {
@@ -1512,7 +1519,7 @@ class TicketsController extends BaseController
         return redirect()->to('/app/tickets/' . $code);
     }
 
-    public function deleteTask(string $code, int $taskId)
+    public function deleteTask(string $code, int $taskId): RedirectResponse
     {
         $t = $this->ticketScoped($code);
         if ($t) {
@@ -1535,7 +1542,7 @@ class TicketsController extends BaseController
         return preg_replace('/\s+/', '-', strtolower(trim((string) $raw)));
     }
 
-    public function addTag(string $code)
+    public function addTag(string $code): RedirectResponse
     {
         $t   = $this->ticketScoped($code);
         $tag = self::tagFromPost($this->request->getPost('tag'));
@@ -1553,7 +1560,7 @@ class TicketsController extends BaseController
         return redirect()->to('/app/tickets/' . $code);
     }
 
-    public function removeTag(string $code)
+    public function removeTag(string $code): RedirectResponse
     {
         $t   = $this->ticketScoped($code);
         $tag = self::tagFromPost($this->request->getPost('tag'));
@@ -1573,7 +1580,7 @@ class TicketsController extends BaseController
         return redirect()->to('/app/tickets/' . $code);
     }
 
-    public function linkAsset(string $code)
+    public function linkAsset(string $code): RedirectResponse
     {
         $t       = $this->ticketScoped($code);
         $assetId = (int) $this->request->getPost('asset_id');
@@ -1590,7 +1597,7 @@ class TicketsController extends BaseController
         return redirect()->to('/app/tickets/' . $code);
     }
 
-    public function bulk()
+    public function bulk(): RedirectResponse
     {
         $ids    = array_map('intval', (array) $this->request->getPost('ids'));
         $action = (string) $this->request->getPost('action');
@@ -1751,7 +1758,7 @@ class TicketsController extends BaseController
     /**
      * POST app/tickets/preview — rendered HTML for the editor's Preview tab.
      */
-    public function preview()
+    public function preview(): ResponseInterface
     {
         return $this->markdownPreview();
     }
@@ -1759,7 +1766,7 @@ class TicketsController extends BaseController
     /**
      * POST app/tickets/(code)/inline-image — a pasted/dropped image, as JSON {url}.
      */
-    public function inlineImage(string $code)
+    public function inlineImage(string $code): ResponseInterface
     {
         $t = $this->ticketByCode($code);
         if (! $t || ! $this->canSeeTicket($t)) {
@@ -1776,7 +1783,7 @@ class TicketsController extends BaseController
     /**
      * GET app/canned.json — responses this agent may insert, for the picker.
      */
-    public function cannedJson()
+    public function cannedJson(): ResponseInterface
     {
         $me   = (int) $this->me['id'];
         $rows = array_map(static fn ($c) => [
@@ -1791,7 +1798,7 @@ class TicketsController extends BaseController
     /**
      * POST app/canned — "Save as response": a personal canned response from the reply box.
      */
-    public function cannedCreate()
+    public function cannedCreate(): RedirectResponse
     {
         $title = trim((string) $this->request->getPost('title'));
         $body  = trim((string) $this->request->getPost('body'));
@@ -1817,7 +1824,7 @@ class TicketsController extends BaseController
     /**
      * POST app/canned/(id)/delete — own personal responses only.
      */
-    public function cannedDelete(int $id)
+    public function cannedDelete(int $id): RedirectResponse
     {
         $this->db->table('canned_responses')->where('id', $id)->where('scope', 'personal')->where('owner_id', (int) $this->me['id'])->delete();
         $ok = $this->db->affectedRows() > 0;
@@ -1829,13 +1836,13 @@ class TicketsController extends BaseController
     /**
      * POST app/tickets/(code)/save-template — turn this ticket into a reusable template (Supervisor+).
      */
-    public function saveAsTemplate(string $code)
+    public function saveAsTemplate(string $code): RedirectResponse
     {
         $t = $this->ticketScoped($code);
         if (! $t) {
             return redirect()->to('/app/tickets');
         }
-        if (! in_array($this->me['role'] ?? '', ['Administrator', 'Supervisor'], true)) {
+        if (! Role::isManager($this->me['role'] ?? '')) {
             $this->toast(lang('Tickets.toast.templateRole'), 'warn');
 
             return redirect()->to('/app/tickets/' . $code);
