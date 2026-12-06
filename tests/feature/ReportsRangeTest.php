@@ -47,7 +47,7 @@ final class ReportsRangeTest extends FeatureTestCase
         $result = $this->withSession($this->sessionFor(1))->get(self::WINDOW);
 
         $result->assertOK();
-        $body = $result->getBody();
+        $body = $result->response()->getBody();
         $this->assertStringContainsString('1 March to 31 March 2025', $body);
         $this->assertStringContainsString('name="from" type="date"', $body);
         $this->assertStringContainsString('value="2025-03-01"', $body);
@@ -73,7 +73,7 @@ final class ReportsRangeTest extends FeatureTestCase
         $result = $this->withSession($this->sessionFor(1))->get('app/reports?range=custom&from=2025-03-01&to=2025-04-30');
 
         $result->assertOK();
-        $body = $result->getBody();
+        $body = $result->response()->getBody();
         $this->assertStringContainsString($this->legend(self::INSIDE), $body);
         $this->assertStringContainsString($this->legend(self::OUTSIDE), $body);
         $this->assertStringContainsString('Raised and resolved per week', $body);
@@ -84,7 +84,7 @@ final class ReportsRangeTest extends FeatureTestCase
         $result = $this->withSession($this->sessionFor(1))->get('app/reports?range=custom&from=2025-03-31&to=2025-03-01');
 
         $result->assertOK();
-        $body = $result->getBody();
+        $body = $result->response()->getBody();
         $this->assertStringContainsString('after the To date', $body);
         $this->assertStringContainsString('Last 30 days ·', $body);
         $this->assertStringNotContainsString($this->legend(self::INSIDE), $body);
@@ -97,7 +97,7 @@ final class ReportsRangeTest extends FeatureTestCase
         $result = $this->withSession($this->sessionFor(1))->get('app/reports?range=365');
 
         $result->assertOK();
-        $body = $result->getBody();
+        $body = $result->response()->getBody();
         $this->assertStringContainsString('Last 12 months ·', $body);
         $this->assertStringNotContainsString('name="from"', $body);
         $this->assertStringContainsString('Raised and resolved per month', $body);
@@ -108,7 +108,7 @@ final class ReportsRangeTest extends FeatureTestCase
         $result = $this->withSession($this->sessionFor(1))->get('app/reports/export?range=custom&from=2025-03-01&to=2025-03-31');
 
         $result->assertOK();
-        $body = $result->getBody();
+        $body = $result->response()->getBody();
         $this->assertStringContainsString('2025-03-01 to 2025-03-31', $body);
         $this->assertStringContainsString(self::INSIDE, $body);
         $this->assertStringNotContainsString(self::OUTSIDE, $body);

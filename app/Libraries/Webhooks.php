@@ -230,11 +230,18 @@ class Webhooks
      */
     private static function claim(array $delivery): bool
     {
-        $db = db_connect();
+        $db    = db_connect();
+        $until = self::leaseUntil();
+        // MariaDB counts a row as changed only when a value differs. Two claims
+        // in the same second would write the same lease, and the second would
+        // look like a lost race, so move the new lease one second on.
+        if ($until === ($delivery['next_attempt_at'] ?? null)) {
+            $until = date('Y-m-d H:i:s', strtotime($until) + 1);
+        }
         $db->table('webhook_deliveries')
             ->where('id', (int) $delivery['id'])
             ->where('next_attempt_at', $delivery['next_attempt_at'] ?? null)
-            ->update(['next_attempt_at' => self::leaseUntil()]);
+            ->update(['next_attempt_at' => $until]);
 
         return $db->affectedRows() === 1;
     }
