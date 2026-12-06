@@ -31,7 +31,9 @@ final class SiteAddressTest extends CIUnitTestCase
         parent::tearDown();
     }
 
-    /** What CodeIgniter itself reads back from a file. */
+    /**
+     * What CodeIgniter itself reads back from a file.
+     */
     private function parseWithCodeIgniter(string $contents): array
     {
         file_put_contents($this->dir . '/.env', $contents);
@@ -48,44 +50,50 @@ final class SiteAddressTest extends CIUnitTestCase
     public function testEnvFileValuesRoundTripThroughCodeIgniter(): void
     {
         $values = [
-            'app.baseURL'              => 'https://helpdesk.example.com/',
+            'app.baseURL'               => 'https://helpdesk.example.com/',
             'database.default.password' => 'p@ss "quoted" \\ back\\slash # not a comment',
-            'single'                   => "it's",
-            'spaces'                   => 'two words',
-            'empty'                    => '',
-            'proxies'                  => '10.0.0.0/8,fc00::/7',
-            'key'                      => 'hex2bin:00ff',
+            'single'                    => "it's",
+            'spaces'                    => 'two words',
+            'empty'                     => '',
+            'proxies'                   => '10.0.0.0/8,fc00::/7',
+            'key'                       => 'hex2bin:00ff',
         ];
         $env = EnvFile::open($this->dir . '/.env');
+
         foreach ($values as $k => $v) {
             $env->set($k, $v);
         }
         $env->save();
 
         $read = $this->parseWithCodeIgniter((string) file_get_contents($this->dir . '/.env'));
+
         foreach ($values as $k => $v) {
             $this->assertSame($v, $read[$k] ?? null, $k);
             $this->assertSame($v, EnvFile::open($this->dir . '/.env')->get($k), $k . ' via EnvFile::get');
         }
     }
 
-    /** A line break inside a value would end the line and smuggle in settings of its own. */
+    /**
+     * A line break inside a value would end the line and smuggle in settings of its own.
+     */
     public function testEnvFileRefusesValuesThatWouldAddLines(): void
     {
         $env = EnvFile::open($this->dir . '/.env');
+
         foreach (["db\nencryption.key = hex2bin:00", "x\r\napp.baseURL = https://evil.example/", "nul\0byte"] as $bad) {
             try {
                 $env->set('database.default.password', $bad);
                 $this->fail('accepted ' . json_encode($bad));
-            } catch (\InvalidArgumentException) {
+            } catch (InvalidArgumentException) {
                 $this->assertNull($env->get('database.default.password'));
             }
         }
+
         foreach (['bad key', "k\n", '=x', ''] as $badKey) {
             try {
                 $env->set($badKey, 'v');
                 $this->fail('accepted key ' . json_encode($badKey));
-            } catch (\InvalidArgumentException) {
+            } catch (InvalidArgumentException) {
                 $this->addToAssertionCount(1);
             }
         }
@@ -101,7 +109,7 @@ final class SiteAddressTest extends CIUnitTestCase
 
         $this->assertSame(
             "# my notes\nCI_ENVIRONMENT = production\n\n# app.baseURL = 'http://old/'\napp.baseURL = https://new.example/\ncustom.thing = keep-me\n\n# APP\napp.proxyIPs = 10.0.0.5/32\n",
-            file_get_contents($path)
+            file_get_contents($path),
         );
         EnvFile::open($path)->remove('custom.thing')->save();
         $this->assertStringNotContainsString('custom.thing', (string) file_get_contents($path));
@@ -112,7 +120,7 @@ final class SiteAddressTest extends CIUnitTestCase
     {
         $this->assertSame(
             ['10.0.0.0/8' => 'X-Forwarded-For', '172.16.0.0/12' => 'X-Forwarded-For', 'fc00::/7' => 'X-Forwarded-For'],
-            App::parseProxyIPs('10.0.0.0/8, 172.16.0.0/12,fc00::/7')
+            App::parseProxyIPs('10.0.0.0/8, 172.16.0.0/12,fc00::/7'),
         );
         $this->assertSame(['10.0.0.5/32' => 'X-Real-IP', 'fd00::beef' => 'X-Forwarded-For'], App::parseProxyIPs('10.0.0.5/32:X-Real-IP fd00::beef'));
         $this->assertSame([], App::parseProxyIPs('  '));
@@ -124,6 +132,7 @@ final class SiteAddressTest extends CIUnitTestCase
         $this->assertSame('https://helpdesk.example.com/', SiteAddress::normalise('HTTPS://Helpdesk.Example.com'));
         $this->assertSame('https://example.com:8443/desk/', SiteAddress::normalise('https://example.com:8443/desk'));
         $this->assertSame('http://localhost/', SiteAddress::normalise('http://localhost'));
+
         foreach (['ftp://x.com', 'https://', 'https://x.com/?a=1', 'https://u:p@x.com', 'https://bad_host.com', ''] as $bad) {
             try {
                 SiteAddress::normalise($bad);
@@ -148,7 +157,7 @@ final class SiteAddressTest extends CIUnitTestCase
     {
         return [
             'config' => $config + [
-                'baseURL' => 'https://desk.example.com/', 'forceHttps' => true, 'proxyIPs' => [],
+                'baseURL'     => 'https://desk.example.com/', 'forceHttps' => true, 'proxyIPs' => [],
                 'environment' => 'production', 'platform' => ['docker' => false, 'domain' => '', 'tls' => '', 'provider' => ''],
             ],
             'request' => $request + [
@@ -191,7 +200,7 @@ final class SiteAddressTest extends CIUnitTestCase
     {
         $this->assertSame(
             ['info: Running as a local demo over plain http'],
-            $this->titles(SiteAddress::check($this->state(['baseURL' => 'http://localhost/', 'forceHttps' => false], ['secure' => false, 'host' => 'localhost'])))
+            $this->titles(SiteAddress::check($this->state(['baseURL' => 'http://localhost/', 'forceHttps' => false], ['secure' => false, 'host' => 'localhost']))),
         );
         $lan = SiteAddress::check($this->state(['baseURL' => 'http://helpdesk.lan/', 'forceHttps' => false], ['secure' => false, 'host' => 'helpdesk.lan']));
         $this->assertSame('error', $lan[0]['level']);

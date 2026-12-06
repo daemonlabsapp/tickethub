@@ -42,6 +42,7 @@ class BrandingController extends BaseController
 
         // Images: validate both before storing either.
         $prepared = [];
+
         foreach (['logo' => 'Logo', 'favicon' => 'Favicon'] as $field => $label) {
             $file = $this->request->getFile($field);
             if (! $file instanceof UploadedFile || $file->getError() === UPLOAD_ERR_NO_FILE) {
@@ -74,6 +75,7 @@ class BrandingController extends BaseController
         ]);
 
         $changes = [];
+
         foreach (['logo' => 'brand_logo', 'favicon' => 'brand_favicon'] as $field => $key) {
             $old = Settings::get($key);
             if (isset($prepared[$field])) {
@@ -94,7 +96,9 @@ class BrandingController extends BaseController
         return redirect()->to(self::BACK);
     }
 
-    /** Everything back to the stock TicketHub look; stored images are deleted. */
+    /**
+     * Everything back to the stock TicketHub look; stored images are deleted.
+     */
     public function reset()
     {
         foreach (['brand_logo', 'brand_favicon'] as $key) {

@@ -56,10 +56,11 @@ final class TicketValuesTest extends CIUnitTestCase
         $this->assertSame('', TicketIntake::refusedAttachmentsNote([]));
         $this->assertSame(
             "1 attachment wasn't kept: setup.exe (file type not allowed)",
-            TicketIntake::refusedAttachmentsNote([['name' => 'setup.exe', 'reason' => 'file type not allowed']])
+            TicketIntake::refusedAttachmentsNote([['name' => 'setup.exe', 'reason' => 'file type not allowed']]),
         );
 
         $many = [];
+
         for ($i = 1; $i <= 7; $i++) {
             $many[] = ['name' => "f{$i}.exe", 'reason' => 'file type not allowed'];
         }

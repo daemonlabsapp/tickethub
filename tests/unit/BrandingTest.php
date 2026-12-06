@@ -27,13 +27,14 @@ final class BrandingTest extends CIUnitTestCase
         parent::tearDown();
     }
 
-    /* ------------------------------------------------------------- colour */
+    // ------------------------------------------------------------- colour
 
     public function testHexNormalisation(): void
     {
         $this->assertSame('#0E7C6B', Branding::normalizeHex('#0e7c6b'));
         $this->assertSame('#0E7C6B', Branding::normalizeHex(' 0E7C6B '));
         $this->assertSame('#AABBCC', Branding::normalizeHex('#abc'));
+
         foreach (['', 'red', '#12345g', '#1234', '#0E7C6B;}body{', 'rgb(0,0,0)', '#0E7C6B0'] as $bad) {
             $this->assertNull(Branding::normalizeHex($bad), $bad);
         }
@@ -79,6 +80,7 @@ final class BrandingTest extends CIUnitTestCase
     public function testEveryAcceptedColourStaysReadableInBothThemes(): void
     {
         $accepted = 0;
+
         for ($i = 0; $i < 400; $i++) {
             $hex = sprintf('#%06X', ($i * 2654435761) & 0xFFFFFF);
             if (Branding::check($hex) !== null) {
@@ -109,7 +111,7 @@ final class BrandingTest extends CIUnitTestCase
         $this->assertSame('', Branding::css('</style><script>'));
     }
 
-    /* --------------------------------------------------------- name, text */
+    // --------------------------------------------------------- name, text
 
     public function testInitialsForTheDefaultMark(): void
     {
@@ -126,7 +128,7 @@ final class BrandingTest extends CIUnitTestCase
         $this->assertSame('abcde', Branding::cleanText('abcdefgh', 5));
     }
 
-    /* ------------------------------------------------------------- images */
+    // ------------------------------------------------------------- images
 
     private function png(int $w = 64, int $h = 64): string
     {
@@ -216,6 +218,7 @@ final class BrandingTest extends CIUnitTestCase
     public function testStoredNamesAreRandomAndTheOnlyOnesDeleted(): void
     {
         $this->assertMatchesRegularExpression(Branding::NAME_PATTERN, 'logo-' . str_repeat('a', 32) . '.png');
+
         foreach (['../.env', 'logo-x.png', 'logo-' . str_repeat('a', 32) . '.svg', 'logo-' . str_repeat('a', 32) . '.png/../../x'] as $bad) {
             $this->assertDoesNotMatchRegularExpression(Branding::NAME_PATTERN, $bad);
         }

@@ -23,8 +23,8 @@ final class ApiTest extends FeatureTestCase
         parent::setUp();
 
         // A token for the seeded administrator; only the sha256 is stored.
-        $this->userId  = (int) $this->userByEmail('maya.ortiz@tickethub.co')['id'];
-        $this->token   = bin2hex(random_bytes(32));
+        $this->userId = (int) $this->userByEmail('maya.ortiz@tickethub.co')['id'];
+        $this->token  = bin2hex(random_bytes(32));
         $this->db->table('api_tokens')->insert([
             'user_id'    => $this->userId,
             'name'       => 'phpunit',

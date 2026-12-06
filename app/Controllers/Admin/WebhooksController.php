@@ -4,9 +4,12 @@ namespace App\Controllers\Admin;
 
 use App\Controllers\BaseController;
 use App\Libraries\Audit;
+use App\Libraries\Settings;
 use App\Libraries\Webhooks;
 
-/** Admin → Webhooks: endpoints, event subscriptions, test sends and the delivery log. */
+/**
+ * Admin → Webhooks: endpoints, event subscriptions, test sends and the delivery log.
+ */
 class WebhooksController extends BaseController
 {
     private function payload(): ?array
@@ -48,7 +51,7 @@ class WebhooksController extends BaseController
         }
         $secret = bin2hex(random_bytes(24));
         $this->db->table('webhook_endpoints')->insert($data + [
-            'secret' => \App\Libraries\Settings::encryptValue($secret, 'webhook secret'),
+            'secret' => Settings::encryptValue($secret, 'webhook secret'),
             'active' => 1, 'failures' => 0, 'created_at' => date('Y-m-d H:i:s'),
         ]);
         Audit::log('admin.webhook_added', $data['name'] . ' → ' . $data['url']);
@@ -72,7 +75,7 @@ class WebhooksController extends BaseController
         }
         if ($this->request->getPost('rotate_secret')) {
             $plain          = bin2hex(random_bytes(24));
-            $data['secret'] = \App\Libraries\Settings::encryptValue($plain, 'webhook secret');
+            $data['secret'] = Settings::encryptValue($plain, 'webhook secret');
             $this->session->setFlashdata('new_webhook_secret', $plain);
         }
         // Editing is an explicit "try again" — clear the failure streak.
@@ -84,11 +87,13 @@ class WebhooksController extends BaseController
         return redirect()->to('/app/admin/webhooks');
     }
 
-    /** outbound_allow_private: whether integrations may call private-network addresses (see th_outbound_resolve). */
+    /**
+     * outbound_allow_private: whether integrations may call private-network addresses (see th_outbound_resolve).
+     */
     public function savePolicy()
     {
         $on = $this->request->getPost('outbound_allow_private') ? '1' : '0';
-        \App\Libraries\Settings::set('outbound_allow_private', $on);
+        Settings::set('outbound_allow_private', $on);
         Audit::log('admin.outbound_private_' . ($on === '1' ? 'allowed' : 'blocked'));
         $this->toast($on === '1' ? lang('Admin.msg.webhooks.privateOn') : lang('Admin.msg.webhooks.privateOff'));
 
@@ -121,7 +126,9 @@ class WebhooksController extends BaseController
         return redirect()->to('/app/admin/webhooks');
     }
 
-    /** Send a webhook.test event to this endpoint only (regardless of its subscriptions). */
+    /**
+     * Send a webhook.test event to this endpoint only (regardless of its subscriptions).
+     */
     public function test(int $id)
     {
         $ep = $this->db->table('webhook_endpoints')->where('id', $id)->get()->getRowArray();
@@ -131,21 +138,21 @@ class WebhooksController extends BaseController
         $now = date('Y-m-d H:i:s');
         $this->db->table('webhook_deliveries')->insert([
             'endpoint_id' => $id, 'event' => 'webhook.test',
-            'payload' => json_encode([
+            'payload'     => json_encode([
                 'event' => 'webhook.test', 'occurred_at' => date('c'),
-                'data' => ['message' => 'Test event from TicketHub', 'sent_by' => $this->me['name'], 'endpoint' => $ep['name']],
+                'data'  => ['message' => 'Test event from TicketHub', 'sent_by' => $this->me['name'], 'endpoint' => $ep['name']],
             ], JSON_UNESCAPED_SLASHES),
             'attempts' => 0, 'next_attempt_at' => $now, 'created_at' => $now,
         ]);
-        $ok = Webhooks::retryNow((int) $this->db->insertID());
+        $ok    = Webhooks::retryNow((int) $this->db->insertID());
         $fresh = $this->db->table('webhook_endpoints')->where('id', $id)->get()->getRowArray();
         $this->toast(
             match (true) {
-                $ok                         => lang('Admin.msg.webhooks.testDelivered', [(string) $fresh['last_status']]),
+                $ok                          => lang('Admin.msg.webhooks.testDelivered', [(string) $fresh['last_status']]),
                 (bool) $fresh['last_status'] => lang('Admin.msg.webhooks.testFailedStatus', [(string) $fresh['last_status']]),
-                default                     => lang('Admin.msg.webhooks.testFailed'),
+                default                      => lang('Admin.msg.webhooks.testFailed'),
             },
-            $ok ? 'ok' : 'bad'
+            $ok ? 'ok' : 'bad',
         );
 
         return redirect()->to('/app/admin/webhooks');

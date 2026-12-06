@@ -2,6 +2,8 @@
 
 namespace App\Libraries;
 
+use Throwable;
+
 /**
  * Tiny key/value settings store backed by the `settings` table.
  *
@@ -16,10 +18,11 @@ namespace App\Libraries;
 class Settings
 {
     public const SENSITIVE_KEYS = ['mail_password', 'azure_client_secret', 'pdq_api_key', 'inbound_email_secret', 'oidc_client_secret', 'ldap_bind_password', 'imap_password'];
+    private const ENC_PREFIX    = 'enc:';
 
-    private const ENC_PREFIX = 'enc:';
-
-    /** Cache of decrypted values, keyed by skey. */
+    /**
+     * Cache of decrypted values, keyed by skey.
+     */
     private static ?array $cache = null;
 
     /**
@@ -35,6 +38,7 @@ class Settings
     {
         if (self::$cache === null) {
             self::$cache = [];
+
             foreach (db_connect()->table('settings')->get()->getResultArray() as $row) {
                 self::$cache[$row['skey']] = self::decode($row['skey'], (string) $row['svalue']);
             }
@@ -62,7 +66,9 @@ class Settings
         }
     }
 
-    /** Save many keys at once; empty password-ish values keep the stored secret. */
+    /**
+     * Save many keys at once; empty password-ish values keep the stored secret.
+     */
     public static function saveMany(array $pairs, array $keepIfBlank = []): void
     {
         foreach ($pairs as $k => $v) {
@@ -73,7 +79,9 @@ class Settings
         }
     }
 
-    /** True when `encryption.key` is set, i.e. secrets can be encrypted at rest. */
+    /**
+     * True when `encryption.key` is set, i.e. secrets can be encrypted at rest.
+     */
     public static function encryptionAvailable(): bool
     {
         return trim((string) config('Encryption')->key) !== '';
@@ -86,6 +94,7 @@ class Settings
     public static function plaintextSecrets(): array
     {
         $out = [];
+
         foreach (db_connect()->table('settings')->whereIn('skey', self::SENSITIVE_KEYS)->get()->getResultArray() as $row) {
             if ((string) $row['svalue'] !== '' && ! str_starts_with((string) $row['svalue'], self::ENC_PREFIX)) {
                 $out[] = $row['skey'];
@@ -118,14 +127,16 @@ class Settings
 
         try {
             return self::ENC_PREFIX . base64_encode(service('encrypter')->encrypt($value));
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             log_message('error', 'Settings: could not encrypt {key}: {msg}', ['key' => $label, 'msg' => $e->getMessage()]);
 
             return $value;
         }
     }
 
-    /** Inverse of encryptValue(); plaintext (stored before a key existed) passes through. */
+    /**
+     * Inverse of encryptValue(); plaintext (stored before a key existed) passes through.
+     */
     public static function decryptValue(string $value, string $label = 'value'): string
     {
         if (! str_starts_with($value, self::ENC_PREFIX)) {
@@ -138,7 +149,7 @@ class Settings
 
         try {
             return (string) service('encrypter')->decrypt($raw);
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             // Key missing or rotated: hand back what is stored so nothing 500s.
             log_message('error', 'Settings: could not decrypt {key}: {msg}', ['key' => $label, 'msg' => $e->getMessage()]);
 

@@ -8,8 +8,12 @@ use App\Libraries\Ldap;
 use App\Libraries\Oidc;
 use App\Libraries\Saml;
 use App\Libraries\Settings;
+use App\Libraries\Users;
+use Throwable;
 
-/** Admin → Identity tab: MFA policy, generic OIDC, LDAP/AD, SAML. Routes in Config/Routes/identity.php. */
+/**
+ * Admin → Identity tab: MFA policy, generic OIDC, LDAP/AD, SAML. Routes in Config/Routes/identity.php.
+ */
 class IdentityController extends BaseController
 {
     private const TAB = '/app/admin/identity';
@@ -60,7 +64,7 @@ class IdentityController extends BaseController
         ]);
         // Their sessions and remembered devices were 2FA-backed. A reset usually
         // means a lost or stolen phone, so every one of them signs in fresh.
-        \App\Libraries\Users::signOutEverywhere($id);
+        Users::signOutEverywhere($id);
         Audit::log('2fa.reset_by_admin', $u['email'] . ' by ' . $this->me['email'], $id);
         $this->toast(lang('Admin.msg.identity.mfaReset', [$u['name']]));
 
@@ -69,7 +73,7 @@ class IdentityController extends BaseController
 
     public function saveOidc()
     {
-        $p = $this->request->getPost();
+        $p      = $this->request->getPost();
         $issuer = rtrim(trim((string) ($p['oidc_issuer'] ?? '')), '/');
         if ($issuer !== '' && ! preg_match('#^https://[^\s/]+#i', $issuer)) {
             $this->toast(lang('Admin.msg.identity.issuerHttps'), 'warn');
@@ -78,16 +82,16 @@ class IdentityController extends BaseController
         }
         $scopes = trim((string) ($p['oidc_scopes'] ?? ''));
         Settings::saveMany([
-            'oidc_enabled'      => isset($p['oidc_enabled']) ? '1' : '0',
-            'oidc_issuer'       => $issuer,
-            'oidc_client_id'    => trim((string) ($p['oidc_client_id'] ?? '')),
-            'oidc_client_secret' => $p['oidc_client_secret'] ?? '',
-            'oidc_scopes'       => $scopes !== '' ? $scopes : 'openid profile email',
-            'oidc_button_label' => mb_substr(trim((string) ($p['oidc_button_label'] ?? '')), 0, 40),
-            'oidc_agent_claim'  => trim((string) ($p['oidc_agent_claim'] ?? '')),
-            'oidc_agent_value'  => trim((string) ($p['oidc_agent_value'] ?? '')),
-            'oidc_admin_claim'  => trim((string) ($p['oidc_admin_claim'] ?? '')),
-            'oidc_admin_value'  => trim((string) ($p['oidc_admin_value'] ?? '')),
+            'oidc_enabled'         => isset($p['oidc_enabled']) ? '1' : '0',
+            'oidc_issuer'          => $issuer,
+            'oidc_client_id'       => trim((string) ($p['oidc_client_id'] ?? '')),
+            'oidc_client_secret'   => $p['oidc_client_secret'] ?? '',
+            'oidc_scopes'          => $scopes !== '' ? $scopes : 'openid profile email',
+            'oidc_button_label'    => mb_substr(trim((string) ($p['oidc_button_label'] ?? '')), 0, 40),
+            'oidc_agent_claim'     => trim((string) ($p['oidc_agent_claim'] ?? '')),
+            'oidc_agent_value'     => trim((string) ($p['oidc_agent_value'] ?? '')),
+            'oidc_admin_claim'     => trim((string) ($p['oidc_admin_claim'] ?? '')),
+            'oidc_admin_value'     => trim((string) ($p['oidc_admin_value'] ?? '')),
             'oidc_allowed_domains' => strtolower(trim((string) ($p['oidc_allowed_domains'] ?? ''))),
             'oidc_autoprovision'   => isset($p['oidc_autoprovision']) ? '1' : '0',
         ], ['oidc_client_secret']);
@@ -100,12 +104,15 @@ class IdentityController extends BaseController
         return redirect()->to(self::TAB);
     }
 
-    /** Fetch the discovery document for the saved issuer and report what it offers. */
+    /**
+     * Fetch the discovery document for the saved issuer and report what it offers.
+     */
     public function testOidc()
     {
         try {
-            $doc = Oidc::discovery(null, true);
+            $doc  = Oidc::discovery(null, true);
             $bits = [];
+
             foreach (['authorization_endpoint', 'token_endpoint', 'userinfo_endpoint', 'jwks_uri'] as $k) {
                 $bits[] = lang('Admin.msg.identity.discoveryItem', ['key' => $k, 'state' => ! empty($doc[$k]) ? lang('Admin.msg.identity.discoveryYes') : lang('Admin.msg.identity.discoveryMissing')]);
             }
@@ -113,7 +120,7 @@ class IdentityController extends BaseController
             $this->toast($algs
                 ? lang('Admin.msg.identity.discoveryOkAlgs', ['list' => implode(' · ', $bits), 'algs' => $algs])
                 : lang('Admin.msg.identity.discoveryOk', ['list' => implode(' · ', $bits)]));
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             $this->toast(lang('Admin.msg.identity.discoveryFailed', [$e->getMessage()]), 'warn');
         }
 
@@ -122,12 +129,12 @@ class IdentityController extends BaseController
 
     public function saveLdap()
     {
-        $p = $this->request->getPost();
+        $p   = $this->request->getPost();
         $enc = (string) ($p['ldap_encryption'] ?? 'none');
         if (! in_array($enc, ['none', 'starttls', 'ldaps'], true)) {
             $enc = 'none';
         }
-        $port = (int) ($p['ldap_port'] ?? 0);
+        $port   = (int) ($p['ldap_port'] ?? 0);
         $filter = trim((string) ($p['ldap_user_filter'] ?? ''));
         if ($filter !== '' && ! str_contains($filter, '{login}')) {
             $this->toast(lang('Admin.msg.identity.ldapFilter'), 'warn');
@@ -174,21 +181,21 @@ class IdentityController extends BaseController
         }
         $p = $this->request->getPost();
         Settings::saveMany([
-            'saml_enabled'       => isset($p['saml_enabled']) ? '1' : '0',
-            'saml_idp_entity_id' => trim((string) ($p['saml_idp_entity_id'] ?? '')),
-            'saml_idp_sso_url'   => trim((string) ($p['saml_idp_sso_url'] ?? '')),
-            'saml_idp_x509cert'  => trim((string) ($p['saml_idp_x509cert'] ?? '')),
-            'saml_sp_entity_id'  => trim((string) ($p['saml_sp_entity_id'] ?? '')),
-            'saml_button_label'  => mb_substr(trim((string) ($p['saml_button_label'] ?? '')), 0, 40),
-            'saml_attr_email'    => trim((string) ($p['saml_attr_email'] ?? '')),
-            'saml_attr_name'     => trim((string) ($p['saml_attr_name'] ?? '')),
-            'saml_agent_attr'    => trim((string) ($p['saml_agent_attr'] ?? '')),
-            'saml_agent_value'   => trim((string) ($p['saml_agent_value'] ?? '')),
-            'saml_admin_attr'    => trim((string) ($p['saml_admin_attr'] ?? '')),
-            'saml_admin_value'   => trim((string) ($p['saml_admin_value'] ?? '')),
-            'saml_allowed_domains'      => strtolower(trim((string) ($p['saml_allowed_domains'] ?? ''))),
-            'saml_allow_idp_initiated'  => isset($p['saml_allow_idp_initiated']) ? '1' : '0',
-            'saml_autoprovision'        => isset($p['saml_autoprovision']) ? '1' : '0',
+            'saml_enabled'             => isset($p['saml_enabled']) ? '1' : '0',
+            'saml_idp_entity_id'       => trim((string) ($p['saml_idp_entity_id'] ?? '')),
+            'saml_idp_sso_url'         => trim((string) ($p['saml_idp_sso_url'] ?? '')),
+            'saml_idp_x509cert'        => trim((string) ($p['saml_idp_x509cert'] ?? '')),
+            'saml_sp_entity_id'        => trim((string) ($p['saml_sp_entity_id'] ?? '')),
+            'saml_button_label'        => mb_substr(trim((string) ($p['saml_button_label'] ?? '')), 0, 40),
+            'saml_attr_email'          => trim((string) ($p['saml_attr_email'] ?? '')),
+            'saml_attr_name'           => trim((string) ($p['saml_attr_name'] ?? '')),
+            'saml_agent_attr'          => trim((string) ($p['saml_agent_attr'] ?? '')),
+            'saml_agent_value'         => trim((string) ($p['saml_agent_value'] ?? '')),
+            'saml_admin_attr'          => trim((string) ($p['saml_admin_attr'] ?? '')),
+            'saml_admin_value'         => trim((string) ($p['saml_admin_value'] ?? '')),
+            'saml_allowed_domains'     => strtolower(trim((string) ($p['saml_allowed_domains'] ?? ''))),
+            'saml_allow_idp_initiated' => isset($p['saml_allow_idp_initiated']) ? '1' : '0',
+            'saml_autoprovision'       => isset($p['saml_autoprovision']) ? '1' : '0',
         ]);
         Audit::log('settings.saml', trim((string) ($p['saml_idp_entity_id'] ?? '')) ?: '(cleared)');
         if (Saml::available()) {
@@ -198,7 +205,9 @@ class IdentityController extends BaseController
         return redirect()->to(self::TAB);
     }
 
-    /** Import entity ID, SSO URL and signing cert from the IdP's own metadata document. */
+    /**
+     * Import entity ID, SSO URL and signing cert from the IdP's own metadata document.
+     */
     public function fetchSamlMetadata()
     {
         $url = trim((string) $this->request->getPost('saml_metadata_url'));
@@ -217,7 +226,7 @@ class IdentityController extends BaseController
             ]);
             Audit::log('settings.saml_metadata_fetched', $url);
             $this->toast(lang('Admin.msg.identity.metadataImported'));
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             $this->toast(lang('Admin.msg.identity.metadataFailed', [$e->getMessage()]), 'warn');
         }
 

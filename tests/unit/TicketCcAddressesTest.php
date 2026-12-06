@@ -1,6 +1,7 @@
 <?php
 
 use App\Libraries\GraphMail;
+use App\Libraries\Mail\MimeMessage;
 use App\Libraries\TicketCc;
 use App\Libraries\TicketIntake;
 use CodeIgniter\Test\CIUnitTestCase;
@@ -21,7 +22,7 @@ final class TicketCcAddressesTest extends CIUnitTestCase
             TicketCc::parseList([
                 '"Doe, Jo" <Jo@Example.com>, b@example.org',
                 'c@example.net (Carla), =?UTF-8?Q?D=C3=A9sir=C3=A9e?= <d@example.com>',
-            ])
+            ]),
         );
         $this->assertSame(['x@example.com'], TicketCc::parseList('"x@example.com" <x@example.com>'), 'an address used as a display name is not read twice');
         $this->assertSame(['a@example.com'], TicketCc::parseList([['emailAddress' => ['address' => 'A@example.com']], 42, null]));
@@ -31,12 +32,15 @@ final class TicketCcAddressesTest extends CIUnitTestCase
 
     public function testFoldedMimeHeadersAreRead(): void
     {
-        $m = \App\Libraries\Mail\MimeMessage::parse(str_replace("\n", "\r\n",
-            "From: a@example.com\nTo: Desk <desk@example.com>, Partner <partner@outside.example>\nCc: \"Boss, The\" <boss@example.com>,\n devin@example.com\nSubject: x\n\nbody"));
+        $m = MimeMessage::parse(str_replace(
+            "\n",
+            "\r\n",
+            "From: a@example.com\nTo: Desk <desk@example.com>, Partner <partner@outside.example>\nCc: \"Boss, The\" <boss@example.com>,\n devin@example.com\nSubject: x\n\nbody",
+        ));
 
         $this->assertSame(
             ['desk@example.com', 'partner@outside.example', 'boss@example.com', 'devin@example.com'],
-            TicketCc::parseList(array_merge($m->rawHeaders('to'), $m->rawHeaders('cc')))
+            TicketCc::parseList(array_merge($m->rawHeaders('to'), $m->rawHeaders('cc'))),
         );
     }
 
@@ -53,7 +57,7 @@ final class TicketCcAddressesTest extends CIUnitTestCase
     {
         $kept = TicketCc::filter(
             ['Desk@TicketHub.co', 'jordan@example.com', 'boss@example.com', 'BOSS@example.com', 'nonsense', 'agent@tickethub.co', 'peer@example.com'],
-            ['desk@tickethub.co', 'Jordan@example.com', 'agent@tickethub.co']
+            ['desk@tickethub.co', 'Jordan@example.com', 'agent@tickethub.co'],
         );
 
         $this->assertSame(['boss@example.com', 'peer@example.com'], $kept);
@@ -62,6 +66,7 @@ final class TicketCcAddressesTest extends CIUnitTestCase
     public function testFilterKeepsAtMostTheLimit(): void
     {
         $many = [];
+
         for ($i = 1; $i <= 14; $i++) {
             $many[] = 'p' . $i . '@example.com';
         }
@@ -91,8 +96,8 @@ final class TicketCcAddressesTest extends CIUnitTestCase
             ['desk@tickethub.co', 'm365@tickethub.co', 'imap@tickethub.co'],
             TicketCc::deskAddresses([
                 'mail_from_email' => 'Desk@TicketHub.co', 'graph_mailbox' => 'm365@tickethub.co',
-                'imap_username' => 'imap@tickethub.co', 'mail_username' => 'smtp-relay-user',
-            ])
+                'imap_username'   => 'imap@tickethub.co', 'mail_username' => 'smtp-relay-user',
+            ]),
         );
         $this->assertSame([], TicketCc::deskAddresses([]));
     }
@@ -101,7 +106,7 @@ final class TicketCcAddressesTest extends CIUnitTestCase
     {
         $this->assertSame(
             ['boss@example.com'],
-            TicketCc::outgoing(['boss@example.com', 'watcher@example.com', 'writer@example.com'], ['jordan@example.com', 'Watcher@example.com'], ['writer@example.com'])
+            TicketCc::outgoing(['boss@example.com', 'watcher@example.com', 'writer@example.com'], ['jordan@example.com', 'Watcher@example.com'], ['writer@example.com']),
         );
     }
 
@@ -128,7 +133,7 @@ final class TicketCcAddressesTest extends CIUnitTestCase
                 ['emailAddress' => ['name' => 'No address']],
                 'junk',
                 ['emailAddress' => ['address' => ' b@example.com ']],
-            ])
+            ]),
         );
         $this->assertSame([], GraphMail::recipientAddresses(null));
     }

@@ -8,23 +8,23 @@ class ProductHardening extends Migration
 {
     public function up()
     {
-        $this->db->query("ALTER TABLE tickets
+        $this->db->query('ALTER TABLE tickets
             ADD COLUMN problem_id INT UNSIGNED NULL,
             ADD COLUMN sla_warned_at DATETIME NULL,
-            ADD COLUMN nudged_at DATETIME NULL");
+            ADD COLUMN nudged_at DATETIME NULL');
 
-        $this->db->query("ALTER TABLE users
+        $this->db->query('ALTER TABLE users
             ADD COLUMN remember_selector VARCHAR(24) NULL,
-            ADD COLUMN remember_validator VARCHAR(255) NULL");
+            ADD COLUMN remember_validator VARCHAR(255) NULL');
 
-        $this->db->query("CREATE TABLE password_resets (
+        $this->db->query('CREATE TABLE password_resets (
             id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
             email VARCHAR(150) NOT NULL,
             token_hash VARCHAR(64) NOT NULL,
             expires_at DATETIME NOT NULL,
             created_at DATETIME NOT NULL,
             INDEX idx_email (email)
-        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
 
         $this->db->query("CREATE TABLE audit_log (
             id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
@@ -49,7 +49,7 @@ class ProductHardening extends Migration
             foreach (['INC-2098' => 'PRB-0044', 'INC-2090' => 'PRB-0041'] as $ticket => $problem) {
                 $this->db->query(
                     'UPDATE tickets SET problem_id = (SELECT id FROM problems WHERE code = ?) WHERE code = ?',
-                    [$problem, $ticket]
+                    [$problem, $ticket],
                 );
             }
         }

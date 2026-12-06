@@ -2,6 +2,8 @@
 
 namespace App\Libraries\Mail;
 
+use Throwable;
+
 /**
  * The few IMAP4rev1 (RFC 3501) commands mailbox intake needs: log in, open a
  * folder, list unseen messages, fetch one whole, mark it seen.
@@ -11,14 +13,18 @@ namespace App\Libraries\Mail;
  */
 final class ImapClient
 {
-    /** The largest message fetched; anything bigger is reported, not downloaded. */
+    /**
+     * The largest message fetched; anything bigger is reported, not downloaded.
+     */
     public const MAX_MESSAGE_BYTES = 25 * 1024 * 1024;
 
     private const MAX_LINE_BYTES = 1024 * 1024;
 
     private int $tag = 0;
 
-    /** @var list<string> upper-case capabilities from the last CAPABILITY */
+    /**
+     * @var list<string> upper-case capabilities from the last CAPABILITY
+     */
     private array $capabilities = [];
 
     public function __construct(private ImapTransport $transport)
@@ -53,7 +59,7 @@ final class ImapClient
 
         // An address, not a name that merely starts like one (127.0.0.1.example.com).
         return $host === 'localhost' || $host === '::1'
-            || (preg_match('/^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/', $host) === 1 && filter_var($host, FILTER_VALIDATE_IP) !== false);
+                                     || (preg_match('/^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/', $host) === 1 && filter_var($host, FILTER_VALIDATE_IP) !== false);
     }
 
     public function greeting(): void
@@ -73,7 +79,9 @@ final class ImapClient
         $this->capabilities = []; // must be asked again after the upgrade
     }
 
-    /** @return list<string> */
+    /**
+     * @return list<string>
+     */
     public function capabilities(): array
     {
         if (! $this->capabilities) {
@@ -92,6 +100,7 @@ final class ImapClient
         if (in_array('LOGINDISABLED', $this->capabilities(), true)) {
             throw new ImapException('The server refuses to log in over this connection. Use SSL/TLS or STARTTLS.');
         }
+
         try {
             $this->command('LOGIN', $username, $password);
         } catch (ImapException $e) {
@@ -101,10 +110,13 @@ final class ImapClient
         $this->capabilities = [];
     }
 
-    /** Open a folder for reading and writing; returns its message count. */
+    /**
+     * Open a folder for reading and writing; returns its message count.
+     */
     public function select(string $folder): int
     {
         $exists = 0;
+
         foreach ($this->command('SELECT', self::folderName($folder)) as $r) {
             if (preg_match('/^\* (\d+) EXISTS/i', $r['text'], $m)) {
                 $exists = (int) $m[1];
@@ -114,10 +126,13 @@ final class ImapClient
         return $exists;
     }
 
-    /** @return list<int> the UIDs of unseen messages, oldest first */
+    /**
+     * @return list<int> the UIDs of unseen messages, oldest first
+     */
     public function searchUnseen(): array
     {
         $uids = [];
+
         foreach ($this->command('UID SEARCH UNSEEN') as $r) {
             if (preg_match('/^\* SEARCH((?: \d+)*)\s*$/i', $r['text'], $m)) {
                 foreach (preg_split('/\s+/', trim($m[1])) ?: [] as $n) {
@@ -143,6 +158,7 @@ final class ImapClient
             return [];
         }
         $out = [];
+
         foreach ($this->command('UID FETCH ' . implode(',', array_map('intval', $uids)) . ' (RFC822.SIZE)') as $r) {
             if (preg_match('/^\* \d+ FETCH \((.*)\)\s*$/i', $r['text'], $m)
                 && preg_match('/\bUID (\d+)/i', $m[1], $u) && preg_match('/\bRFC822\.SIZE (\d+)/i', $m[1], $s)) {
@@ -153,7 +169,9 @@ final class ImapClient
         return $out;
     }
 
-    /** The whole raw message, without setting \Seen (BODY.PEEK). */
+    /**
+     * The whole raw message, without setting \Seen (BODY.PEEK).
+     */
     public function fetch(int $uid): string
     {
         foreach ($this->command('UID FETCH ' . $uid . ' (BODY.PEEK[])') as $r) {
@@ -183,14 +201,14 @@ final class ImapClient
     {
         try {
             $this->command('LOGOUT');
-        } catch (\Throwable) {
+        } catch (Throwable) {
             // closing anyway
         } finally {
             $this->transport->close();
         }
     }
 
-    /* ------------------------------------------------------------ protocol */
+    // ------------------------------------------------------------ protocol
 
     /**
      * Send a command and collect its untagged responses. The first argument
@@ -203,6 +221,7 @@ final class ImapClient
     {
         $tag  = 'A' . str_pad((string) ++$this->tag, 4, '0', STR_PAD_LEFT);
         $line = $tag . ' ' . $verb;
+
         foreach ($args as $arg) {
             if (self::quotable($arg)) {
                 $line .= ' "' . addcslashes($arg, '"\\') . '"';
@@ -218,6 +237,7 @@ final class ImapClient
         $this->transport->write($line . "\r\n");
 
         $untagged = [];
+
         while (true) {
             $r = $this->readResponseLine();
             if (str_starts_with($r['text'], $tag . ' ')) {
@@ -252,8 +272,9 @@ final class ImapClient
      */
     private function readResponseLine(): array
     {
-        $text = '';
+        $text     = '';
         $literals = [];
+
         while (true) {
             $line = $this->transport->readLine();
             if ($line === null) {
@@ -287,7 +308,9 @@ final class ImapClient
         return strlen($s) <= 1024 && ! preg_match('/[\x00\r\n\x80-\xFF]/', $s);
     }
 
-    /** IMAP folder names are modified UTF-7 (RFC 3501 §5.1.3). */
+    /**
+     * IMAP folder names are modified UTF-7 (RFC 3501 §5.1.3).
+     */
     private static function folderName(string $folder): string
     {
         $folder = trim($folder) === '' ? 'INBOX' : trim($folder);

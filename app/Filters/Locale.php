@@ -120,6 +120,7 @@ class Locale implements FilterInterface
     public static function fromAcceptLanguage(string $header, array $supported): ?string
     {
         $tags = [];
+
         foreach (explode(',', $header) as $part) {
             $bits = array_map('trim', explode(';', $part));
             $tag  = strtolower(str_replace('_', '-', $bits[0]));
@@ -127,6 +128,7 @@ class Locale implements FilterInterface
                 continue;
             }
             $q = 1.0;
+
             foreach (array_slice($bits, 1) as $param) {
                 if (preg_match('/^q\s*=\s*([0-9.]+)$/i', $param, $m)) {
                     $q = (float) $m[1];
@@ -140,11 +142,13 @@ class Locale implements FilterInterface
 
         foreach ($tags as [$tag]) {
             $primary = explode('-', $tag)[0];
+
             foreach ($supported as $loc) {
                 if (strtolower($loc) === $tag) {
                     return $loc;
                 }
             }
+
             foreach ($supported as $loc) {
                 if (explode('-', strtolower($loc))[0] === $primary) {
                     return $loc;
@@ -155,13 +159,16 @@ class Locale implements FilterInterface
         return null;
     }
 
-    /** The signed-in user's saved locale, or null for Automatic / signed out / no database. */
+    /**
+     * The signed-in user's saved locale, or null for Automatic / signed out / no database.
+     */
     private static function savedForUser(): ?string
     {
         $userId = (int) session()->get('user_id');
         if ($userId <= 0) {
             return null;
         }
+
         try {
             $row = db_connect()->table('users')->select('locale')->where('id', $userId)->get()->getRowArray();
         } catch (Throwable) {
@@ -172,13 +179,16 @@ class Locale implements FilterInterface
         return is_string($locale) && $locale !== '' ? $locale : null;
     }
 
-    /** Remember the choice for the signed-in user (null = Automatic). Silent when signed out or the DB is down. */
+    /**
+     * Remember the choice for the signed-in user (null = Automatic). Silent when signed out or the DB is down.
+     */
     private static function saveForUser(?string $locale): void
     {
         $userId = (int) session()->get('user_id');
         if ($userId <= 0) {
             return;
         }
+
         try {
             db_connect()->table('users')->where('id', $userId)->update(['locale' => $locale]);
         } catch (Throwable) {
@@ -197,7 +207,9 @@ class Locale implements FilterInterface
         return is_string($value) ? $value : null;
     }
 
-    /** Set the locale on the request and on the (possibly already instantiated) language service. */
+    /**
+     * Set the locale on the request and on the (possibly already instantiated) language service.
+     */
     private static function apply(RequestInterface $request, string $locale): void
     {
         $request->setLocale($locale);

@@ -7,7 +7,10 @@ use App\Libraries\Settings;
 use CodeIgniter\CLI\BaseCommand;
 use CodeIgniter\CLI\CLI;
 
-class PdqTest extends BaseCommand
+/**
+ * @internal
+ */
+final class PdqTest extends BaseCommand
 {
     protected $group       = 'TicketHub';
     protected $name        = 'pdq:test';

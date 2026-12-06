@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Support;
 
 use App\Database\Seeds\TicketHubSeeder;
+use App\Libraries\Settings;
 use CodeIgniter\Security\Security;
 use CodeIgniter\Test\CIUnitTestCase;
 use CodeIgniter\Test\DatabaseTestTrait;
@@ -38,12 +39,15 @@ abstract class FeatureTestCase extends CIUnitTestCase
     protected $refresh     = true;
     protected $seed        = TicketHubSeeder::class;
     protected $seedOnce    = false;
-    protected $namespace   = null;
-    protected $DBGroup     = 'tests';
+    protected $namespace;
+    protected $DBGroup = 'tests';
 
-    /** Cached per process so an unreachable database is probed once, not per test. */
+    /**
+     * Cached per process so an unreachable database is probed once, not per test.
+     */
     private static ?string $dbProblem = null;
-    private static bool $dbProbed     = false;
+
+    private static bool $dbProbed = false;
 
     protected function setUp(): void
     {
@@ -66,7 +70,7 @@ abstract class FeatureTestCase extends CIUnitTestCase
         // Settings caches values in a static for the life of the process; the
         // database was just reset, so a previous test's settings (an SSO policy,
         // say) must not leak into this one.
-        \App\Libraries\Settings::flush();
+        Settings::flush();
 
         // Every seeded account must change its password at first sign-in. That is
         // right for a demo and wrong for nearly every test, so lift it here; tests
@@ -74,7 +78,7 @@ abstract class FeatureTestCase extends CIUnitTestCase
         $this->clearMustChangePassword();
     }
 
-    /* ------------------------------------------------------------ database */
+    // ------------------------------------------------------------ database
 
     protected function skipUnlessTestDatabase(): void
     {
@@ -87,7 +91,9 @@ abstract class FeatureTestCase extends CIUnitTestCase
         }
     }
 
-    /** Returns null when the `tests` group can be connected, otherwise the reason. */
+    /**
+     * Returns null when the `tests` group can be connected, otherwise the reason.
+     */
     private function probeTestDatabase(): ?string
     {
         $cfg = (array) config(Database::class)->tests;
@@ -146,9 +152,10 @@ abstract class FeatureTestCase extends CIUnitTestCase
         // survive to collide with the next migrate(). information_schema is
         // always a fresh read.
         $names = $this->db->query(
-            'SELECT table_name FROM information_schema.tables WHERE table_schema = DATABASE()'
+            'SELECT table_name FROM information_schema.tables WHERE table_schema = DATABASE()',
         )->getResultArray();
         $this->db->query('SET FOREIGN_KEY_CHECKS = 0');
+
         foreach ($names as $row) {
             $table = $row['table_name'] ?? $row['TABLE_NAME'];
             $this->db->query('DROP TABLE IF EXISTS ' . $this->db->escapeIdentifiers($table));
@@ -162,9 +169,11 @@ abstract class FeatureTestCase extends CIUnitTestCase
         $this->db->table('users')->where('must_change_password', 1)->update(['must_change_password' => 0]);
     }
 
-    /* ------------------------------------------------------------- session */
+    // ------------------------------------------------------------- session
 
-    /** Session contents equivalent to AuthController::attempt() for this user. */
+    /**
+     * Session contents equivalent to AuthController::attempt() for this user.
+     */
     protected function sessionFor(int $userId): array
     {
         $user = $this->db->table('users')->where('id', $userId)->get()->getRowArray();
@@ -186,7 +195,7 @@ abstract class FeatureTestCase extends CIUnitTestCase
         return $user;
     }
 
-    /* ---------------------------------------------------------------- CSRF */
+    // ---------------------------------------------------------------- CSRF
 
     /**
      * Produces a token the CSRF filter (session-based, randomised) will accept and
@@ -209,7 +218,9 @@ abstract class FeatureTestCase extends CIUnitTestCase
         return [$name => $security->getHash()];
     }
 
-    /** POST a form as a browser would: with a session and a valid CSRF token. */
+    /**
+     * POST a form as a browser would: with a session and a valid CSRF token.
+     */
     protected function postForm(string $path, array $data = [], array $session = []): TestResponse
     {
         $this->withSession($session);

@@ -2,7 +2,11 @@
 
 namespace App\Libraries;
 
-/** Append-only trail of security-relevant actions. */
+use Throwable;
+
+/**
+ * Append-only trail of security-relevant actions.
+ */
 class Audit
 {
     public static function log(string $action, string $detail = '', ?int $userId = null): void
@@ -14,7 +18,7 @@ class Audit
                 'detail'     => mb_substr($detail, 0, 255),
                 'created_at' => date('Y-m-d H:i:s'),
             ]);
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             log_message('error', 'Audit log failed: {msg}', ['msg' => $e->getMessage()]);
         }
     }

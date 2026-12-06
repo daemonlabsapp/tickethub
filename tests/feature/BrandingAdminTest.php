@@ -18,7 +18,9 @@ final class BrandingAdminTest extends FeatureTestCase
 {
     private const ADMIN_ID = 1;
 
-    /** Files in writable/uploads/branding before the test, so tearDown removes only ours. */
+    /**
+     * Files in writable/uploads/branding before the test, so tearDown removes only ours.
+     */
     private array $before = [];
 
     private string $tmp = '';
@@ -35,6 +37,7 @@ final class BrandingAdminTest extends FeatureTestCase
     {
         if ($this->tmp !== '') { // empty when setUp skipped the test (no test database)
             service('superglobals')->setFilesArray([]);
+
             foreach (array_diff(glob(Branding::dir() . '/*') ?: [], $this->before) as $f) {
                 @unlink($f);
             }
@@ -60,7 +63,9 @@ final class BrandingAdminTest extends FeatureTestCase
         return (string) ob_get_clean();
     }
 
-    /** Pretend the browser sent $bytes as field $field, named $name with the given type. */
+    /**
+     * Pretend the browser sent $bytes as field $field, named $name with the given type.
+     */
     private function attach(string $field, string $name, string $type, string $bytes): void
     {
         $path = $this->tmp . '/' . bin2hex(random_bytes(6));

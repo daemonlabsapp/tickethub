@@ -5,7 +5,9 @@ namespace App\Controllers\Api;
 use App\Controllers\Admin\OrgsController;
 use App\Libraries\Audit;
 
-/** Organizations: agents read, Administrators write (same rules as Admin → Organizations). */
+/**
+ * Organizations: agents read, Administrators write (same rules as Admin → Organizations).
+ */
 class OrganizationsApiController extends ApiController
 {
     private function ready(): bool
@@ -89,7 +91,9 @@ class OrganizationsApiController extends ApiController
         return $this->ok($this->shape($this->db->table('organizations')->where('id', $id)->get()->getRowArray()) + ['auto_assigned' => $n]);
     }
 
-    /** Validated row, or an error response. */
+    /**
+     * Validated row, or an error response.
+     */
     private function validated(array $in, ?int $selfId)
     {
         $name   = trim((string) ($in['name'] ?? ''));
@@ -109,8 +113,8 @@ class OrganizationsApiController extends ApiController
         }
 
         return [
-            'name' => mb_substr($name, 0, 120), 'domain' => $domain !== '' ? $domain : null,
-            'notes' => isset($in['notes']) ? (trim((string) $in['notes']) ?: null) : null,
+            'name'       => mb_substr($name, 0, 120), 'domain' => $domain !== '' ? $domain : null,
+            'notes'      => isset($in['notes']) ? (trim((string) $in['notes']) ?: null) : null,
             'updated_at' => date('Y-m-d H:i:s'),
         ];
     }
@@ -118,8 +122,8 @@ class OrganizationsApiController extends ApiController
     protected function shape(array $o): array
     {
         return [
-            'id' => (int) $o['id'], 'name' => $o['name'], 'domain' => $o['domain'], 'notes' => $o['notes'],
-            'members' => (int) $this->db->table('users')->where('org_id', (int) $o['id'])->countAllResults(),
+            'id'         => (int) $o['id'], 'name' => $o['name'], 'domain' => $o['domain'], 'notes' => $o['notes'],
+            'members'    => (int) $this->db->table('users')->where('org_id', (int) $o['id'])->countAllResults(),
             'created_at' => $o['created_at'], 'updated_at' => $o['updated_at'],
         ];
     }

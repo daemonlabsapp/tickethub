@@ -14,7 +14,7 @@ class CannedController extends BaseController
 {
     private function payload(): ?array
     {
-        $p = $this->request->getPost();
+        $p     = $this->request->getPost();
         $title = trim((string) ($p['title'] ?? ''));
         $body  = trim((string) ($p['body'] ?? ''));
         if ($title === '' || $body === '') {
@@ -34,8 +34,8 @@ class CannedController extends BaseController
             $shortcut = strtolower(trim((string) ($p['shortcut'] ?? ''), " /\t"));
             $shortcut = preg_replace('/[^a-z0-9_-]+/', '-', $shortcut);
             $row += [
-                'scope' => $scope, 'group_id' => $scope === 'group' ? $groupId : null, 'owner_id' => null,
-                'shortcut' => $shortcut !== '' ? mb_substr($shortcut, 0, 40) : null,
+                'scope'      => $scope, 'group_id' => $scope === 'group' ? $groupId : null, 'owner_id' => null,
+                'shortcut'   => $shortcut !== '' ? mb_substr($shortcut, 0, 40) : null,
                 'updated_at' => date('Y-m-d H:i:s'),
             ];
         }

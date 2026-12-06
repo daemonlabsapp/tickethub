@@ -48,6 +48,7 @@ class IdentityAndPrefs extends Migration
         $this->db->query('DROP TABLE IF EXISTS user_notification_prefs');
         $cols = array_map(static fn ($f) => $f->name, $this->db->getFieldData('users'));
         $drop = [];
+
         foreach (['totp_secret', 'totp_enabled_at', 'totp_recovery', 'auth_provider', 'notify_digest'] as $c) {
             if (in_array($c, $cols, true)) {
                 $drop[] = 'DROP COLUMN ' . $c;

@@ -37,6 +37,7 @@ class TicketCategories extends Migration
         $seen  = array_map('mb_strtolower', $names);
         if ($this->db->tableExists('tickets')) {
             $rows = $this->db->query("SELECT DISTINCT category FROM tickets WHERE category IS NOT NULL AND TRIM(category) <> '' ORDER BY category")->getResultArray();
+
             foreach ($rows as $r) {
                 $name = mb_substr(trim((string) $r['category']), 0, 40);
                 if ($name !== '' && ! in_array(mb_strtolower($name), $seen, true)) {
@@ -49,6 +50,7 @@ class TicketCategories extends Migration
         // INSERT IGNORE: the column collation may treat two spellings found on
         // old tickets (case or accents) as the same name; the first one wins.
         $now = date('Y-m-d H:i:s');
+
         foreach ($names as $i => $name) {
             $this->db->table('ticket_categories')->ignore(true)->insert([
                 'name' => $name, 'position' => ($i + 1) * 10, 'active' => 1, 'created_at' => $now, 'updated_at' => $now,

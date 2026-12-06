@@ -22,13 +22,13 @@ class QueuesAndCustomFields extends Migration
 
         // Custom submission-form fields get options (for dropdowns) and per-ticket values.
         $this->db->query('ALTER TABLE ticket_fields ADD COLUMN options TEXT NULL');
-        $this->db->query("CREATE TABLE ticket_field_values (
+        $this->db->query('CREATE TABLE ticket_field_values (
             id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
             ticket_id INT UNSIGNED NOT NULL,
             field_id INT UNSIGNED NOT NULL,
             value TEXT NULL,
             UNIQUE KEY uq_ticket_field (ticket_id, field_id)
-        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
 
         // Catalog items can route straight to a team.
         $this->db->query('ALTER TABLE catalog_items ADD COLUMN group_id INT UNSIGNED NULL');

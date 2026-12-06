@@ -2,11 +2,15 @@
 
 namespace App\Controllers;
 
+use App\Libraries\Audit;
+
 class ProblemsController extends BaseController
 {
     public const STATUSES = ['Under investigation', 'Root cause identified', 'Known error', 'Resolved'];
 
-    /** Deleting a problem unlinks every incident under it, so it is supervisory. */
+    /**
+     * Deleting a problem unlinks every incident under it, so it is supervisory.
+     */
     private function canManage(): bool
     {
         return in_array($this->me['role'] ?? '', ['Administrator', 'Supervisor'], true);
@@ -18,16 +22,17 @@ class ProblemsController extends BaseController
 
         // Counted over the same scoped set the problem page lists, so the number
         // on the card never promises incidents the agent then cannot see.
-        $linkedCounts = [];
+        $linkedCounts  = [];
         $linkedTickets = $this->scopeTickets($this->db->table('tickets')->where('problem_id IS NOT NULL', null, false)->get()->getResultArray());
+
         foreach ($linkedTickets as $t) {
             $linkedCounts[(int) $t['problem_id']] = ($linkedCounts[(int) $t['problem_id']] ?? 0) + 1;
         }
 
         return view('agent/problems', $this->agentShared() + [
-            'title' => lang('Problems.list.title'), 'nav' => 'problems',
+            'title'    => lang('Problems.list.title'), 'nav' => 'problems',
             'problems' => $problems, 'linkedCounts' => $linkedCounts,
-            'users' => $this->users(),
+            'users'    => $this->users(),
         ]);
     }
 
@@ -47,18 +52,18 @@ class ProblemsController extends BaseController
             : null;
 
         return view('agent/problem', $this->agentShared() + [
-            'title' => $p['code'], 'nav' => 'problems',
-            'p' => $p, 'linked' => $linked,
-            'users' => $this->users(),
+            'title'     => $p['code'], 'nav' => 'problems',
+            'p'         => $p, 'linked' => $linked,
+            'users'     => $this->users(),
             'canManage' => $this->canManage(),
-            'article' => $article,
-            'articles' => $this->db->table('articles')->select('id, title, category')->where('status', 'Published')->orderBy('title')->get()->getResultArray(),
+            'article'   => $article,
+            'articles'  => $this->db->table('articles')->select('id, title, category')->where('status', 'Published')->orderBy('title')->get()->getResultArray(),
         ]);
     }
 
     public function update(int $id)
     {
-        $p = $this->db->table('problems')->where('id', $id)->get()->getRowArray();
+        $p    = $this->db->table('problems')->where('id', $id)->get()->getRowArray();
         $post = $this->request->getPost();
         if (! $p || empty($post['title'])) {
             $this->toast(lang('Problems.toast.needTitle'), 'warn');
@@ -74,12 +79,12 @@ class ProblemsController extends BaseController
             }
         }
         $this->db->table('problems')->where('id', $id)->update([
-            'title' => $post['title'],
-            'status' => in_array($post['status'] ?? '', self::STATUSES, true) ? $post['status'] : $p['status'],
-            'priority' => in_array($post['priority'] ?? '', ['Urgent', 'High', 'Medium', 'Low'], true) ? $post['priority'] : $p['priority'],
-            'owner_id' => (int) ($post['owner_id'] ?? $p['owner_id']),
-            'cause' => ($post['cause'] ?? '') ?: '—',
-            'workaround' => ($post['workaround'] ?? '') ?: 'None yet',
+            'title'         => $post['title'],
+            'status'        => in_array($post['status'] ?? '', self::STATUSES, true) ? $post['status'] : $p['status'],
+            'priority'      => in_array($post['priority'] ?? '', ['Urgent', 'High', 'Medium', 'Low'], true) ? $post['priority'] : $p['priority'],
+            'owner_id'      => (int) ($post['owner_id'] ?? $p['owner_id']),
+            'cause'         => ($post['cause'] ?? '') ?: '—',
+            'workaround'    => ($post['workaround'] ?? '') ?: 'None yet',
             'kb_article_id' => $kb,
         ]);
         $this->toast(lang('Problems.toast.updated', [$p['code']]));
@@ -98,7 +103,7 @@ class ProblemsController extends BaseController
         if ($p) {
             $this->db->table('tickets')->where('problem_id', $id)->update(['problem_id' => null]);
             $this->db->table('problems')->where('id', $id)->delete();
-            \App\Libraries\Audit::log('problem.deleted', $p['code'] . ' — ' . $p['title']);
+            Audit::log('problem.deleted', $p['code'] . ' — ' . $p['title']);
             $this->toast(lang('Problems.toast.deleted', [$p['code']]), 'bad');
         }
 
@@ -117,13 +122,13 @@ class ProblemsController extends BaseController
             return $this->response->setStatusCode(404, 'Not found');
         }
 
-        $q = trim((string) $this->request->getGet('q'));
+        $q          = trim((string) $this->request->getGet('q'));
         $candidates = $this->scopeTickets(
-            $this->db->table('tickets')->where('problem_id', null)->orderBy('updated_at', 'DESC')->get()->getResultArray()
+            $this->db->table('tickets')->where('problem_id', null)->orderBy('updated_at', 'DESC')->get()->getResultArray(),
         );
         $linked = $this->scopeTickets($this->db->table('tickets')->where('problem_id', $id)->get()->getResultArray());
 
-        $ids = array_merge(array_column($candidates, 'id'), array_column($linked, 'id'));
+        $ids   = array_merge(array_column($candidates, 'id'), array_column($linked, 'id'));
         $descs = [];
         if ($ids) {
             foreach ($this->db->table('ticket_messages')->whereIn('ticket_id', $ids)->where('kind', 'description')->get()->getResultArray() as $m) {
@@ -136,14 +141,16 @@ class ProblemsController extends BaseController
         $problemWords = $words($p['title'] . ' ' . $p['cause'] . ' ' . $p['workaround']);
         // Wording common to the incidents already linked is the strongest signal.
         $clusterWords = [];
+
         foreach ($linked as $l) {
             $clusterWords = array_merge($clusterWords, $words($l['subject'] . ' ' . ($descs[(int) $l['id']] ?? '')));
         }
         $clusterWords = array_values(array_unique($clusterWords));
-        $linkedCats = array_values(array_unique(array_column($linked, 'category')));
+        $linkedCats   = array_values(array_unique(array_column($linked, 'category')));
 
         $needle = mb_strtolower($q);
         $scored = [];
+
         foreach ($candidates as $t) {
             if ($q !== '') {
                 $hay = mb_strtolower($t['code'] . ' ' . $t['subject'] . ' ' . ($descs[(int) $t['id']] ?? '')
@@ -153,8 +160,8 @@ class ProblemsController extends BaseController
                 }
             }
 
-            $tw = $words($t['subject'] . ' ' . ($descs[(int) $t['id']] ?? ''));
-            $score = 0;
+            $tw      = $words($t['subject'] . ' ' . ($descs[(int) $t['id']] ?? ''));
+            $score   = 0;
             $reasons = [];
 
             // A single shared word is weak evidence; two or more is a real signal.
@@ -193,9 +200,9 @@ class ProblemsController extends BaseController
         usort($scored, static fn ($a, $b) => $b['score'] <=> $a['score']);
 
         return view('agent/_problem_link_modal', [
-            'p' => $p, 'q' => $q,
-            'results' => array_slice($scored, 0, 12),
-            'users' => $this->users(),
+            'p'        => $p, 'q' => $q,
+            'results'  => array_slice($scored, 0, 12),
+            'users'    => $this->users(),
             'listOnly' => $this->request->getGet('list') === '1',
         ]);
     }
@@ -208,9 +215,10 @@ class ProblemsController extends BaseController
         }
 
         // Accepts one code or many, so a whole cluster can be linked in one go.
-        $codes = (array) ($this->request->getPost('codes') ?: array_filter([$this->request->getPost('code')]));
-        $done  = 0;
+        $codes  = (array) ($this->request->getPost('codes') ?: array_filter([$this->request->getPost('code')]));
+        $done   = 0;
         $denied = 0;
+
         foreach ($codes as $code) {
             $t = $this->ticketByCode((string) $code);
             if (! $t) {
@@ -263,14 +271,14 @@ class ProblemsController extends BaseController
             return redirect()->back();
         }
         $row = $this->db->query("SELECT MAX(CAST(SUBSTRING_INDEX(code,'-',-1) AS UNSIGNED)) AS n FROM problems")->getRowArray();
-        $n = max(44, (int) ($row['n'] ?? 0)) + 1;
+        $n   = max(44, (int) ($row['n'] ?? 0)) + 1;
         $this->db->table('problems')->insert([
-            'code' => 'PRB-' . str_pad((string) $n, 4, '0', STR_PAD_LEFT),
-            'title' => $p['title'], 'status' => 'Under investigation',
+            'code'     => 'PRB-' . str_pad((string) $n, 4, '0', STR_PAD_LEFT),
+            'title'    => $p['title'], 'status' => 'Under investigation',
             'priority' => in_array($p['priority'] ?? '', ['Urgent', 'High', 'Medium', 'Low'], true) ? $p['priority'] : 'Medium',
             'owner_id' => $this->me['id'],
-            'linked' => 0, 'opened_at' => date('Y-m-d H:i:s'),
-            'cause' => '—', 'workaround' => ($p['workaround'] ?? '') ?: 'None yet',
+            'linked'   => 0, 'opened_at' => date('Y-m-d H:i:s'),
+            'cause'    => '—', 'workaround' => ($p['workaround'] ?? '') ?: 'None yet',
         ]);
         $this->toast(lang('Problems.toast.raised'));
 

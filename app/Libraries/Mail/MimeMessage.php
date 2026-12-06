@@ -2,6 +2,8 @@
 
 namespace App\Libraries\Mail;
 
+use Throwable;
+
 /**
  * A small, dependency-free MIME (RFC 2045–2047, 2231) reader for the email
  * intake paths that receive raw messages (IMAP). It extracts what a ticket
@@ -16,13 +18,19 @@ final class MimeMessage
     public const MAX_DEPTH = 8;
     public const MAX_PARTS = 100;
 
-    /** @var list<array{0: string, 1: string}> [lower-case name, unfolded raw value], in message order */
+    /**
+     * @var list<array{0: string, 1: string}> [lower-case name, unfolded raw value], in message order
+     */
     public array $headers = [];
 
-    /** Plain-text body: text/plain preferred, else text/html converted. */
+    /**
+     * Plain-text body: text/plain preferred, else text/html converted.
+     */
     public string $text = '';
 
-    /** @var list<array{name: string, bytes: string, type: string}> file attachments, in message order */
+    /**
+     * @var list<array{name: string, bytes: string, type: string}> file attachments, in message order
+     */
     public array $attachments = [];
 
     private int $parts = 0;
@@ -33,17 +41,19 @@ final class MimeMessage
         // One line-ending convention for everything below. Mail bodies over
         // IMAP are 7bit/8bit/base64/quoted-printable text; none of them depend
         // on CRLF versus LF.
-        $raw = str_replace("\r\n", "\n", $raw);
+        $raw              = str_replace("\r\n", "\n", $raw);
         [$headers, $body] = self::splitEntity($raw);
-        $m->headers = $headers;
-        $texts = [];
+        $m->headers       = $headers;
+        $texts            = [];
         $m->walk($headers, $body, 0, false, $texts);
         $m->text = trim(implode("\n\n", array_filter($texts, static fn ($t) => trim($t) !== '')));
 
         return $m;
     }
 
-    /** The first value of a header, decoded to UTF-8 text, or ''. */
+    /**
+     * The first value of a header, decoded to UTF-8 text, or ''.
+     */
     public function header(string $name): string
     {
         $raw = $this->rawHeader($name);
@@ -51,10 +61,13 @@ final class MimeMessage
         return $raw === null ? '' : self::decodeWords($raw);
     }
 
-    /** The first raw (undecoded) value of a header, or null. */
+    /**
+     * The first raw (undecoded) value of a header, or null.
+     */
     public function rawHeader(string $name): ?string
     {
         $name = strtolower($name);
+
         foreach ($this->headers as [$n, $v]) {
             if ($n === $name) {
                 return $v;
@@ -64,7 +77,9 @@ final class MimeMessage
         return null;
     }
 
-    /** @return list<string> every raw value of a header, top of the message first */
+    /**
+     * @return list<string> every raw value of a header, top of the message first
+     */
     public function rawHeaders(string $name): array
     {
         $name = strtolower($name);
@@ -77,15 +92,19 @@ final class MimeMessage
         return self::oneLine($this->header('subject'));
     }
 
-    /** @return array{email: string, name: string} the first address in From */
+    /**
+     * @return array{email: string, name: string} the first address in From
+     */
     public function from(): array
     {
         return self::parseAddress($this->rawHeader('from') ?? '');
     }
 
-    /* ------------------------------------------------------------ addresses */
+    // ------------------------------------------------------------ addresses
 
-    /** @return array{email: string, name: string} */
+    /**
+     * @return array{email: string, name: string}
+     */
     public static function parseAddress(string $raw): array
     {
         $raw = self::oneLine($raw);
@@ -109,7 +128,7 @@ final class MimeMessage
         return ['email' => '', 'name' => ''];
     }
 
-    /* ------------------------------------------------------------ structure */
+    // ------------------------------------------------------------ structure
 
     /**
      * @param list<array{0: string, 1: string}> $headers
@@ -120,10 +139,10 @@ final class MimeMessage
         if (++$this->parts > self::MAX_PARTS) {
             return;
         }
-        [$type, $params] = self::contentType(self::first($headers, 'content-type'));
+        [$type, $params]         = self::contentType(self::first($headers, 'content-type'));
         [$disposition, $dparams] = self::disposition(self::first($headers, 'content-disposition'));
-        $filename = self::paramValue($dparams, 'filename') ?? self::paramValue($params, 'name') ?? '';
-        $filename = self::oneLine(self::decodeWords($filename));
+        $filename                = self::paramValue($dparams, 'filename') ?? self::paramValue($params, 'name') ?? '';
+        $filename                = self::oneLine(self::decodeWords($filename));
 
         if (str_starts_with($type, 'multipart/')) {
             if ($depth >= self::MAX_DEPTH) {
@@ -137,6 +156,7 @@ final class MimeMessage
                 return;
             }
             $related = $type === 'multipart/related';
+
             foreach ($children as $i => [$h, $b]) {
                 // In multipart/related only the first part is the document;
                 // the rest are its embedded images (logos, signatures).
@@ -152,8 +172,8 @@ final class MimeMessage
             // Only the attached message's subject is read, for its file name:
             // parsing it whole would let nested messages recurse without limit.
             [$innerHeaders] = self::splitEntity($content);
-            $subject = self::oneLine(self::decodeWords(self::first($innerHeaders, 'subject')));
-            $name    = $filename !== '' ? $filename : (($subject !== '' ? mb_substr($subject, 0, 100) : 'message') . '.eml');
+            $subject        = self::oneLine(self::decodeWords(self::first($innerHeaders, 'subject')));
+            $name           = $filename !== '' ? $filename : (($subject !== '' ? mb_substr($subject, 0, 100) : 'message') . '.eml');
             $this->attach($name, $content, $type);
 
             return;
@@ -179,11 +199,14 @@ final class MimeMessage
         $this->attach($filename !== '' ? $filename : self::fallbackName($type), $content, $type);
     }
 
-    /** @param list<array{0: list<array{0: string, 1: string}>, 1: string}> $children */
+    /**
+     * @param list<array{0: list<array{0: string, 1: string}>, 1: string}> $children
+     */
     private function walkAlternative(array $children, int $depth, bool $inRelated, array &$texts): void
     {
         // Prefer the plain-text rendering; fall back to the richest other one.
         $pick = null;
+
         foreach ($children as $i => [$h]) {
             [$t] = self::contentType(self::first($h, 'content-type'));
             if ($t === 'text/plain') {
@@ -208,17 +231,19 @@ final class MimeMessage
     private static function fallbackName(string $type): string
     {
         $ext = [
-            'image/png' => 'png', 'image/jpeg' => 'jpg', 'image/gif' => 'gif', 'image/webp' => 'webp',
-            'application/pdf' => 'pdf', 'text/csv' => 'csv', 'text/calendar' => 'ics',
+            'image/png'        => 'png', 'image/jpeg' => 'jpg', 'image/gif' => 'gif', 'image/webp' => 'webp',
+            'application/pdf'  => 'pdf', 'text/csv' => 'csv', 'text/calendar' => 'ics',
             'application/json' => 'json', 'application/zip' => 'zip',
         ][$type] ?? 'bin';
 
         return 'attachment.' . $ext;
     }
 
-    /* ------------------------------------------------------------ entities */
+    // ------------------------------------------------------------ entities
 
-    /** @return array{0: list<array{0: string, 1: string}>, 1: string} */
+    /**
+     * @return array{0: list<array{0: string, 1: string}>, 1: string}
+     */
     private static function splitEntity(string $raw): array
     {
         $pos = strpos($raw, "\n\n");
@@ -233,6 +258,7 @@ final class MimeMessage
             $body = (string) substr($raw, $pos + 2);
         }
         $headers = [];
+
         foreach (explode("\n", $head) as $line) {
             if ($line === '') {
                 continue;
@@ -252,12 +278,15 @@ final class MimeMessage
         return [$headers, $body];
     }
 
-    /** @return list<array{0: list<array{0: string, 1: string}>, 1: string}> */
+    /**
+     * @return list<array{0: list<array{0: string, 1: string}>, 1: string}>
+     */
     private static function splitMultipart(string $body, string $boundary): array
     {
-        $delim = '--' . $boundary;
-        $parts = [];
+        $delim   = '--' . $boundary;
+        $parts   = [];
         $current = null;
+
         foreach (explode("\n", $body) as $line) {
             $trimmed = rtrim($line, " \t");
             if ($trimmed === $delim . '--') {
@@ -285,7 +314,9 @@ final class MimeMessage
         return array_map(static fn ($lines) => self::splitEntity(implode("\n", $lines)), $parts);
     }
 
-    /** @param list<array{0: string, 1: string}> $headers */
+    /**
+     * @param list<array{0: string, 1: string}> $headers
+     */
     private static function first(array $headers, string $name): string
     {
         foreach ($headers as [$n, $v]) {
@@ -300,19 +331,21 @@ final class MimeMessage
     private static function decodeBody(string $body, string $encoding): string
     {
         return match ($encoding) {
-            'base64' => (string) base64_decode(preg_replace('/[^A-Za-z0-9+\/=]/', '', $body) ?? '', false),
+            'base64'           => (string) base64_decode(preg_replace('/[^A-Za-z0-9+\/=]/', '', $body) ?? '', false),
             'quoted-printable' => quoted_printable_decode($body),
-            default => $body,
+            default            => $body,
         };
     }
 
-    /* ------------------------------------------------------------ parameters */
+    // ------------------------------------------------------------ parameters
 
-    /** @return array{0: string, 1: array<string, string>} lower-case type and raw parameters */
+    /**
+     * @return array{0: string, 1: array<string, string>} lower-case type and raw parameters
+     */
     private static function contentType(string $value): array
     {
         [$main, $params] = self::splitParams($value);
-        $type = strtolower($main);
+        $type            = strtolower($main);
         if (! preg_match('#^[a-z0-9!\#$&^_.+-]+/[a-z0-9!\#$&^_.+-]+$#', $type)) {
             $type = 'text/plain'; // RFC 2045: missing or unusable means text/plain
         }
@@ -320,7 +353,9 @@ final class MimeMessage
         return [$type, $params];
     }
 
-    /** @return array{0: string, 1: array<string, string>} */
+    /**
+     * @return array{0: string, 1: array<string, string>}
+     */
     private static function disposition(string $value): array
     {
         [$main, $params] = self::splitParams($value);
@@ -328,13 +363,16 @@ final class MimeMessage
         return [strtolower($main), $params];
     }
 
-    /** @return array{0: string, 1: array<string, string>} */
+    /**
+     * @return array{0: string, 1: array<string, string>}
+     */
     private static function splitParams(string $value): array
     {
         $tokens = [];
-        $buf = '';
+        $buf    = '';
         $quoted = false;
-        $len = strlen($value);
+        $len    = strlen($value);
+
         for ($i = 0; $i < $len; $i++) {
             $c = $value[$i];
             if ($c === '\\' && $quoted && $i + 1 < $len) {
@@ -349,15 +387,16 @@ final class MimeMessage
             }
             if ($c === ';' && ! $quoted) {
                 $tokens[] = $buf;
-                $buf = '';
+                $buf      = '';
 
                 continue;
             }
             $buf .= $c;
         }
         $tokens[] = $buf;
-        $main = trim((string) array_shift($tokens));
-        $params = [];
+        $main     = trim((string) array_shift($tokens));
+        $params   = [];
+
         foreach ($tokens as $t) {
             $eq = strpos($t, '=');
             if ($eq === false) {
@@ -384,14 +423,15 @@ final class MimeMessage
             return self::rfc2231($params[$name . '*'], true);
         }
         if (isset($params[$name . '*0']) || isset($params[$name . '*0*'])) {
-            $out = '';
+            $out     = '';
             $charset = null;
+
             for ($i = 0; $i < 50; $i++) {
                 if (isset($params[$name . '*' . $i . '*'])) {
                     $piece = $params[$name . '*' . $i . '*'];
                     if ($i === 0 && preg_match("/^([^']*)'[^']*'(.*)$/s", $piece, $m)) {
                         $charset = $m[1] ?: null;
-                        $piece = $m[2];
+                        $piece   = $m[2];
                     }
                     $out .= rawurldecode($piece);
                 } elseif (isset($params[$name . '*' . $i])) {
@@ -416,9 +456,11 @@ final class MimeMessage
         return rawurldecode($value);
     }
 
-    /* ------------------------------------------------------------ text */
+    // ------------------------------------------------------------ text
 
-    /** RFC 2047 encoded words (=?charset?B|Q?...?=) to UTF-8; anything else is made valid UTF-8. */
+    /**
+     * RFC 2047 encoded words (=?charset?B|Q?...?=) to UTF-8; anything else is made valid UTF-8.
+     */
     public static function decodeWords(string $value): string
     {
         // Whitespace between two adjacent encoded words is not part of the text.
@@ -426,7 +468,7 @@ final class MimeMessage
 
         $out = preg_replace_callback('/=\?([^?\s]+)\?([BbQq])\?([^?\s]*)\?=/', static function ($m) {
             $charset = preg_replace('/\*.*$/', '', $m[1]); // drop an RFC 2231 language tag
-            $bytes = strtoupper($m[2]) === 'B'
+            $bytes   = strtoupper($m[2]) === 'B'
                 ? (string) base64_decode($m[3], false)
                 : quoted_printable_decode(str_replace('_', ' ', $m[3]));
 
@@ -436,7 +478,9 @@ final class MimeMessage
         return self::toUtf8((string) $out, '');
     }
 
-    /** Convert $bytes from $charset to valid UTF-8 without ever failing. */
+    /**
+     * Convert $bytes from $charset to valid UTF-8 without ever failing.
+     */
     public static function toUtf8(string $bytes, string $charset): string
     {
         $cs = strtolower(trim($charset, " \t\"'"));
@@ -459,7 +503,7 @@ final class MimeMessage
                 if (is_string($out)) {
                     return mb_scrub($out, 'UTF-8');
                 }
-            } catch (\Throwable) {
+            } catch (Throwable) {
                 // fall through
             }
         }
@@ -473,13 +517,15 @@ final class MimeMessage
         return mb_check_encoding($bytes, 'UTF-8') ? $bytes : (string) mb_convert_encoding($bytes, 'UTF-8', 'Windows-1252');
     }
 
-    /** A rough but safe HTML-to-text conversion for mail bodies. */
+    /**
+     * A rough but safe HTML-to-text conversion for mail bodies.
+     */
     public static function htmlToText(string $html): string
     {
         $html = (string) preg_replace('/<(style|script|head)\b[^>]*>.*?<\/\1>/is', '', $html);
         $html = (string) preg_replace('/<br\s*\/?>|<\/p>|<\/div>|<\/li>|<\/tr>|<\/h[1-6]>/i', "\n", $html);
         $text = html_entity_decode(strip_tags($html), ENT_QUOTES | ENT_HTML5, 'UTF-8');
-        $text = (string) preg_replace("/[ \t\x{00A0}]+/u", ' ', $text);
+        $text = (string) preg_replace("/[ \t\\x{00A0}]+/u", ' ', $text);
         $text = (string) preg_replace("/ *\n */", "\n", $text);
         $text = (string) preg_replace("/\n{3,}/", "\n\n", $text);
 

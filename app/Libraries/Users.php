@@ -23,7 +23,9 @@ class Users
         return mb_strtolower(trim($email), 'UTF-8');
     }
 
-    /** The account whose email is exactly this address, or null. */
+    /**
+     * The account whose email is exactly this address, or null.
+     */
     public static function byEmail(string $email, bool $activeOnly = false): ?array
     {
         $want = self::normalize($email);
@@ -34,6 +36,7 @@ class Users
         if ($activeOnly) {
             $q->where('active', 1);
         }
+
         foreach ($q->get()->getResultArray() as $row) {
             if (self::normalize((string) $row['email']) === $want) {
                 return $row;
@@ -77,7 +80,9 @@ class Users
             ->update();
     }
 
-    /** True when any account collides with this address under the column collation (look-alikes included). */
+    /**
+     * True when any account collides with this address under the column collation (look-alikes included).
+     */
     public static function emailTaken(string $email): bool
     {
         return db_connect()->table('users')->where('email', self::normalize($email))->countAllResults() > 0;

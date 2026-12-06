@@ -85,9 +85,9 @@ final class CategoriesAdminTest extends FeatureTestCase
         $this->db->table('routing_rules')->insert(['position' => 5, 'match_type' => 'Category', 'match_value' => 'Network', 'group_id' => 2, 'active' => 1]);
         $this->db->table('routing_rules')->insert(['position' => 6, 'match_type' => 'Subject contains', 'match_value' => 'Network', 'group_id' => 2, 'active' => 1]);
         $this->db->table('automations')->insert([
-            'name' => 'Network to NOC', 'when_event' => 'Ticket is created', 'runs' => 0, 'active' => 1,
+            'name'       => 'Network to NOC', 'when_event' => 'Ticket is created', 'runs' => 0, 'active' => 1,
             'conditions' => json_encode([['field' => 'category', 'op' => 'equals', 'value' => 'Network']]),
-            'actions' => json_encode([['type' => 'add_tag', 'value' => 'noc']]),
+            'actions'    => json_encode([['type' => 'add_tag', 'value' => 'noc']]),
         ]);
         $id = (int) $this->category('Network')['id'];
 

@@ -2,6 +2,8 @@
 
 namespace App\Libraries;
 
+use Throwable;
+
 /**
  * Polls a Microsoft 365 mailbox through the Graph API and turns unread
  * messages into tickets (or replies) via TicketIntake.
@@ -31,14 +33,19 @@ class GraphMail
         return trim($text);
     }
 
-    /** Download a message's file attachments and store them on disk. */
+    /**
+     * Download a message's file attachments and store them on disk.
+     *
+     * @param mixed $client
+     */
     private static function fetchAttachments($client, array $headers, string $mailbox, string $messageId): array
     {
         $out = [];
+
         try {
             $res = $client->get(
                 'https://graph.microsoft.com/v1.0/users/' . $mailbox . '/messages/' . rawurlencode($messageId) . '/attachments',
-                ['headers' => $headers]
+                ['headers' => $headers],
             );
             if ($res->getStatusCode() >= 400) {
                 log_message('error', 'GraphMail attachment list failed for {id}', ['id' => $messageId]);
@@ -46,6 +53,7 @@ class GraphMail
                 return [];
             }
             $json = json_decode((string) $res->getBody(), true) ?: [];
+
             foreach ($json['value'] ?? [] as $a) {
                 // Only real file attachments. Inline images (signatures, logos) are
                 // skipped quietly; anything else that is not kept is noted on the ticket.
@@ -67,7 +75,7 @@ class GraphMail
                     $out[] = $stored;
                 }
             }
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             log_message('error', 'GraphMail attachment fetch failed: {msg}', ['msg' => $e->getMessage()]);
         }
 
@@ -90,12 +98,13 @@ class GraphMail
         if (! is_dir(dirname($lockPath))) {
             @mkdir(dirname($lockPath), 0775, true);
         }
-        $lock = @fopen($lockPath, 'c');
+        $lock = @fopen($lockPath, 'cb');
         if ($lock && ! flock($lock, LOCK_EX | LOCK_NB)) {
             fclose($lock);
 
             return ['A mailbox poll is already running — skipped this one.'];
         }
+
         try {
             return self::pollLocked($limit);
         } finally {
@@ -117,7 +126,8 @@ class GraphMail
     {
         $want = ['auto-submitted', 'x-auto-response-suppress', 'precedence', 'in-reply-to', 'references', 'x-autoreply', 'x-autorespond',
             'authentication-results', 'x-ms-exchange-organization-authas'];
-        $out  = [];
+        $out = [];
+
         foreach ((array) ($msg['internetMessageHeaders'] ?? []) as $h) {
             $name = strtolower((string) ($h['name'] ?? ''));
             if (in_array($name, $want, true) && ! isset($out[$name])) {
@@ -137,6 +147,7 @@ class GraphMail
     public static function recipientAddresses(mixed $list): array
     {
         $out = [];
+
         foreach (is_array($list) ? $list : [] as $r) {
             $a = is_array($r) ? ($r['emailAddress']['address'] ?? null) : null;
             if (is_string($a) && trim($a) !== '') {
@@ -163,7 +174,7 @@ class GraphMail
             'https://graph.microsoft.com/v1.0/users/' . $mailbox . '/mailFolders/Inbox/messages'
             . '?$filter=isRead%20eq%20false&$top=' . $limit . '&$orderby=receivedDateTime%20asc'
             . '&$select=id,subject,from,toRecipients,ccRecipients,body,bodyPreview,receivedDateTime,hasAttachments,internetMessageId,internetMessageHeaders',
-            ['headers' => $headers]
+            ['headers' => $headers],
         );
         $json = json_decode((string) $res->getBody(), true) ?: [];
         if ($res->getStatusCode() >= 400) {
@@ -180,6 +191,7 @@ class GraphMail
 
         $intake  = new TicketIntake();
         $actions = [];
+
         foreach ($messages as $msg) {
             $from    = (string) ($msg['from']['emailAddress']['address'] ?? '');
             $subject = (string) ($msg['subject'] ?? '');
@@ -191,8 +203,8 @@ class GraphMail
 
             // Attachments are fetched lazily: intake only asks for them once the
             // sender has been accepted, so dropped mail leaves nothing on disk.
-            $atts    = [];
-            $fetch   = static function () use (&$atts, $client, $headers, $mailbox, $msg) {
+            $atts  = [];
+            $fetch = static function () use (&$atts, $client, $headers, $mailbox, $msg) {
                 return $atts = ! empty($msg['hasAttachments']) ? self::fetchAttachments($client, $headers, $mailbox, (string) $msg['id']) : [];
             };
             $hmap = self::headerMap($msg);
@@ -204,14 +216,14 @@ class GraphMail
                 'headers'     => $hmap,
                 // Exchange strips X-MS-Exchange-Organization-* from mail arriving
                 // from outside, so on this path "AuthAs: Internal" is trustworthy.
-                'source'      => 'graph',
+                'source' => 'graph',
                 // The other recipients ([{emailAddress: {name, address}}]): a NEW
                 // ticket copies them (TicketCc::forIntake).
-                'to'          => self::recipientAddresses($msg['toRecipients'] ?? []),
-                'cc'          => self::recipientAddresses($msg['ccRecipients'] ?? []),
+                'to' => self::recipientAddresses($msg['toRecipients'] ?? []),
+                'cc' => self::recipientAddresses($msg['ccRecipients'] ?? []),
             ];
 
-            $result = $intake->inboundEmail($from, $subject, $text, $fetch, $meta);
+            $result    = $intake->inboundEmail($from, $subject, $text, $fetch, $meta);
             $actions[] = $result['ok']
                 ? $result['ticket'] . ' ' . $result['action'] . ' (from ' . $from . ')' . ($atts ? ' with ' . count($atts) . ' attachment(s)' : '')
                 : ucfirst($result['action']) . ' message from ' . ($from ?: '?') . ' — ' . $result['reason'];
@@ -219,7 +231,7 @@ class GraphMail
             // Mark processed messages read so they are not ingested twice.
             $patch = $client->patch(
                 'https://graph.microsoft.com/v1.0/users/' . $mailbox . '/messages/' . rawurlencode($msg['id']),
-                ['headers' => $headers + ['Content-Type' => 'application/json'], 'body' => json_encode(['isRead' => true])]
+                ['headers' => $headers + ['Content-Type' => 'application/json'], 'body' => json_encode(['isRead' => true])],
             );
             if ($patch->getStatusCode() >= 400) {
                 log_message('error', 'GraphMail mark-read failed for message {id}', ['id' => $msg['id']]);

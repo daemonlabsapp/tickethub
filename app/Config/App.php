@@ -242,6 +242,7 @@ class App extends BaseConfig
     public static function parseProxyIPs(string $raw): array
     {
         $out = [];
+
         foreach (preg_split('/[\s,]+/', trim($raw)) ?: [] as $entry) {
             if ($entry === '') {
                 continue;

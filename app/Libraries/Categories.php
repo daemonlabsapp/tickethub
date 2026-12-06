@@ -14,16 +14,22 @@ final class Categories
 {
     public const MAX_LENGTH = 40; // tickets.category is VARCHAR(40)
 
-    /** @var list<array{id:int,name:string,position:int,active:bool}>|null */
+    /**
+     * @var list<array{id:int,name:string,position:int,active:bool}>|null
+     */
     private static ?array $rows = null;
 
-    /** Forget the cached list (after a change, or between tests). */
+    /**
+     * Forget the cached list (after a change, or between tests).
+     */
     public static function flush(): void
     {
         self::$rows = null;
     }
 
-    /** True once the migration has created the table. */
+    /**
+     * True once the migration has created the table.
+     */
     public static function ready(): bool
     {
         try {
@@ -74,6 +80,7 @@ final class Categories
             return TH_CATEGORIES;
         }
         $out = [];
+
         foreach ($rows as $r) {
             if (! $activeOnly || $r['active']) {
                 $out[] = $r['name'];
@@ -144,6 +151,7 @@ final class Categories
         $newL    = mb_strtolower($new);
         $changed = false;
         $review  = false;
+
         foreach ($conditions as $k => $c) {
             if (! is_array($c) || ($c['field'] ?? '') !== 'category') {
                 continue;
@@ -153,7 +161,7 @@ final class Categories
             if (in_array($op, ['equals', 'not_equals'], true)) {
                 if ($v === $oldL && (string) $c['value'] !== $new) {
                     $conditions[$k]['value'] = $new;
-                    $changed = true;
+                    $changed                 = true;
                 }
 
                 continue;

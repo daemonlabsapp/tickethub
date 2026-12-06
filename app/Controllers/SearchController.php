@@ -3,9 +3,16 @@
 namespace App\Controllers;
 
 use App\Libraries\NotificationPrefs;
+use App\Libraries\Settings;
+use Throwable;
 
 class SearchController extends BaseController
 {
+    /**
+     * Settings key holding when this user last cleared the bell ("Mark all read").
+     */
+    private const SEEN_KEY = 'notif_seen_u';
+
     /**
      * JSON results for the command palette. Each hit carries a `group` (Tickets,
      * People, Assets, Articles, Pages) and comes back in that order, so the
@@ -23,19 +30,22 @@ class SearchController extends BaseController
             ], $rows));
         }
 
-        $q = mb_strtolower(trim((string) $this->request->getGet('q')));
+        $q      = mb_strtolower(trim((string) $this->request->getGet('q')));
         $groups = ['Tickets' => [], 'People' => [], 'Assets' => [], 'Articles' => [], 'Pages' => []];
 
         if ($q) {
             $tickets = $this->scopeWhere($this->db->table('tickets'))
                 ->groupStart()->like('code', $q)->orLike('subject', $q)->groupEnd()
                 ->orderBy('updated_at', 'DESC')->limit(6)->get()->getResultArray();
+
             foreach ($tickets as $t) {
                 $groups['Tickets'][] = ['label' => $t['subject'], 'meta' => $t['code'] . ' · ' . $t['status'], 'url' => site_url('app/tickets/' . $t['code']), 'icon' => th_icon('inbox', 'w-4 h-4')];
             }
+
             foreach ($this->db->table('users')->where('role', 'Requester')->like('name', $q)->limit(5)->get()->getResultArray() as $u) {
                 $groups['People'][] = ['label' => $u['name'], 'meta' => $u['dept'] . ' · ' . $u['site'], 'url' => site_url('app/tickets?q=' . urlencode($u['name'])), 'icon' => th_icon('user', 'w-4 h-4')];
             }
+
             foreach ($this->db->table('assets')->get()->getResultArray() as $a) {
                 if (count($groups['Assets']) >= 5) {
                     break;
@@ -44,6 +54,7 @@ class SearchController extends BaseController
                     $groups['Assets'][] = ['label' => $a['name'], 'meta' => $a['tag'] . ' · ' . $a['model'], 'url' => site_url('app/assets/' . $a['id']), 'icon' => th_icon('server', 'w-4 h-4')];
                 }
             }
+
             foreach ($this->db->table('articles')->like('title', $q)->limit(5)->get()->getResultArray() as $a) {
                 $groups['Articles'][] = ['label' => $a['title'], 'meta' => $a['category'], 'url' => site_url('app/kb/' . $a['id']), 'icon' => th_icon('book', 'w-4 h-4')];
             }
@@ -57,6 +68,7 @@ class SearchController extends BaseController
         if ($this->isAdmin()) {
             $pages[] = ['admin', 'Admin', 'cog'];
         }
+
         foreach ($pages as [$path, $label, $ic]) {
             if (! $q || str_contains(mb_strtolower($label), $q)) {
                 $groups['Pages'][] = ['label' => $label, 'meta' => '', 'url' => site_url('app/' . $path), 'icon' => th_icon($ic, 'w-4 h-4')];
@@ -64,6 +76,7 @@ class SearchController extends BaseController
         }
 
         $hits = [];
+
         foreach ($groups as $name => $rows) {
             foreach ($rows as $row) {
                 $hits[] = $row + ['group' => $name];
@@ -72,9 +85,6 @@ class SearchController extends BaseController
 
         return $this->response->setJSON($hits);
     }
-
-    /** Settings key holding when this user last cleared the bell ("Mark all read"). */
-    private const SEEN_KEY = 'notif_seen_u';
 
     /**
      * When the user last pressed "Mark all read", for the computed items (SLA
@@ -85,9 +95,10 @@ class SearchController extends BaseController
     public static function seenMarker(int $userId): array
     {
         $d = null;
+
         try {
-            $d = json_decode(\App\Libraries\Settings::get(self::SEEN_KEY . $userId, ''), true);
-        } catch (\Throwable $e) {
+            $d = json_decode(Settings::get(self::SEEN_KEY . $userId, ''), true);
+        } catch (Throwable $e) {
             // settings table unavailable — treat as never seen
         }
 
@@ -97,20 +108,27 @@ class SearchController extends BaseController
         ];
     }
 
-    /** Latest announcement that has not expired (expiry column may not be migrated). */
+    /**
+     * Latest announcement that has not expired (expiry column may not be migrated).
+     *
+     * @param mixed $db
+     */
     public static function currentAnnouncement($db): ?array
     {
         $now = date('Y-m-d H:i:s');
+
         try {
             return $db->table('announcements')
                 ->groupStart()->where('expires_at', null)->orWhere('expires_at >', $now)->groupEnd()
                 ->orderBy('created_at', 'DESC')->limit(1)->get()->getRowArray();
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             return $db->table('announcements')->orderBy('created_at', 'DESC')->limit(1)->get()->getRowArray();
         }
     }
 
-    /** Server-rendered modal: a requester's ticket history. */
+    /**
+     * Server-rendered modal: a requester's ticket history.
+     */
     public function requesterHistory(int $id)
     {
         $u = $this->userById($id);
@@ -131,30 +149,31 @@ class SearchController extends BaseController
         $me = (int) $this->me['id'];
         // Account → Notifications, In-app column: hide what the user switched off
         // (stored rows by kind, computed items by NotificationPrefs::BELL_ITEMS).
-        $prefs = NotificationPrefs::load($me);
+        $prefs  = NotificationPrefs::load($me);
         $unread = [];
         $recent = [];
+
         try {
             $unread = NotificationPrefs::excludeMuted($this->db->table('notifications')->where('user_id', $me)->where('read_at', null), $me)
                 ->orderBy('created_at', 'DESC')->limit(30)->get()->getResultArray();
             $recent = NotificationPrefs::excludeMuted($this->db->table('notifications')->where('user_id', $me)->where('read_at IS NOT NULL', null, false), $me)
                 ->orderBy('read_at', 'DESC')->limit(5)->get()->getResultArray();
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             // table not migrated yet
         }
 
         // Same set as the queue's "Past due" view: open and past the resolution
         // target, paused (waiting on the requester) included. Newest breach first,
         // so the panel can show a single row or a collapsed "N tickets" summary.
-        $now = date('Y-m-d H:i:s');
-        $pastDue = fn () => $this->scopeWhere($this->db->table('tickets')->whereIn('status', TH_OPEN_STATES)->where('res_due <', $now));
+        $now          = date('Y-m-d H:i:s');
+        $pastDue      = fn () => $this->scopeWhere($this->db->table('tickets')->whereIn('status', TH_OPEN_STATES)->where('res_due <', $now));
         $overdueCount = $overduePaused = 0;
-        $overdue = $mentions = $approvals = [];
+        $overdue      = $mentions = $approvals = [];
         $announcement = null;
         if (NotificationPrefs::inAppAllowed('sla_breach', $prefs)) {
             $overdueCount  = (int) $pastDue()->countAllResults();
             $overduePaused = (int) $pastDue()->where('paused_at IS NOT NULL', null, false)->countAllResults();
-            $overdue = $pastDue()->orderBy('res_due', 'DESC')->limit(3)->get()->getResultArray();
+            $overdue       = $pastDue()->orderBy('res_due', 'DESC')->limit(3)->get()->getResultArray();
         }
         if (NotificationPrefs::inAppAllowed('follow_up', $prefs)) {
             $mentions = $this->db->table('tickets')->where('agent_id', $me)->where('status', 'Pending')->orderBy('updated_at', 'DESC')->limit(10)->get()->getResultArray();
@@ -167,10 +186,10 @@ class SearchController extends BaseController
         }
 
         return view('agent/_notifications_modal', [
-            'unread' => $unread, 'recent' => $recent,
-            'overdue' => $overdue, 'overdueCount' => $overdueCount, 'overduePaused' => $overduePaused,
+            'unread'   => $unread, 'recent' => $recent,
+            'overdue'  => $overdue, 'overdueCount' => $overdueCount, 'overduePaused' => $overduePaused,
             'mentions' => $mentions, 'approvals' => $approvals, 'announcement' => $announcement,
-            'seen' => self::seenMarker($me),
+            'seen'     => self::seenMarker($me),
         ]);
     }
 
@@ -182,10 +201,11 @@ class SearchController extends BaseController
     {
         $this->db->table('notifications')->where('user_id', (int) $this->me['id'])->where('read_at', null)
             ->update(['read_at' => date('Y-m-d H:i:s')]);
+
         try {
             $maxChange = (int) ($this->db->table('changes')->selectMax('id')->get()->getRowArray()['id'] ?? 0);
-            \App\Libraries\Settings::set(self::SEEN_KEY . (int) $this->me['id'], json_encode(['at' => date('Y-m-d H:i:s'), 'change' => $maxChange]));
-        } catch (\Throwable $e) {
+            Settings::set(self::SEEN_KEY . (int) $this->me['id'], json_encode(['at' => date('Y-m-d H:i:s'), 'change' => $maxChange]));
+        } catch (Throwable $e) {
             log_message('error', 'Notifications: could not store the seen marker: {msg}', ['msg' => $e->getMessage()]);
         }
         if ($this->request->isAJAX()) {
@@ -196,7 +216,9 @@ class SearchController extends BaseController
         return redirect()->back();
     }
 
-    /** POST notifications/(:num)/read — mark one read, then go where it points. */
+    /**
+     * POST notifications/(:num)/read — mark one read, then go where it points.
+     */
     public function readNotification(int $id)
     {
         $n = $this->db->table('notifications')->where('id', $id)->where('user_id', (int) $this->me['id'])->get()->getRowArray();

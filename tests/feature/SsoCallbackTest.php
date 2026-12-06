@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Libraries\Saml;
 use App\Libraries\Settings;
 use CodeIgniter\Test\TestResponse;
 use Tests\Support\FeatureTestCase;
@@ -31,12 +32,11 @@ use Tests\Support\TestIdp;
  */
 final class SsoCallbackTest extends FeatureTestCase
 {
-    private const ISSUER = 'https://idp.example.test';
-    private const CLIENT = 'tickethub-test';
-    private const STATE  = 'state-0123456789abcdef';
-    private const NONCE  = 'nonce-0123456789abcdef';
-    private const LABEL  = 'Sign in with SSO';
-
+    private const ISSUER      = 'https://idp.example.test';
+    private const CLIENT      = 'tickethub-test';
+    private const STATE       = 'state-0123456789abcdef';
+    private const NONCE       = 'nonce-0123456789abcdef';
+    private const LABEL       = 'Sign in with SSO';
     private const TENANT      = '0b1e2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d';
     private const ENTRA_APP   = 'entra-app-id';
     private const ADMIN_GROUP = 'aaaaaaaa-0000-4000-8000-000000000001';
@@ -57,7 +57,7 @@ final class SsoCallbackTest extends FeatureTestCase
         parent::tearDown();
     }
 
-    /* ================================================== generic OIDC */
+    // ================================================== generic OIDC
 
     private function enableOidc(array $extra = []): void
     {
@@ -79,13 +79,15 @@ final class SsoCallbackTest extends FeatureTestCase
     private function claims(string $email, string $sub, array $over = []): array
     {
         return $over + [
-            'iss' => self::ISSUER, 'aud' => self::CLIENT, 'sub' => $sub, 'nonce' => self::NONCE,
+            'iss'   => self::ISSUER, 'aud' => self::CLIENT, 'sub' => $sub, 'nonce' => self::NONCE,
             'email' => $email, 'email_verified' => true, 'name' => 'Casey Example',
-            'iat' => time(), 'exp' => time() + 300,
+            'iat'   => time(), 'exp' => time() + 300,
         ];
     }
 
-    /** The browser returning from the provider with ?code&state, the token endpoint answering with $claims. */
+    /**
+     * The browser returning from the provider with ?code&state, the token endpoint answering with $claims.
+     */
     private function oidcReturn(?array $claims, string $state = self::STATE): TestResponse
     {
         if ($claims !== null) {
@@ -281,15 +283,15 @@ final class SsoCallbackTest extends FeatureTestCase
         $this->assertSame(1, $this->audits('oidc.role_mapped'));
     }
 
-    /* ================================================== Microsoft Entra ID */
+    // ================================================== Microsoft Entra ID
 
     private function enableEntra(array $extra = []): void
     {
         // $extra first: with +, the left-hand array's keys win.
         foreach ($extra + [
-            'azure_enabled' => '1', 'azure_client_id' => self::ENTRA_APP, 'azure_tenant_id' => self::TENANT,
+            'azure_enabled'       => '1', 'azure_client_id' => self::ENTRA_APP, 'azure_tenant_id' => self::TENANT,
             'azure_client_secret' => 'entra-secret', 'azure_autoprovision' => '1',
-            'sso_admin_group' => self::ADMIN_GROUP, 'sso_agent_group' => self::AGENT_GROUP,
+            'sso_admin_group'     => self::ADMIN_GROUP, 'sso_agent_group' => self::AGENT_GROUP,
         ] as $k => $v) {
             Settings::set($k, $v);
         }
@@ -465,7 +467,9 @@ final class SsoCallbackTest extends FeatureTestCase
         $this->assertNull($this->user('riley@tickethub.co'));
     }
 
-    /** @param list<string> $lines "Name: value" header lines as cURL receives them */
+    /**
+     * @param list<string> $lines "Name: value" header lines as cURL receives them
+     */
     private function headerValue(array $lines, string $name): ?string
     {
         foreach ($lines as $line) {
@@ -478,15 +482,16 @@ final class SsoCallbackTest extends FeatureTestCase
         return null;
     }
 
-    /* ================================================== SAML ACS guards */
+    // ================================================== SAML ACS guards
 
     private function enableSaml(array $extra = []): void
     {
-        if (! \App\Libraries\Saml::available()) {
+        if (! Saml::available()) {
             $this->fail('onelogin/php-saml is a runtime dependency (composer.json "require") and must be installed');
         }
+
         foreach ($extra + [
-            'saml_enabled' => '1', 'saml_idp_entity_id' => 'https://idp.example.test/saml',
+            'saml_enabled'     => '1', 'saml_idp_entity_id' => 'https://idp.example.test/saml',
             'saml_idp_sso_url' => 'https://idp.example.test/saml/sso',
             // Never used to verify anything in these tests: every case is
             // refused before (or by) signature validation.
@@ -531,7 +536,7 @@ final class SsoCallbackTest extends FeatureTestCase
             . '<saml:Assertion ID="_a1" Version="2.0" IssueInstant="' . gmdate('Y-m-d\TH:i:s\Z') . '">'
             . '<saml:Issuer>https://idp.example.test/saml</saml:Issuer>'
             . '<saml:Subject><saml:NameID>attacker@tickethub.co</saml:NameID></saml:Subject>'
-            . '</saml:Assertion></samlp:Response>'
+            . '</saml:Assertion></samlp:Response>',
         );
 
         $result = $this->post('auth/saml/acs', ['SAMLResponse' => $response]);

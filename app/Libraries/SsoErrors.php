@@ -11,7 +11,9 @@ namespace App\Libraries;
  */
 final class SsoErrors
 {
-    /** Well-known OAuth 2.0 / OpenID Connect / Entra error codes => fixed sentence. */
+    /**
+     * Well-known OAuth 2.0 / OpenID Connect / Entra error codes => fixed sentence.
+     */
     private const KNOWN = [
         'access_denied'              => 'was cancelled, or your account is not allowed to use TicketHub. Try again, or contact your administrator.',
         'consent_required'           => 'needs an administrator to approve TicketHub for your organisation first. Contact your administrator.',

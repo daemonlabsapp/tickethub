@@ -2,6 +2,8 @@
 
 namespace App\Libraries;
 
+use Normalizer;
+
 /**
  * Bulk import of people from a CSV file: parsing, validation and the
  * create / update / skip / error plan. Pure: no database, session or files.
@@ -18,28 +20,38 @@ final class UserImport
     public const MAX_BYTES = 2_097_152; // 2 MB
     public const MAX_ROWS  = 5000;
 
-    /** Columns we understand, in template order. */
+    /**
+     * Columns we understand, in template order.
+     */
     public const FIELDS = ['email', 'name', 'role', 'organization', 'phone', 'title', 'department', 'site'];
 
-    /** Roles an import may create. Administrators are added one at a time, by hand. */
+    /**
+     * Roles an import may create. Administrators are added one at a time, by hand.
+     */
     public const ROLES = ['Requester', 'Agent', 'Supervisor'];
 
-    /** Column widths (users / organizations tables); longer values are cut to fit. */
+    /**
+     * Column widths (users / organizations tables); longer values are cut to fit.
+     */
     public const LIMITS = [
         'email' => 150, 'name' => 100, 'organization' => 120, 'phone' => 40,
         'title' => 100, 'department' => 60, 'site' => 60, 'role' => 40,
     ];
 
-    /** CSV field => users column, for the profile fields an import may set. */
+    /**
+     * CSV field => users column, for the profile fields an import may set.
+     */
     public const COLUMNS = ['name' => 'name', 'title' => 'title', 'department' => 'dept', 'site' => 'site', 'phone' => 'phone'];
 
-    /** Common header spellings, after headerKey() normalisation. */
+    /**
+     * Common header spellings, after headerKey() normalisation.
+     */
     private const ALIASES = [
-        'e mail' => 'email', 'email address' => 'email', 'e mail address' => 'email',
-        'full name' => 'name', 'display name' => 'name',
-        'dept' => 'department',
+        'e mail'       => 'email', 'email address' => 'email', 'e mail address' => 'email',
+        'full name'    => 'name', 'display name' => 'name',
+        'dept'         => 'department',
         'organisation' => 'organization', 'org' => 'organization', 'company' => 'organization',
-        'job title' => 'title',
+        'job title'    => 'title',
         'phone number' => 'phone', 'telephone' => 'phone',
     ];
 
@@ -56,7 +68,7 @@ final class UserImport
      */
     public static function parse(string $raw): array
     {
-        $out = ['error' => null, 'separator' => ',', 'columns' => [], 'ignored' => [], 'rows' => []];
+        $out  = ['error' => null, 'separator' => ',', 'columns' => [], 'ignored' => [], 'rows' => []];
         $fail = static function (string $msg) use ($out): array {
             $out['error'] = $msg;
 
@@ -93,6 +105,7 @@ final class UserImport
         $map    = null; // field => column index
         $record = 0;
         $rows   = [];
+
         while (($cells = fgetcsv($fh, null, $sep, '"', '')) !== false) {
             $record++;
             if (self::blank($cells)) {
@@ -100,6 +113,7 @@ final class UserImport
             }
             if ($map === null) {
                 $map = [];
+
                 foreach ($cells as $i => $h) {
                     $label = trim(str_replace("\xEF\xBB\xBF", '', (string) $h));
                     $key   = self::headerKey($label);
@@ -136,6 +150,7 @@ final class UserImport
             }
 
             $values = [];
+
             foreach (self::FIELDS as $f) {
                 $values[$f] = isset($map[$f]) ? self::clean((string) ($cells[$map[$f]] ?? ''), self::LIMITS[$f]) : '';
             }
@@ -159,9 +174,9 @@ final class UserImport
     /**
      * Decide what happens to each row, against the current state.
      *
-     * @param callable(string): ?array $findUser   the account whose email is exactly this (Users::byEmail)
-     * @param callable(string): bool   $emailTaken true when the address collides under the column collation (Users::emailTaken)
-     * @param array<string, array{id:int, name:string}>|null $orgs organizations keyed by mb_strtolower(name); null when the table is missing
+     * @param callable(string): ?array                          $findUser   the account whose email is exactly this (Users::byEmail)
+     * @param callable(string): bool                            $emailTaken true when the address collides under the column collation (Users::emailTaken)
+     * @param array<string, array{id:int, name:string}>|null    $orgs       organizations keyed by mb_strtolower(name); null when the table is missing
      * @param array{update_existing?: bool, create_orgs?: bool} $options
      *
      * @return array{rows: list<array>, counts: array<string,int>, new_orgs: list<string>}
@@ -178,7 +193,7 @@ final class UserImport
             $v      = $r['values'];
             $errors = $r['errors'];
             $item   = [
-                'row' => $r['row'], 'email' => $v['email'], 'name' => $v['name'],
+                'row'    => $r['row'], 'email' => $v['email'], 'name' => $v['name'],
                 'action' => 'error', 'reason' => '', 'user_id' => null, 'set' => [], 'org' => null,
             ];
 
@@ -207,9 +222,9 @@ final class UserImport
                 } elseif ($v['name'] === '') {
                     $errors[] = 'A name is needed for a new person';
                 } else {
-                    $role         = $v['role'];
+                    $role           = $v['role'];
                     $item['action'] = 'create';
-                    $item['set']  = [
+                    $item['set']    = [
                         'name'  => $v['name'],
                         'email' => $v['email'],
                         'role'  => $role,
@@ -231,6 +246,7 @@ final class UserImport
                 } else {
                     // Blank cells keep what is there. Role and password are never touched.
                     $changed = [];
+
                     foreach (self::COLUMNS as $field => $col) {
                         if ($v[$field] !== '' && $v[$field] !== (string) ($user[$col] ?? '')) {
                             $item['set'][$col] = $v[$field];
@@ -265,6 +281,7 @@ final class UserImport
 
         // Only organizations some row will actually use get created.
         $used = [];
+
         foreach ($plan as $p) {
             if ($p['org'] !== null) {
                 $used[mb_strtolower($p['org'], 'UTF-8')] = true;
@@ -278,10 +295,13 @@ final class UserImport
         ];
     }
 
-    /** Fingerprint of everything an import would write, to tell whether a re-plan still matches the preview. */
+    /**
+     * Fingerprint of everything an import would write, to tell whether a re-plan still matches the preview.
+     */
     public static function signature(array $plan): string
     {
         $parts = [];
+
         foreach ($plan['rows'] as $p) {
             $parts[] = [$p['row'], $p['action'], $p['user_id'], $p['set'], $p['org']];
         }
@@ -289,19 +309,24 @@ final class UserImport
         return hash('sha256', json_encode([$parts, $plan['new_orgs']], JSON_UNESCAPED_UNICODE));
     }
 
-    /** The downloadable template: a BOM (so Excel reads UTF-8), the header row and one example. */
+    /**
+     * The downloadable template: a BOM (so Excel reads UTF-8), the header row and one example.
+     */
     public static function template(): string
     {
         return "\xEF\xBB\xBF" . implode(',', self::FIELDS) . "\r\n"
-            . 'alex.morgan@example.com,Alex Morgan,Requester,Example Corp,+1 555 0100,Financial Analyst,Finance,Head office' . "\r\n";
+            . "alex.morgan@example.com,Alex Morgan,Requester,Example Corp,+1 555 0100,Financial Analyst,Finance,Head office\r\n";
     }
 
-    /* ------------------------------------------------------------ helpers */
+    // ------------------------------------------------------------ helpers
 
-    /** Row-level checks that need nothing but the row itself (and the other rows, for duplicates). */
+    /**
+     * Row-level checks that need nothing but the row itself (and the other rows, for duplicates).
+     */
     private static function validate(array $rows): array
     {
         $seen = [];
+
         foreach ($rows as $i => $r) {
             $v      = $r['values'];
             $errors = [];
@@ -323,6 +348,7 @@ final class UserImport
                 $errors[] = 'Administrators cannot be imported; add them one at a time under Agents & roles';
             } else {
                 $match = null;
+
                 foreach (self::ROLES as $known) {
                     if (strtolower($known) === $role) {
                         $match = $known;
@@ -342,6 +368,7 @@ final class UserImport
         foreach ($seen as $idx) {
             if (count($idx) > 1) {
                 $nums = implode(', ', array_map(static fn ($i) => (string) $rows[$i]['row'], $idx));
+
                 foreach ($idx as $i) {
                     $rows[$i]['errors'][] = 'The same email appears more than once in the file (rows ' . $nums . ')';
                 }
@@ -351,13 +378,16 @@ final class UserImport
         return array_values($rows);
     }
 
-    /** The separator the header row uses: semicolon when it has more of those than commas (outside quotes). */
+    /**
+     * The separator the header row uses: semicolon when it has more of those than commas (outside quotes).
+     */
     private static function detectSeparator(string $raw): string
     {
         $line   = ltrim($raw, "\n");
         $line   = substr($line, 0, (int) (strpos($line, "\n") ?: strlen($line)));
         $commas = $semis = 0;
         $quoted = false;
+
         for ($i = 0, $n = strlen($line); $i < $n; $i++) {
             $c = $line[$i];
             if ($c === '"') {
@@ -372,7 +402,9 @@ final class UserImport
         return $semis > $commas ? ';' : ',';
     }
 
-    /** "E-Mail Address" → "e mail address". */
+    /**
+     * "E-Mail Address" → "e mail address".
+     */
     private static function headerKey(string $label): string
     {
         return trim(preg_replace('/[\s_\-]+/u', ' ', mb_strtolower($label, 'UTF-8')) ?? '');
@@ -391,12 +423,14 @@ final class UserImport
         return trim(mb_substr(trim($value), 0, $max));
     }
 
-    /** Case- and (where intl is available) accent-insensitive key, close to the users.email collation. */
+    /**
+     * Case- and (where intl is available) accent-insensitive key, close to the users.email collation.
+     */
     private static function fold(string $email): string
     {
         $email = mb_strtolower($email, 'UTF-8');
-        if (class_exists(\Normalizer::class)) {
-            $nfd   = \Normalizer::normalize($email, \Normalizer::FORM_D);
+        if (class_exists(Normalizer::class)) {
+            $nfd   = Normalizer::normalize($email, Normalizer::FORM_D);
             $email = $nfd === false ? $email : (preg_replace('/\p{Mn}+/u', '', $nfd) ?? $email);
         }
 

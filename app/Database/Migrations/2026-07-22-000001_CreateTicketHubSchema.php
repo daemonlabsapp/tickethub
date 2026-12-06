@@ -81,14 +81,14 @@ class CreateTicketHubSchema extends Migration
                 INDEX idx_ticket (ticket_id)
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
 
-            "CREATE TABLE ticket_tasks (
+            'CREATE TABLE ticket_tasks (
                 id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
                 ticket_id INT UNSIGNED NOT NULL,
                 title VARCHAR(255) NOT NULL,
                 done TINYINT(1) NOT NULL DEFAULT 0,
                 owner_id INT UNSIGNED NULL,
                 INDEX idx_ticket (ticket_id)
-            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4',
 
             "CREATE TABLE assets (
                 id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
@@ -104,12 +104,12 @@ class CreateTicketHubSchema extends Migration
                 os VARCHAR(60) NOT NULL DEFAULT ''
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
 
-            "CREATE TABLE ticket_assets (
+            'CREATE TABLE ticket_assets (
                 id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
                 ticket_id INT UNSIGNED NOT NULL,
                 asset_id INT UNSIGNED NOT NULL,
                 UNIQUE KEY uq_ticket_asset (ticket_id, asset_id)
-            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4',
 
             "CREATE TABLE articles (
                 id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
@@ -212,11 +212,11 @@ class CreateTicketHubSchema extends Migration
                 subject VARCHAR(150) NOT NULL
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
 
-            "CREATE TABLE canned_responses (
+            'CREATE TABLE canned_responses (
                 id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
                 title VARCHAR(80) NOT NULL,
                 body TEXT NOT NULL
-            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4',
         ];
 
         foreach ($statements as $sql) {
@@ -232,6 +232,7 @@ class CreateTicketHubSchema extends Migration
             'ticket_assets', 'assets', 'ticket_tasks', 'ticket_messages', 'tickets',
             'users', 'groups', 'business_hours',
         ];
+
         foreach ($tables as $t) {
             $this->db->query("DROP TABLE IF EXISTS {$t}");
         }
