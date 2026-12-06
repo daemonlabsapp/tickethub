@@ -83,7 +83,8 @@ $canPost = $canPost ?? false;
       $rowFor = static function ($t) use ($users) {
           $s = th_sla($t);
 
-          return '<a href="' . site_url('app/tickets/' . $t['code']) . '" class="w-full text-left px-4 py-2.5 row-hover border-b border-line last:border-0 flex items-center gap-3">'
+          return '<a href="' . site_url('app/tickets/' . $t['code']) . '" class="relative w-full text-left px-4 py-2.5 row-hover border-b border-line last:border-0 flex items-center gap-3">'
+              . th_sla_edge($t)
               . '<i class="led ' . TH_PRIORITY[$t['priority']]['dot'] . '"></i>'
               . '<span class="font-mono text-[11px] text-faint w-[68px] shrink-0">' . esc($t['code']) . '</span>'
               . '<span class="text-[13px] text-ink truncate flex-1">' . esc($t['subject']) . '</span>'
