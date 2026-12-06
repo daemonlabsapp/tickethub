@@ -76,6 +76,13 @@ Upgrade notes for operators live in [docs/UPGRADING.md](docs/UPGRADING.md).
 - **Outgoing mail checks every address.** Each To and Cc must be one plain
   address, and saving Admin → Email settings refuses an invalid From
   address instead of storing it.
+- **Late tickets are marked on the left edge.** The ticket list no longer
+  draws a full-width SLA bar under each row, which read as a red underline.
+  Tickets close to their resolution target get an amber edge, past-due
+  ones a red edge, and on-track ones none; the dashboard queue does the
+  same. While time is still running, a short bar under the SLA time shows
+  how much is used. Hovering a requester, assignee or the line under the
+  subject shows the full text when it is cut off.
 - **Interface design pass.** A review of the whole interface, in both
   themes and at phone width, led to these changes:
   - **Colour and type.** Light-mode secondary text and amber text now meet

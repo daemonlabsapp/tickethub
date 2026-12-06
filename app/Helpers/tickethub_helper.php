@@ -526,6 +526,23 @@ function th_sla_color(array $t): string
 }
 
 /**
+ * A short bar on the left edge of a list row, only when the ticket needs
+ * attention: amber when close to its resolution target, red once past it.
+ * Rows on track get nothing, so the late ones stand out. The SLA text in the
+ * row says the same thing in words, so the bar is hidden from screen readers.
+ * The row needs `relative`.
+ */
+function th_sla_edge(array $t): string
+{
+    $state = th_sla($t)['state'];
+    if ($state !== 'warn' && $state !== 'breached') {
+        return '';
+    }
+
+    return '<span class="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r-full" style="background:' . TH_SLA_COLOR[$state] . '" aria-hidden="true"></span>';
+}
+
+/**
  * Minutes from what an agent would actually type: "90", "1h30", "1h 30m", "45m",
  * "1.5h". Returns 0 when nothing sensible is in there.
  */

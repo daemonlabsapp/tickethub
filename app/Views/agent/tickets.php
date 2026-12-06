@@ -233,6 +233,7 @@ $btnGhost    = 'inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg border bo
         ];
       ?>
       <div data-row class="relative border-b border-line row-hover">
+        <?= th_sla_edge($t) ?>
         <div class="flex items-center gap-2 md:gap-3 px-4 py-2.5 group-data-[density=compact]/rows:py-1.5">
           <input type="checkbox" data-check="<?= $t['id'] ?>" class="w-[15px] h-[15px] rounded-sm border-line shrink-0" aria-label="<?= esc(lang('Tickets.list.select', [$t['code']]), 'attr') ?>">
           <i class="led <?= TH_PRIORITY[$t['priority']]['dot'] ?? 'bg-dot-low' ?>" title="<?= esc(lang('Tickets.list.priorityDot', [th_t('Common.priority.' . $t['priority'], $t['priority'])]), 'attr') ?>"></i>
@@ -245,15 +246,17 @@ $btnGhost    = 'inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg border bo
               <span class="basis-full md:basis-auto min-w-0 text-[14px] font-medium text-ink md:truncate"><?= esc($t['subject']) ?></span>
             </div>
             <div class="flex items-center gap-2 mt-1 text-[12px] text-faint group-data-[density=compact]/rows:hidden">
-              <span class="truncate"><?= esc($requester['name'] ?? '—') ?> · <?= esc(th_t('Common.type.' . $t['type'], $t['type'])) ?> · <?= esc($t['category']) ?></span>
+              <?php $metaLine = ($requester['name'] ?? '—') . ' · ' . th_t('Common.type.' . $t['type'], $t['type']) . ' · ' . $t['category']; ?>
+              <span class="truncate" title="<?= esc($metaLine, 'attr') ?>"><?= esc($metaLine) ?></span>
               <?php if ($lastLine): ?><span class="hidden md:inline truncate">· <?= esc($lastLine) ?></span><?php endif ?>
             </div>
           </a>
-          <div class="hidden xl:flex items-center gap-1.5 w-[150px] shrink-0">
+          <?php // Long names are cut off with "…"; the full name shows on hover. ?>
+          <div class="hidden xl:flex items-center gap-1.5 w-[150px] shrink-0" title="<?= esc($requester['name'] ?? '', 'attr') ?>">
             <?= th_avatar($requester, 24) ?><span class="text-[12px] text-muted truncate"><?= esc($requester['name'] ?? '—') ?></span>
           </div>
           <div class="hidden sm:block w-[86px] shrink-0"><?= th_status_chip($t['status']) ?></div>
-          <div class="hidden lg:flex w-[130px] shrink-0 items-center gap-1.5">
+          <div class="hidden lg:flex w-[130px] shrink-0 items-center gap-1.5"<?= $assignee ? ' title="' . esc($assignee['name'], 'attr') . '"' : '' ?>>
             <?php if ($assignee): ?>
               <?= th_avatar($assignee, 24) ?><span class="text-[12px] text-muted truncate"><?= esc(explode(' ', $assignee['name'])[0]) ?></span>
             <?php else: ?>
@@ -261,11 +264,15 @@ $btnGhost    = 'inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg border bo
             <?php endif ?>
           </div>
           <?php // th_sla_label() already reads as a sentence ("Breached 3d ago", "Due in 3h 20m"), so no second line. ?>
-          <div class="hidden md:block w-[128px] shrink-0 text-right font-mono text-[12px] tick font-medium whitespace-nowrap" style="color:<?= $slaColor ?>"
-               title="<?= esc(lang('Tickets.list.resolutionTarget', [th_day($t['res_due'])]), 'attr') ?>"><?= $slaLabel ?></div>
+          <div class="hidden md:block w-[128px] shrink-0" title="<?= esc(lang('Tickets.list.resolutionTarget', [th_day($t['res_due'])]), 'attr') ?>">
+            <div class="text-right font-mono text-[12px] tick font-medium whitespace-nowrap" style="color:<?= $slaColor ?>"><?= $slaLabel ?></div>
+            <?php // How much of the time to resolve is used, while it is still running. Past due, the text and the red edge say it. ?>
+            <?php if (in_array($s['state'], ['ok', 'warn'], true)): ?>
+            <div class="burn mt-1 ml-auto w-[88px] rounded-full"><i style="width:<?= $s['pct'] ?>%;background:<?= $slaColor ?>"></i></div>
+            <?php endif ?>
+          </div>
           <button type="button" data-row-menu='<?= esc(json_encode($menu), 'attr') ?>' class="w-7 h-7 grid place-items-center rounded-md text-faint hover:text-ink hover:bg-canvas shrink-0" aria-label="<?= esc(lang('Tickets.list.actionsFor', [$t['code']]), 'attr') ?>"><?= th_icon('dots', 'w-4 h-4') ?></button>
         </div>
-        <div class="burn"><i style="width:<?= $s['pct'] ?>%;background:<?= $slaColor ?>"></i></div>
       </div>
       <?php endforeach ?>
     </div>
