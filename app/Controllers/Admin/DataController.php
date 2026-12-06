@@ -24,7 +24,7 @@ class DataController extends BaseController
         $s = Retention::settings();
         Audit::log('admin.retention_saved', 'closed=' . $s['closed_days'] . 'd attachments=' . ($s['purge_attachments'] ? 1 : 0)
             . ' audit=' . $s['audit_days'] . 'd webhooks=' . $s['webhook_days'] . 'd notifications=' . $s['notification_days'] . 'd');
-        $this->toast('Retention settings saved');
+        $this->toast(lang('Admin.msg.data.saved'));
 
         return redirect()->to('/app/admin/data');
     }

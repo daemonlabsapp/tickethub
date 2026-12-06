@@ -176,6 +176,9 @@ class ImapMail
             'references'  => implode(' ', $msg->rawHeaders('references')),
             'headers'     => self::headerMap($msg),
             'source'      => 'imap',
+            // The other recipients: a NEW ticket copies them (TicketCc::forIntake).
+            'to'          => $msg->rawHeaders('to'),
+            'cc'          => $msg->rawHeaders('cc'),
         ]);
 
         return $result['ok']

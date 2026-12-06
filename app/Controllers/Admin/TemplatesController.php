@@ -23,7 +23,7 @@ class TemplatesController extends BaseController
         $subject = trim((string) ($p['subject'] ?? ''));
         $body = trim((string) ($p['body'] ?? ''));
         if ($name === '' || $subject === '' || $body === '') {
-            $this->toast('A template needs a name, a subject and a description', 'warn');
+            $this->toast(lang('Admin.msg.templates.needFields'), 'warn');
 
             return null;
         }
@@ -41,7 +41,7 @@ class TemplatesController extends BaseController
             'name' => mb_substr($name, 0, 100), 'subject' => mb_substr($subject, 0, 250), 'body' => $body,
             'type' => in_array($p['type'] ?? '', ['Incident', 'Service request'], true) ? $p['type'] : 'Incident',
             'priority' => isset(TH_PRIORITY[$p['priority'] ?? '']) ? $p['priority'] : 'Medium',
-            'category' => in_array($p['category'] ?? '', TH_CATEGORIES, true) ? $p['category'] : 'Software',
+            'category' => in_array($p['category'] ?? '', th_categories(), true) ? $p['category'] : \App\Libraries\TicketValues::defaultCategory(),
             'group_id' => $groupId, 'agent_id' => $agentId,
             'tasks' => json_encode(array_map(static fn ($t) => mb_substr($t, 0, 255), $tasks)),
             'updated_at' => date('Y-m-d H:i:s'),
@@ -55,7 +55,7 @@ class TemplatesController extends BaseController
             $row['created_at'] = $row['updated_at'];
             $this->db->table('ticket_templates')->insert($row);
             Audit::log('template.created', $row['name']);
-            $this->toast('Template "' . $row['name'] . '" added');
+            $this->toast(lang('Admin.msg.templates.added', [$row['name']]));
         }
 
         return $this->back();
@@ -69,7 +69,7 @@ class TemplatesController extends BaseController
         if ($row = $this->templatePayload()) {
             $this->db->table('ticket_templates')->where('id', $id)->update($row);
             Audit::log('template.updated', $row['name']);
-            $this->toast('Template saved');
+            $this->toast(lang('Admin.msg.templates.saved'));
         }
 
         return $this->back();
@@ -82,7 +82,7 @@ class TemplatesController extends BaseController
             $this->db->table('recurring_tickets')->where('template_id', $id)->delete();
             $this->db->table('ticket_templates')->where('id', $id)->delete();
             Audit::log('template.deleted', $t['name']);
-            $this->toast('Template removed', 'warn');
+            $this->toast(lang('Admin.msg.templates.removed'), 'warn');
         }
 
         return $this->back();
@@ -96,12 +96,12 @@ class TemplatesController extends BaseController
         $templateId = (int) ($p['template_id'] ?? 0);
         $requesterId = (int) ($p['requester_id'] ?? 0);
         if (! $this->db->table('ticket_templates')->where('id', $templateId)->countAllResults()) {
-            $this->toast('Pick a template', 'warn');
+            $this->toast(lang('Admin.msg.templates.pickTemplate'), 'warn');
 
             return null;
         }
         if (! $this->db->table('users')->where('id', $requesterId)->where('active', 1)->countAllResults()) {
-            $this->toast('Pick who the ticket is raised for', 'warn');
+            $this->toast(lang('Admin.msg.templates.pickRequester'), 'warn');
 
             return null;
         }
@@ -109,7 +109,7 @@ class TemplatesController extends BaseController
         try {
             new \DateTimeZone($tz);
         } catch (\Throwable $e) {
-            $this->toast('"' . $tz . '" is not a timezone name (try America/Toronto)', 'warn');
+            $this->toast(lang('Admin.msg.templates.badTz', [$tz]), 'warn');
 
             return null;
         }
@@ -140,7 +140,7 @@ class TemplatesController extends BaseController
             $row['created_at'] = date('Y-m-d H:i:s');
             $this->db->table('recurring_tickets')->insert($row);
             Audit::log('recurring.created', 'template #' . $row['template_id'] . ' every ' . $row['interval'] . ' ' . $row['every']);
-            $this->toast('Schedule added — first run ' . th_date($row['next_run_at']));
+            $this->toast(lang('Admin.msg.templates.scheduleAdded', [th_date($row['next_run_at'])]));
         }
 
         return $this->back();
@@ -154,7 +154,7 @@ class TemplatesController extends BaseController
         if ($row = $this->recurringPayload()) {
             $this->db->table('recurring_tickets')->where('id', $id)->update($row);
             Audit::log('recurring.updated', '#' . $id);
-            $this->toast('Schedule saved — next run ' . th_date($row['next_run_at']));
+            $this->toast(lang('Admin.msg.templates.scheduleSaved', [th_date($row['next_run_at'])]));
         }
 
         return $this->back();
@@ -171,7 +171,7 @@ class TemplatesController extends BaseController
                 $upd['next_run_at'] = TicketIntake::nextRun($r);
             }
             $this->db->table('recurring_tickets')->where('id', $id)->update($upd);
-            $this->toast($on ? 'Schedule enabled' : 'Schedule paused', $on ? 'ok' : 'warn');
+            $this->toast($on ? lang('Admin.msg.templates.scheduleEnabled') : lang('Admin.msg.templates.schedulePaused'), $on ? 'ok' : 'warn');
         }
 
         return $this->back();
@@ -180,7 +180,7 @@ class TemplatesController extends BaseController
     public function deleteRecurring(int $id)
     {
         $this->db->table('recurring_tickets')->where('id', $id)->delete();
-        $this->toast('Schedule removed', 'warn');
+        $this->toast(lang('Admin.msg.templates.scheduleRemoved'), 'warn');
 
         return $this->back();
     }

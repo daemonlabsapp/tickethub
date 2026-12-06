@@ -41,7 +41,7 @@ class AssetsController extends BaseController
         $list    = array_slice($list, ($page - 1) * $perPage, $perPage);
 
         return view('agent/assets', $this->agentShared() + [
-            'title' => 'Assets', 'nav' => 'assets',
+            'title' => lang('Assets.list.title'), 'nav' => 'assets',
             'assets' => $assets, 'list' => $list, 'types' => $types,
             'expiring' => $expiring, 'users' => $users,
             'q' => $this->request->getGet('q'), 'type' => $type,
@@ -67,7 +67,7 @@ class AssetsController extends BaseController
 
     private function denyManage()
     {
-        $this->toast('Only supervisors and administrators can do that', 'warn');
+        $this->toast(lang('Assets.toast.forbidden'), 'warn');
 
         return redirect()->to('/app/assets');
     }
@@ -84,18 +84,18 @@ class AssetsController extends BaseController
         }
         $file = $this->request->getFile('csv');
         if (! $file || ! $file->isValid()) {
-            $this->toast('Choose a CSV file to import', 'warn');
+            $this->toast(lang('Assets.toast.chooseCsv'), 'warn');
 
             return redirect()->to('/app/assets/import');
         }
         if ($file->getSize() > 5 * 1024 * 1024) {
-            $this->toast('That file is larger than 5 MB — split it up', 'warn');
+            $this->toast(lang('Assets.toast.tooLarge'), 'warn');
 
             return redirect()->to('/app/assets/import');
         }
         $fh = fopen($file->getTempName(), 'r');
         if (! $fh) {
-            $this->toast('Could not read the file', 'bad');
+            $this->toast(lang('Assets.toast.unreadable'), 'bad');
 
             return redirect()->to('/app/assets/import');
         }
@@ -109,9 +109,12 @@ class AssetsController extends BaseController
         ['created' => $created, 'updated' => $updated, 'skipped' => $skipped, 'problems' => $problems] = $r;
 
         \App\Libraries\Audit::log('asset.imported', $created . ' created, ' . $updated . ' updated, ' . $skipped . ' skipped');
-        $msg = 'Imported — ' . $created . ' created, ' . $updated . ' updated, ' . $skipped . ' skipped';
+        $counts = ['created' => $created, 'updated' => $updated, 'skipped' => $skipped];
+        $msg    = lang('Assets.toast.imported', $counts);
         if ($problems) {
-            $msg .= ' · ' . implode('; ', array_slice($problems, 0, 3)) . (count($problems) > 3 ? '; +' . (count($problems) - 3) . ' more' : '');
+            $msg = lang('Assets.toast.importedProblems', $counts + [
+                'problems' => implode('; ', array_slice($problems, 0, 3)) . (count($problems) > 3 ? '; ' . lang('Assets.toast.moreProblems', [count($problems) - 3]) : ''),
+            ]);
         }
         $this->toast($msg, $skipped || $problems ? 'warn' : 'ok');
 
@@ -122,7 +125,7 @@ class AssetsController extends BaseController
     {
         $p = $this->request->getPost();
         if (empty($p['name'])) {
-            $this->toast('Name the asset', 'warn');
+            $this->toast(lang('Assets.toast.nameIt'), 'warn');
 
             return redirect()->back();
         }
@@ -137,7 +140,7 @@ class AssetsController extends BaseController
             'site' => $p['site'] ?? '—', 'status' => ! empty($p['user_id']) ? 'In use' : 'In stock',
             'warranty_until' => date('Y-m-d H:i:s', time() + 365 * 86400), 'os' => '—',
         ]);
-        $this->toast('Asset added');
+        $this->toast(lang('Assets.toast.added'));
 
         return redirect()->to('/app/assets');
     }
@@ -147,7 +150,7 @@ class AssetsController extends BaseController
     {
         $a = $this->db->table('assets')->where('id', $id)->get()->getRowArray();
         if (! $a) {
-            $this->toast('Asset not found', 'warn');
+            $this->toast(lang('Assets.toast.notFound'), 'warn');
 
             return redirect()->to('/app/assets');
         }
@@ -202,7 +205,7 @@ class AssetsController extends BaseController
         $a = $this->db->table('assets')->where('id', $id)->get()->getRowArray();
         $p = $this->request->getPost();
         if (! $a || empty($p['name'])) {
-            $this->toast('Asset not found or name missing', 'warn');
+            $this->toast(lang('Assets.toast.notFoundOrName'), 'warn');
 
             return redirect()->to('/app/assets');
         }
@@ -222,7 +225,7 @@ class AssetsController extends BaseController
             'os' => ($p['os'] ?? '') ?: '—',
             'warranty_until' => $warranty,
         ]);
-        $this->toast($a['tag'] . ' updated');
+        $this->toast(lang('Assets.toast.updated', [$a['tag']]));
 
         // Edit is reachable from the list, a ticket sidebar and the asset page,
         // so return to whichever it was — same reasoning as assign().
@@ -232,7 +235,7 @@ class AssetsController extends BaseController
     public function delete(int $id)
     {
         if (! $this->canManage()) {
-            $this->toast('Only supervisors and administrators can delete assets', 'warn');
+            $this->toast(lang('Assets.toast.deleteForbidden'), 'warn');
 
             return redirect()->back();
         }
@@ -241,7 +244,7 @@ class AssetsController extends BaseController
             $this->db->table('ticket_assets')->where('asset_id', $id)->delete();
             $this->db->table('assets')->where('id', $id)->delete();
             \App\Libraries\Audit::log('asset.deleted', $a['tag'] . ' — ' . $a['name']);
-            $this->toast($a['tag'] . ' deleted', 'bad');
+            $this->toast(lang('Assets.toast.deleted', [$a['tag']]), 'bad');
         }
 
         return redirect()->to('/app/assets');
@@ -280,15 +283,15 @@ class AssetsController extends BaseController
             $why = [];
             if ((int) ($a['user_id'] ?? 0) === (int) $u['id']) {
                 $score += 100;
-                $why[] = 'current holder';
+                $why[] = lang('Assets.why.current');
             }
             if (! empty($a['site']) && $a['site'] !== '—' && $a['site'] === ($u['site'] ?? '')) {
                 $score += 30;
-                $why[] = 'same site';
+                $why[] = lang('Assets.why.sameSite');
             }
             if (($held[(int) $u['id']] ?? 0) === 0) {
                 $score += 5;
-                $why[] = 'holds nothing yet';
+                $why[] = lang('Assets.why.none');
             }
 
             $scored[] = ['u' => $u, 'score' => $score, 'why' => $why, 'held' => $held[(int) $u['id']] ?? 0];
@@ -316,7 +319,7 @@ class AssetsController extends BaseController
         if ($userId !== null) {
             $user = $this->db->table('users')->where('id', $userId)->where('active', 1)->get()->getRowArray();
             if (! $user) {
-                $this->toast('That person is not available', 'warn');
+                $this->toast(lang('Assets.toast.unavailable'), 'warn');
 
                 return redirect()->back();
             }
@@ -331,10 +334,12 @@ class AssetsController extends BaseController
         }
         $this->db->table('assets')->where('id', $id)->update($upd);
 
+        helper('i18n');
         $this->toast($userId === null
-            ? $a['tag'] . ' returned to stock'
-            : $a['tag'] . ' assigned to ' . $user['name']
-              . (isset($upd['status']) ? ' — status set to ' . $upd['status'] : ''));
+            ? lang('Assets.toast.returned', [$a['tag']])
+            : (isset($upd['status'])
+                ? lang('Assets.toast.assignedStatus', ['tag' => $a['tag'], 'name' => $user['name'], 'status' => th_t('Common.assetStatus.' . $upd['status'], $upd['status'])])
+                : lang('Assets.toast.assigned', ['tag' => $a['tag'], 'name' => $user['name']])));
 
         return redirect()->back();
     }
@@ -355,7 +360,7 @@ class AssetsController extends BaseController
             // group_id omitted on purpose so the routing rules decide.
         ]);
         $this->db->table('ticket_assets')->insert(['ticket_id' => $t['id'], 'asset_id' => $id]);
-        $this->toast($t['code'] . ' created');
+        $this->toast(lang('Assets.toast.created', [$t['code']]));
 
         return redirect()->to('/app/tickets/' . $t['code']);
     }
@@ -374,7 +379,7 @@ class AssetsController extends BaseController
         $out = ['created' => 0, 'updated' => 0, 'skipped' => 0, 'problems' => [], 'error' => null];
         $header = fgetcsv($fh);
         if (! is_array($header)) {
-            $out['error'] = 'The file is empty';
+            $out['error'] = lang('Assets.csv.empty');
 
             return $out;
         }
@@ -384,7 +389,7 @@ class AssetsController extends BaseController
             $cols[strtolower(trim(str_replace("\xEF\xBB\xBF", '', (string) $h)))] = $i;
         }
         if (! isset($cols['name'])) {
-            $out['error'] = 'The CSV needs a header row with at least a "name" column (name,type,model,serial,status,site,holder_email)';
+            $out['error'] = lang('Assets.csv.noHeader');
 
             return $out;
         }
@@ -405,7 +410,7 @@ class AssetsController extends BaseController
                 continue; // blank line
             }
             if ($line > 5001) {
-                $out['problems'][] = 'stopped at 5000 rows';
+                $out['problems'][] = lang('Assets.csv.stopped');
                 break;
             }
             $name   = mb_substr($cell($row, 'name'), 0, 100);
@@ -417,7 +422,7 @@ class AssetsController extends BaseController
             $email  = strtolower($cell($row, 'holder_email'));
             if ($name === '') {
                 $out['skipped']++;
-                $out['problems'][] = 'line ' . $line . ': no name';
+                $out['problems'][] = lang('Assets.csv.noName', [(string) $line]);
 
                 continue;
             }
@@ -426,7 +431,7 @@ class AssetsController extends BaseController
             if ($email !== '') {
                 $userId = $usersByEmail[$email] ?? null;
                 if ($userId === null) {
-                    $out['problems'][] = 'line ' . $line . ': no active user ' . $email . ' (left unassigned)';
+                    $out['problems'][] = lang('Assets.csv.noUser', ['line' => (string) $line, 'email' => $email]);
                 }
             }
 

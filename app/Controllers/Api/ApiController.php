@@ -93,6 +93,40 @@ abstract class ApiController extends BaseController
         return $this->isAgentRole();
     }
 
+    /*
+     * Requester tokens see what the requester sees in the portal: their own
+     * tickets, plus their organization's when it shares tickets. One rule,
+     * App\Libraries\TicketAccess, for every API controller; staff keep the
+     * group scope from BaseController.
+     */
+
+    protected function canSeeTicket(array $t): bool
+    {
+        if ($this->me && ! $this->isAgentRole()) {
+            return \App\Libraries\TicketAccess::requesterCanSee($this->me, $t);
+        }
+
+        return parent::canSeeTicket($t);
+    }
+
+    protected function scopeTickets(array $tickets): array
+    {
+        if ($this->me && ! $this->isAgentRole()) {
+            return \App\Libraries\TicketAccess::filter($this->me, $tickets);
+        }
+
+        return parent::scopeTickets($tickets);
+    }
+
+    protected function scopeWhere($builder, string $alias = '')
+    {
+        if ($this->me && ! $this->isAgentRole()) {
+            return \App\Libraries\TicketAccess::scope($builder, $this->me, $alias);
+        }
+
+        return parent::scopeWhere($builder, $alias);
+    }
+
     protected function canManage(): bool
     {
         return in_array($this->me['role'] ?? '', ['Administrator', 'Supervisor'], true);

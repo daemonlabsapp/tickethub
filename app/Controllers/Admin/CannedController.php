@@ -18,7 +18,7 @@ class CannedController extends BaseController
         $title = trim((string) ($p['title'] ?? ''));
         $body  = trim((string) ($p['body'] ?? ''));
         if ($title === '' || $body === '') {
-            $this->toast('A response needs a title and a body', 'warn');
+            $this->toast(lang('Admin.msg.canned.needTitleBody'), 'warn');
 
             return null;
         }
@@ -27,7 +27,7 @@ class CannedController extends BaseController
             $scope   = ($p['scope'] ?? 'global') === 'group' ? 'group' : 'global';
             $groupId = (int) ($p['group_id'] ?? 0);
             if ($scope === 'group' && ! $this->db->table('groups')->where('id', $groupId)->countAllResults()) {
-                $this->toast('Pick the group that response belongs to', 'warn');
+                $this->toast(lang('Admin.msg.canned.pickGroup'), 'warn');
 
                 return null;
             }
@@ -52,7 +52,7 @@ class CannedController extends BaseController
             }
             $this->db->table('canned_responses')->insert($row);
             Audit::log('canned.created', $row['title']);
-            $this->toast('Response "' . $row['title'] . '" added');
+            $this->toast(lang('Admin.msg.canned.added', [$row['title']]));
         }
 
         return redirect()->to('/app/admin/canned');
@@ -62,7 +62,7 @@ class CannedController extends BaseController
     {
         $existing = $this->db->table('canned_responses')->where('id', $id)->get()->getRowArray();
         if (! $existing || ($existing['scope'] ?? 'global') === 'personal') {
-            $this->toast('That response cannot be edited here', 'warn');
+            $this->toast(lang('Admin.msg.canned.notEditable'), 'warn');
 
             return redirect()->to('/app/admin/canned');
         }
@@ -70,7 +70,7 @@ class CannedController extends BaseController
         if ($row) {
             $this->db->table('canned_responses')->where('id', $id)->update($row);
             Audit::log('canned.updated', $row['title']);
-            $this->toast('Response saved');
+            $this->toast(lang('Admin.msg.canned.saved'));
         }
 
         return redirect()->to('/app/admin/canned');
@@ -82,7 +82,7 @@ class CannedController extends BaseController
         if ($existing) {
             $this->db->table('canned_responses')->where('id', $id)->delete();
             Audit::log('canned.deleted', $existing['title']);
-            $this->toast('Response removed', 'warn');
+            $this->toast(lang('Admin.msg.canned.removed'), 'warn');
         }
 
         return redirect()->to('/app/admin/canned');

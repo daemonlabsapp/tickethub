@@ -59,7 +59,9 @@ const TH_PROBLEM_STATUS = [
     'Known error'           => 'bg-alert-50 text-alert border-alert-100',
 ];
 
-const TH_CATEGORIES = ['Network', 'Hardware', 'Software', 'Access', 'Email', 'Printing', 'Security', 'Facilities'];
+const TH_CATEGORIES = ['Network', 'Hardware', 'Software', 'Access', 'Email', 'Printing', 'Security', 'Facilities']; // seed + fallback before the ticket_categories migration
+/** Ticket category names in admin order (Admin → Categories); $activeOnly = false adds deactivated ones. Cached per request. */
+function th_categories(bool $activeOnly = true): array { return \App\Libraries\Categories::names($activeOnly); }
 const TH_SOURCES    = ['Phone', 'Email', 'Chat', 'Walk-up', 'Portal'];
 const TH_SITES      = ['Toronto HQ', 'Montréal', 'Mississauga', 'Vancouver', 'Remote'];
 
@@ -219,7 +221,7 @@ function th_priority_tag(string $p): string
 {
     $c = TH_PRIORITY[$p] ?? TH_PRIORITY['Low'];
 
-    return '<span class="inline-flex items-center gap-1.5 text-[12px] font-medium ' . $c['text'] . '"><i class="led ' . $c['dot'] . '"></i>' . esc($p) . '</span>';
+    return '<span class="inline-flex items-center gap-1.5 text-[12px] font-medium ' . $c['text'] . '"><i class="led ' . $c['dot'] . '"></i>' . esc(th_ui('Common.priority.' . $p, $p)) . '</span>';
 }
 
 function th_tag_pill(string $t): string
@@ -925,15 +927,11 @@ function th_outbound_resolve(string $url, ?string &$error = null): ?array
 
     $allowPrivate = \App\Libraries\Settings::get('outbound_allow_private') === '1';
     foreach ($ips as $ip) {
-        $check = $ip;
-        // IPv4-mapped IPv6 (::ffff:a.b.c.d) is really that IPv4 address.
-        if (preg_match('/^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/i', $ip, $m)) {
-            $check = $m[1];
-        }
-        $always = str_starts_with($check, '169.254.') || str_starts_with($check, '127.') || $check === '0.0.0.0'
-            || in_array(strtolower($check), ['::1', '::', 'fd00:ec2::254'], true)
-            || stripos($check, 'fe80:') === 0;
-        if ($always) {
+        // Compare bytes, not text: an IPv6 literal can spell the same address
+        // many ways (0:0:0:0:0:0:0:1, ::ffff:7f00:1), and several IPv6 forms
+        // carry an IPv4 address inside them.
+        $check = th_outbound_canonical_ip($ip);
+        if ($check === null || th_outbound_always_blocked($check)) {
             $error = 'That address (loopback, link-local or cloud metadata) is not allowed.';
 
             return null;
@@ -947,6 +945,59 @@ function th_outbound_resolve(string $url, ?string &$error = null): ?array
     }
 
     return ['host' => $host, 'port' => $port, 'ip' => $ips[0]];
+}
+
+/**
+ * The address an outbound connection really reaches, in canonical text form.
+ * IPv6 forms that embed an IPv4 address (IPv4-mapped ::ffff:0:0/96,
+ * IPv4-compatible ::/96, NAT64 64:ff9b::/96 and 6to4 2002::/16) come back as
+ * that IPv4 address. Null when $ip is not an IP address.
+ */
+function th_outbound_canonical_ip(string $ip): ?string
+{
+    $bin = @inet_pton(trim($ip, '[]'));
+    if ($bin === false) {
+        return null;
+    }
+    if (strlen($bin) === 4) {
+        return inet_ntop($bin);
+    }
+    $zero10 = str_repeat("\0", 10);
+    if (str_starts_with($bin, $zero10 . "\xff\xff")) {
+        return inet_ntop(substr($bin, 12));                       // ::ffff:a.b.c.d
+    }
+    if (str_starts_with($bin, $zero10 . "\0\0") && substr($bin, 12) !== "\0\0\0\0" && substr($bin, 12) !== "\0\0\0\1") {
+        return inet_ntop(substr($bin, 12));                       // ::a.b.c.d (deprecated)
+    }
+    if (str_starts_with($bin, "\0\x64\xff\x9b" . str_repeat("\0", 8))) {
+        return inet_ntop(substr($bin, 12));                       // 64:ff9b::a.b.c.d
+    }
+    if (str_starts_with($bin, "\x20\x02")) {
+        return inet_ntop(substr($bin, 2, 4));                     // 2002:AABB:CCDD::
+    }
+
+    return inet_ntop($bin);
+}
+
+/**
+ * Loopback, link-local, unspecified and cloud-metadata addresses: refused
+ * even when an administrator allows private networks. $ip is canonical
+ * (th_outbound_canonical_ip()).
+ */
+function th_outbound_always_blocked(string $ip): bool
+{
+    $bin = inet_pton($ip);
+    if (strlen($bin) === 4) {
+        $first = ord($bin[0]);
+
+        return $first === 127 || $first === 0                     // loopback, "this network"
+            || ($first === 169 && ord($bin[1]) === 254);          // link-local, cloud metadata
+    }
+
+    return $bin === str_repeat("\0", 16)                         // ::
+        || $bin === str_repeat("\0", 15) . "\1"                 // ::1
+        || (ord($bin[0]) === 0xFE && (ord($bin[1]) & 0xC0) === 0x80)   // fe80::/10 link-local
+        || $bin === inet_pton('fd00:ec2::254');                   // AWS metadata over IPv6
 }
 
 /**
@@ -1195,7 +1246,7 @@ function th_btn(string $label, string $attrs = '', string $kind = 'ghost', strin
     ];
     $sizes = ['sm' => 'h-8 px-2.5', 'md' => 'h-9 px-3.5'];
 
-    return '<button ' . $attrs . ' class="inline-flex items-center gap-1.5 ' . ($sizes[$size] ?? $sizes['sm']) . ' rounded-lg border text-[13px] font-medium transition ' . ($styles[$kind] ?? $styles['ghost']) . '">'
+    return '<button ' . $attrs . ' class="inline-flex items-center gap-1.5 whitespace-nowrap ' . ($sizes[$size] ?? $sizes['sm']) . ' rounded-lg border text-[13px] font-medium transition ' . ($styles[$kind] ?? $styles['ghost']) . '">'
         . ($ic ? th_icon($ic, 'w-3.5 h-3.5') : '') . $label . '</button>';
 }
 

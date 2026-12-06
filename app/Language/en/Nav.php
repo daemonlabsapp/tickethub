@@ -29,6 +29,18 @@ return [
     'pastDue'      => '{0, plural, one {# past due} other {# past due}}',
     'notifications' => 'Notifications',
     'notificationsUnread' => 'Notifications ({0} unread)',
+    'notificationsNew' => 'Notifications (new items)',
+    'accountMenu'  => 'Account menu',
+    'late' => [
+        'title'       => '{0, plural, one {# open ticket is} other {# open tickets are}} past the resolution target.',
+        'paused'      => '{0, plural, one {# of them is} other {# of them are}} paused: waiting on the requester, so the SLA clock is stopped until they reply.',
+        'pausedShort' => '{0} paused',
+        'opens'       => 'Opens the Past due view.',
+    ],
+    'address' => [
+        'more' => 'and {0} more',
+        'link' => 'Admin → Address & HTTPS →',
+    ],
     'themeToggle'  => 'Theme',
 
     'menu' => [
@@ -59,6 +71,10 @@ return [
         'title'       => 'Jump to',
         'sub'         => 'Tickets, people, assets, articles and pages',
         'placeholder' => 'Type to search…',
+        'results'     => 'Results',
+        'move'        => 'to move',
+        'open'        => 'to open',
+        'close'       => 'to close',
     ],
 
     'footer' => [

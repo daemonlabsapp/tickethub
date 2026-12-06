@@ -48,7 +48,7 @@ class AdminController extends BaseController
         }
 
         return view('agent/admin', $pluginVars + $this->agentShared() + [
-            'title' => 'Admin', 'nav' => 'admin', 'tab' => $tab, 'pluginTab' => $plugin,
+            'title' => lang('Admin.page.title'), 'nav' => 'admin', 'tab' => $tab, 'pluginTab' => $plugin,
             'users' => $this->users(),
             'openByAgent' => $openByAgent, 'openByGroup' => $openByGroup,
             'orgs' => $this->db->tableExists('organizations')
@@ -128,8 +128,8 @@ class AdminController extends BaseController
         );
 
         return $sent
-            ? 'Invite emailed to ' . $email . ' with a one-time password'
-            : 'Account created. Email is not configured, so give them this one-time password now: ' . $temp;
+            ? lang('Admin.msg.users.inviteEmailed', [$email])
+            : lang('Admin.msg.users.inviteNoMail', [$temp]);
     }
 
     /**
@@ -153,17 +153,17 @@ class AdminController extends BaseController
     {
         $p = $this->request->getPost();
         if (empty($p['name']) || empty($p['email'])) {
-            $this->toast('Name and email are needed', 'warn');
+            $this->toast(lang('Admin.msg.users.nameEmailNeeded'), 'warn');
 
             return redirect()->back();
         }
         if (! filter_var($p['email'], FILTER_VALIDATE_EMAIL)) {
-            $this->toast('That is not a valid email address', 'warn');
+            $this->toast(lang('Admin.msg.users.invalidEmail'), 'warn');
 
             return redirect()->back();
         }
         if ($this->db->table('users')->where('email', $p['email'])->countAllResults()) {
-            $this->toast('That email is already registered', 'warn');
+            $this->toast(lang('Admin.msg.users.emailTaken'), 'warn');
 
             return redirect()->back();
         }
@@ -188,12 +188,12 @@ class AdminController extends BaseController
         $u = $this->db->table('users')->where('id', $id)->whereIn('role', ['Administrator', 'Supervisor', 'Agent'])->get()->getRowArray();
         $p = $this->request->getPost();
         if (! $u || empty($p['name'])) {
-            $this->toast('Agent not found or name missing', 'warn');
+            $this->toast(lang('Admin.msg.agents.notFound'), 'warn');
 
             return redirect()->to('/app/admin/agents');
         }
         if ((int) $u['id'] === (int) $this->me['id'] && ($p['role'] ?? '') !== 'Administrator') {
-            $this->toast('You cannot demote your own account', 'warn');
+            $this->toast(lang('Admin.msg.agents.noSelfDemote'), 'warn');
 
             return redirect()->to('/app/admin/agents');
         }
@@ -204,7 +204,7 @@ class AdminController extends BaseController
             'updated_at' => date('Y-m-d H:i:s'),
         ]);
         Audit::log('admin.agent_updated', $u['email'] . ' → role ' . ($p['role'] ?? $u['role']));
-        $this->toast($p['name'] . ' updated');
+        $this->toast(lang('Admin.msg.users.updated', [$p['name']]));
 
         return redirect()->to('/app/admin/agents');
     }
@@ -213,17 +213,17 @@ class AdminController extends BaseController
     {
         $p = $this->request->getPost();
         if (empty($p['name']) || empty($p['email'])) {
-            $this->toast('Name and email are needed', 'warn');
+            $this->toast(lang('Admin.msg.users.nameEmailNeeded'), 'warn');
 
             return redirect()->back();
         }
         if (! filter_var($p['email'], FILTER_VALIDATE_EMAIL)) {
-            $this->toast('That is not a valid email address', 'warn');
+            $this->toast(lang('Admin.msg.users.invalidEmail'), 'warn');
 
             return redirect()->back();
         }
         if ($this->db->table('users')->where('email', $p['email'])->countAllResults()) {
-            $this->toast('That email is already registered', 'warn');
+            $this->toast(lang('Admin.msg.users.emailTaken'), 'warn');
 
             return redirect()->back();
         }
@@ -248,7 +248,7 @@ class AdminController extends BaseController
         $u = $this->db->table('users')->where('id', $id)->where('role', 'Requester')->get()->getRowArray();
         $p = $this->request->getPost();
         if (! $u || empty($p['name'])) {
-            $this->toast('Person not found or name missing', 'warn');
+            $this->toast(lang('Admin.msg.people.notFoundOrName'), 'warn');
 
             return redirect()->to('/app/admin/people');
         }
@@ -258,7 +258,7 @@ class AdminController extends BaseController
             'updated_at' => date('Y-m-d H:i:s'),
         ] + $this->orgField($p));
         Audit::log('admin.person_updated', $u['email']);
-        $this->toast($p['name'] . ' updated');
+        $this->toast(lang('Admin.msg.users.updated', [$p['name']]));
 
         return redirect()->to('/app/admin/people');
     }
@@ -284,7 +284,7 @@ class AdminController extends BaseController
     {
         $u = $this->db->table('users')->where('id', $id)->get()->getRowArray();
         if (! $u) {
-            $this->toast('Person not found', 'warn');
+            $this->toast(lang('Admin.msg.people.notFound'), 'warn');
 
             return redirect()->to('/app/admin/people');
         }
@@ -348,12 +348,12 @@ class AdminController extends BaseController
     {
         $u = $this->db->table('users')->where('id', $id)->get()->getRowArray();
         if (! $u) {
-            $this->toast('Person not found', 'warn');
+            $this->toast(lang('Admin.msg.people.notFound'), 'warn');
 
             return redirect()->to('/app/admin/people');
         }
         if ((int) $u['id'] === (int) $this->me['id']) {
-            $this->toast('You cannot anonymize your own account', 'warn');
+            $this->toast(lang('Admin.msg.people.noSelfAnonymize'), 'warn');
 
             return redirect()->to('/app/admin/people');
         }
@@ -392,7 +392,7 @@ class AdminController extends BaseController
         // Free text people typed into ticket subjects and messages (signatures,
         // "hi, this is …") cannot be scrubbed reliably by pattern and is kept.
         Audit::log('admin.person_anonymized', 'user #' . $id);
-        $this->toast('Account anonymized — tickets are kept under "Deleted user ' . $id . '"', 'warn');
+        $this->toast(lang('Admin.msg.people.anonymized', ['Deleted user ' . $id]), 'warn');
 
         return redirect()->to('/app/admin/people');
     }
@@ -401,7 +401,7 @@ class AdminController extends BaseController
     {
         $p = $this->request->getPost();
         if (empty($p['name'])) {
-            $this->toast('Name the group', 'warn');
+            $this->toast(lang('Admin.msg.groups.nameRequired'), 'warn');
 
             return redirect()->back();
         }
@@ -409,7 +409,7 @@ class AdminController extends BaseController
             'name' => $p['name'], 'description' => ($p['description'] ?? '') ?: '—',
             'hours_id' => (int) ($p['hours_id'] ?? 1),
         ]);
-        $this->toast('Group created');
+        $this->toast(lang('Admin.msg.groups.created'));
 
         return redirect()->to('/app/admin/groups');
     }
@@ -418,13 +418,13 @@ class AdminController extends BaseController
     {
         $p = $this->request->getPost();
         if (empty($p['name'])) {
-            $this->toast('Name the group', 'warn');
+            $this->toast(lang('Admin.msg.groups.nameRequired'), 'warn');
         } else {
             $this->db->table('groups')->where('id', $id)->update([
                 'name' => $p['name'], 'description' => ($p['description'] ?? '') ?: '—', 'hours_id' => (int) ($p['hours_id'] ?? 1),
             ]);
             Audit::log('admin.group_updated', $p['name']);
-            $this->toast('Group updated');
+            $this->toast(lang('Admin.msg.groups.updated'));
         }
 
         return redirect()->to('/app/admin/groups');
@@ -435,12 +435,12 @@ class AdminController extends BaseController
         $inUseTickets = $this->db->table('tickets')->where('group_id', $id)->countAllResults();
         $inUseAgents  = $this->db->table('users')->where('group_id', $id)->countAllResults();
         if ($inUseTickets || $inUseAgents) {
-            $this->toast('Cannot delete — ' . $inUseTickets . ' ticket(s) and ' . $inUseAgents . ' agent(s) still reference this group', 'warn');
+            $this->toast(lang('Admin.msg.groups.inUse', ['tickets' => $inUseTickets, 'agents' => $inUseAgents]), 'warn');
         } else {
             $g = $this->db->table('groups')->where('id', $id)->get()->getRowArray();
             $this->db->table('groups')->where('id', $id)->delete();
             Audit::log('admin.group_deleted', $g['name'] ?? (string) $id);
-            $this->toast('Group deleted', 'bad');
+            $this->toast(lang('Admin.msg.groups.deleted'), 'bad');
         }
 
         return redirect()->to('/app/admin/groups');
@@ -461,7 +461,7 @@ class AdminController extends BaseController
     {
         $p = $this->request->getPost();
         if (empty($p['name'])) {
-            $this->toast('Name the policy', 'warn');
+            $this->toast(lang('Admin.msg.sla.nameRequired'), 'warn');
 
             return redirect()->back();
         }
@@ -470,7 +470,7 @@ class AdminController extends BaseController
             'resolution' => ($p['resolution'] ?? '') ?: '8 hours',
             'hours' => $p['hours'] ?? 'Business hours', 'escalation' => ($p['escalation'] ?? '') ?: 'None', 'active' => 1,
         ] + $this->slaPriority($p));
-        $this->toast('Policy created');
+        $this->toast(lang('Admin.msg.sla.created'));
 
         return redirect()->to('/app/admin/sla');
     }
@@ -479,7 +479,7 @@ class AdminController extends BaseController
     {
         $p = $this->request->getPost();
         if (empty($p['name'])) {
-            $this->toast('Name the policy', 'warn');
+            $this->toast(lang('Admin.msg.sla.nameRequired'), 'warn');
         } else {
             $this->db->table('slas')->where('id', $id)->update([
                 'name' => $p['name'], 'first_response' => ($p['first_response'] ?? '') ?: '1 hour',
@@ -487,7 +487,7 @@ class AdminController extends BaseController
                 'escalation' => ($p['escalation'] ?? '') ?: 'None',
             ] + $this->slaPriority($p));
             Audit::log('admin.sla_updated', $p['name']);
-            $this->toast('Policy updated');
+            $this->toast(lang('Admin.msg.sla.updated'));
         }
 
         return redirect()->to('/app/admin/sla');
@@ -498,7 +498,7 @@ class AdminController extends BaseController
         $s = $this->db->table('slas')->where('id', $id)->get()->getRowArray();
         $this->db->table('slas')->where('id', $id)->delete();
         Audit::log('admin.sla_deleted', $s['name'] ?? (string) $id);
-        $this->toast('Policy deleted', 'bad');
+        $this->toast(lang('Admin.msg.sla.deleted'), 'bad');
 
         return redirect()->to('/app/admin/sla');
     }
@@ -508,7 +508,7 @@ class AdminController extends BaseController
     {
         $p = $this->request->getPost();
         if (empty($p['name'])) {
-            $this->toast('Name the rule', 'warn');
+            $this->toast(lang('Admin.msg.rules.nameRequired'), 'warn');
 
             return null;
         }
@@ -538,7 +538,7 @@ class AdminController extends BaseController
             $actions[] = ['type' => $type, 'value' => $value];
         }
         if (! $actions) {
-            $this->toast('Add at least one action — a rule that does nothing is a note, not a rule', 'warn');
+            $this->toast(lang('Admin.msg.rules.needAction'), 'warn');
 
             return null;
         }
@@ -557,7 +557,7 @@ class AdminController extends BaseController
             $data += ['runs' => 0, 'active' => 1];
             $this->db->table('automations')->insert($data);
             Audit::log('admin.rule_added', $data['name']);
-            $this->toast('Automation created');
+            $this->toast(lang('Admin.msg.rules.created'));
         }
 
         return redirect()->to('/app/admin/rules');
@@ -570,7 +570,7 @@ class AdminController extends BaseController
             // Edited rules may fire again on tickets they already touched.
             $this->db->table('automation_runs')->where('rule_id', $id)->delete();
             Audit::log('admin.rule_updated', $data['name']);
-            $this->toast('Automation updated');
+            $this->toast(lang('Admin.msg.rules.updated'));
         }
 
         return redirect()->to('/app/admin/rules');
@@ -581,7 +581,7 @@ class AdminController extends BaseController
         $r = $this->db->table('automations')->where('id', $id)->get()->getRowArray();
         $this->db->table('automations')->where('id', $id)->delete();
         Audit::log('admin.rule_deleted', $r['name'] ?? (string) $id);
-        $this->toast('Automation deleted', 'bad');
+        $this->toast(lang('Admin.msg.rules.deleted'), 'bad');
 
         return redirect()->to('/app/admin/rules');
     }
@@ -590,7 +590,9 @@ class AdminController extends BaseController
     {
         $actions = (new AutomationEngine())->run();
         Audit::log('admin.rules_run', count($actions) . ' action(s)');
-        $this->toast($actions ? count($actions) . ' action(s): ' . implode(' · ', array_slice($actions, 0, 3)) . (count($actions) > 3 ? ' …' : '') : 'Nothing to do — all rules are satisfied');
+        $this->toast($actions
+            ? lang('Admin.msg.rules.ran', ['n' => count($actions), 'list' => implode(' · ', array_slice($actions, 0, 3)) . (count($actions) > 3 ? ' …' : '')])
+            : lang('Admin.msg.rules.nothingToDo'));
 
         return redirect()->to('/app/admin/rules');
     }
@@ -607,7 +609,7 @@ class AdminController extends BaseController
     {
         $p = $this->request->getPost();
         if (empty($p['label'])) {
-            $this->toast('Label the field', 'warn');
+            $this->toast(lang('Admin.msg.fields.labelRequired'), 'warn');
 
             return redirect()->back();
         }
@@ -617,7 +619,7 @@ class AdminController extends BaseController
             'agents' => isset($p['agents']) ? 1 : 0, 'portal' => isset($p['portal']) ? 1 : 0,
             'options' => $this->fieldOptions(),
         ]);
-        $this->toast('Field added');
+        $this->toast(lang('Admin.msg.fields.added'));
 
         return redirect()->to('/app/admin/fields');
     }
@@ -628,7 +630,7 @@ class AdminController extends BaseController
     {
         $p = $this->request->getPost();
         if (trim((string) ($p['match_value'] ?? '')) === '' || empty($p['group_id'])) {
-            $this->toast('A match value and a target team are needed', 'warn');
+            $this->toast(lang('Admin.msg.routing.needed'), 'warn');
 
             return null;
         }
@@ -649,7 +651,7 @@ class AdminController extends BaseController
             $data['active'] = 1;
             $this->db->table('routing_rules')->insert($data);
             Audit::log('admin.route_added', $data['match_type'] . ' "' . $data['match_value'] . '"');
-            $this->toast('Routing rule added');
+            $this->toast(lang('Admin.msg.routing.added'));
         }
 
         return redirect()->to('/app/admin/routing');
@@ -660,7 +662,7 @@ class AdminController extends BaseController
         if ($data = $this->routePayload()) {
             $this->db->table('routing_rules')->where('id', $id)->update($data);
             Audit::log('admin.route_updated', $data['match_type'] . ' "' . $data['match_value'] . '"');
-            $this->toast('Routing rule updated');
+            $this->toast(lang('Admin.msg.routing.updated'));
         }
 
         return redirect()->to('/app/admin/routing');
@@ -670,7 +672,7 @@ class AdminController extends BaseController
     {
         $this->db->table('routing_rules')->where('id', $id)->delete();
         Audit::log('admin.route_deleted', (string) $id);
-        $this->toast('Routing rule deleted', 'bad');
+        $this->toast(lang('Admin.msg.routing.deleted'), 'bad');
 
         return redirect()->to('/app/admin/routing');
     }
@@ -680,7 +682,7 @@ class AdminController extends BaseController
         $gid = (int) $this->request->getPost('default_group_id');
         if ($this->db->table('groups')->where('id', $gid)->countAllResults()) {
             Settings::set('default_group_id', (string) $gid);
-            $this->toast('Routing defaults saved');
+            $this->toast(lang('Admin.msg.routing.defaultsSaved'));
         }
         // Same form, so one save covers both fallback team and balancing.
         Settings::set('auto_assign', $this->request->getPost('auto_assign') ? '1' : '0');
@@ -693,7 +695,7 @@ class AdminController extends BaseController
     {
         $name = trim((string) $this->request->getPost('name'));
         if ($name === '') {
-            $this->toast('Name the token so you know what to revoke later', 'warn');
+            $this->toast(lang('Admin.msg.api.nameRequired'), 'warn');
 
             return redirect()->to('/app/admin/integrations');
         }
@@ -704,7 +706,7 @@ class AdminController extends BaseController
         $actsAs = $this->db->table('users')->where('id', $userId)->where('active', 1)
             ->whereIn('role', ['Administrator', 'Supervisor', 'Agent'])->get()->getRowArray();
         if (! $actsAs) {
-            $this->toast('Pick an active agent, supervisor or administrator for the token to act as', 'warn');
+            $this->toast(lang('Admin.msg.api.pickUser'), 'warn');
 
             return redirect()->to('/app/admin/integrations');
         }
@@ -712,7 +714,7 @@ class AdminController extends BaseController
         // administrator must not be able to act, and leave an audit trail, in
         // another administrator's name.
         if ($actsAs['role'] === 'Administrator' && (int) $actsAs['id'] !== (int) $this->me['id']) {
-            $this->toast('A token can act as you, or as an agent or supervisor, but not as another administrator', 'warn');
+            $this->toast(lang('Admin.msg.api.noOtherAdmin'), 'warn');
 
             return redirect()->to('/app/admin/integrations');
         }
@@ -721,7 +723,7 @@ class AdminController extends BaseController
         $days      = trim((string) $this->request->getPost('expires_days'));
         if ($days !== '') {
             if (! ctype_digit($days) || (int) $days < 1 || (int) $days > 3650) {
-                $this->toast('Expiry must be a whole number of days between 1 and 3650, or blank for never', 'warn');
+                $this->toast(lang('Admin.msg.api.badExpiry'), 'warn');
 
                 return redirect()->to('/app/admin/integrations');
             }
@@ -740,7 +742,7 @@ class AdminController extends BaseController
         ]);
         Audit::log('admin.api_token_created', $name . ' (acts as ' . $actsAs['email'] . ($expiresAt ? ', expires ' . $expiresAt : '') . ')');
         $this->session->setFlashdata('new_api_token', $token);
-        $this->toast('Token created — copy it now, it will not be shown again');
+        $this->toast(lang('Admin.msg.api.created'));
 
         return redirect()->to('/app/admin/integrations');
     }
@@ -751,7 +753,7 @@ class AdminController extends BaseController
         if ($row) {
             $this->db->table('api_tokens')->where('id', $id)->update(['revoked_at' => date('Y-m-d H:i:s')]);
             Audit::log('admin.api_token_revoked', $row['name']);
-            $this->toast('Token revoked');
+            $this->toast(lang('Admin.msg.api.revoked'));
         }
 
         return redirect()->to('/app/admin/integrations');
@@ -761,7 +763,7 @@ class AdminController extends BaseController
     {
         $p = $this->request->getPost();
         if (empty($p['label'])) {
-            $this->toast('Label the field', 'warn');
+            $this->toast(lang('Admin.msg.fields.labelRequired'), 'warn');
         } else {
             $this->db->table('ticket_fields')->where('id', $id)->update([
                 'label' => $p['label'], 'type' => $p['type'] ?? 'Text',
@@ -769,7 +771,7 @@ class AdminController extends BaseController
                 'agents' => isset($p['agents']) ? 1 : 0, 'portal' => isset($p['portal']) ? 1 : 0,
                 'options' => $this->fieldOptions(),
             ]);
-            $this->toast('Field updated');
+            $this->toast(lang('Admin.msg.fields.updated'));
         }
 
         return redirect()->to('/app/admin/fields');
@@ -780,7 +782,7 @@ class AdminController extends BaseController
         // Remove stored answers too, rather than leaving them orphaned.
         $this->db->table('ticket_field_values')->where('field_id', $id)->delete();
         $this->db->table('ticket_fields')->where('id', $id)->delete();
-        $this->toast('Field deleted', 'bad');
+        $this->toast(lang('Admin.msg.fields.deleted'), 'bad');
 
         return redirect()->to('/app/admin/fields');
     }
@@ -809,7 +811,7 @@ class AdminController extends BaseController
     {
         $p = $this->request->getPost();
         if (empty($p['name'])) {
-            $this->toast('Name the calendar', 'warn');
+            $this->toast(lang('Admin.msg.hours.nameRequired'), 'warn');
         } else {
             $this->db->table('business_hours')->insert([
                 'name' => $p['name'], 'tz' => ($p['tz'] ?? '') ?: 'UTC', 'days' => ($p['days'] ?? '') ?: 'Mon-Fri',
@@ -817,7 +819,7 @@ class AdminController extends BaseController
                 'holiday_dates' => $this->holidayDates($p['holiday_dates'] ?? ''),
             ]);
             Audit::log('admin.hours_added', $p['name']);
-            $this->toast('Calendar added');
+            $this->toast(lang('Admin.msg.hours.added'));
         }
 
         return redirect()->to('/app/admin/hours');
@@ -827,7 +829,7 @@ class AdminController extends BaseController
     {
         $p = $this->request->getPost();
         if (empty($p['name'])) {
-            $this->toast('Name the calendar', 'warn');
+            $this->toast(lang('Admin.msg.hours.nameRequired'), 'warn');
         } else {
             $this->db->table('business_hours')->where('id', $id)->update([
                 'name' => $p['name'], 'tz' => ($p['tz'] ?? '') ?: 'UTC', 'days' => ($p['days'] ?? '') ?: 'Mon-Fri',
@@ -835,7 +837,7 @@ class AdminController extends BaseController
                 'holiday_dates' => $this->holidayDates($p['holiday_dates'] ?? ''),
             ]);
             Audit::log('admin.hours_updated', $p['name']);
-            $this->toast('Calendar updated');
+            $this->toast(lang('Admin.msg.hours.updated'));
         }
 
         return redirect()->to('/app/admin/hours');
@@ -845,11 +847,11 @@ class AdminController extends BaseController
     {
         $locale = (string) $this->request->getPost('app_locale');
         if (! in_array($locale, config('App')->supportedLocales, true)) {
-            $this->toast('That language is not available', 'warn');
+            $this->toast(lang('Admin.msg.hours.localeUnavailable'), 'warn');
         } else {
             Settings::set('app_locale', $locale);
             Audit::log('admin.locale_changed', $locale);
-            $this->toast('Default language set to ' . strtoupper($locale));
+            $this->toast(lang('Admin.msg.hours.localeSet', [strtoupper($locale)]));
         }
 
         return redirect()->to('/app/admin/hours');
@@ -862,9 +864,9 @@ class AdminController extends BaseController
             new \DateTimeZone($tz);
             Settings::set('app_timezone', $tz);
             Audit::log('admin.timezone_changed', $tz);
-            $this->toast('Display timezone set to ' . $tz);
+            $this->toast(lang('Admin.msg.hours.timezoneSet', [$tz]));
         } catch (\Throwable) {
-            $this->toast('That is not a valid timezone', 'warn');
+            $this->toast(lang('Admin.msg.hours.timezoneInvalid'), 'warn');
         }
 
         return redirect()->to('/app/admin/hours');
@@ -878,7 +880,7 @@ class AdminController extends BaseController
             'graph_mailbox'         => strtolower(trim((string) ($p['graph_mailbox'] ?? ''))),
         ]);
         Audit::log('admin.graph_saved', 'enabled=' . (isset($p['graph_inbound_enabled']) ? '1' : '0') . ' mailbox=' . ($p['graph_mailbox'] ?? ''));
-        $this->toast('Microsoft 365 mailbox settings saved');
+        $this->toast(lang('Admin.msg.mail.graphSaved'));
 
         return redirect()->to('/app/admin/mail');
     }
@@ -886,7 +888,7 @@ class AdminController extends BaseController
     public function fetchGraph()
     {
         if (! \App\Libraries\GraphMail::configured()) {
-            $this->toast('Enable the mailbox and fill in the SSO credentials (tenant, client, secret) first', 'warn');
+            $this->toast(lang('Admin.msg.mail.graphNotConfigured'), 'warn');
 
             return redirect()->to('/app/admin/mail');
         }
@@ -908,15 +910,15 @@ class AdminController extends BaseController
         $folder     = trim((string) ($p['imap_folder'] ?? ''));
         $authserv   = strtolower(trim((string) ($p['imap_trusted_authserv'] ?? '')));
         $problem    = match (true) {
-            $host !== '' && ! preg_match('/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)*[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$|^\[?[0-9a-f:.]+\]?$/', $host) => 'the server must be a host name or IP address',
-            $port !== '' && (! ctype_digit($port) || (int) $port < 1 || (int) $port > 65535) => 'the port must be a number from 1 to 65535',
-            $encryption === 'none' && $host !== '' && ! \App\Libraries\Mail\ImapClient::isLoopback($host) => 'an unencrypted connection is only allowed to a server on this machine',
-            mb_strlen($folder) > 200 || preg_match('/[\x00-\x1F\x7F]/', $folder) === 1 => 'the folder name is not valid',
-            $authserv !== '' && ! preg_match('/^[a-z0-9.\-_]{1,253}$/', $authserv) => 'the trusted mail server must be a host name, such as mx.google.com',
+            $host !== '' && ! preg_match('/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)*[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$|^\[?[0-9a-f:.]+\]?$/', $host) => lang('Admin.msg.mail.imapBadHost'),
+            $port !== '' && (! ctype_digit($port) || (int) $port < 1 || (int) $port > 65535) => lang('Admin.msg.mail.imapBadPort'),
+            $encryption === 'none' && $host !== '' && ! \App\Libraries\Mail\ImapClient::isLoopback($host) => lang('Admin.msg.mail.imapPlaintext'),
+            mb_strlen($folder) > 200 || preg_match('/[\x00-\x1F\x7F]/', $folder) === 1 => lang('Admin.msg.mail.imapBadFolder'),
+            $authserv !== '' && ! preg_match('/^[a-z0-9.\-_]{1,253}$/', $authserv) => lang('Admin.msg.mail.imapBadAuthserv'),
             default => null,
         };
         if ($problem !== null) {
-            $this->toast('IMAP settings not saved — ' . $problem, 'warn');
+            $this->toast($problem, 'warn');
 
             return redirect()->to('/app/admin/mail');
         }
@@ -931,7 +933,7 @@ class AdminController extends BaseController
             'imap_trusted_authserv' => $authserv,
         ], ['imap_password']);
         Audit::log('admin.imap_saved', 'enabled=' . (isset($p['imap_enabled']) ? '1' : '0') . ' host=' . $host . ' folder=' . ($folder ?: 'INBOX'));
-        $this->toast('IMAP mailbox settings saved');
+        $this->toast(lang('Admin.msg.mail.imapSaved'));
 
         return redirect()->to('/app/admin/mail');
     }
@@ -947,7 +949,7 @@ class AdminController extends BaseController
     public function fetchImap()
     {
         if (! \App\Libraries\ImapMail::configured()) {
-            $this->toast('Turn on IMAP polling and fill in the server, username and password first', 'warn');
+            $this->toast(lang('Admin.msg.mail.imapNotConfigured'), 'warn');
 
             return redirect()->to('/app/admin/mail');
         }
@@ -965,7 +967,7 @@ class AdminController extends BaseController
     {
         $p = $this->request->getPost();
         if ($err = th_outbound_url_error((string) ($p['pdq_base_url'] ?? ''))) {
-            $this->toast('API base URL rejected — ' . $err, 'warn');
+            $this->toast(lang('Admin.msg.integrations.pdqUrlRejected', [$err]), 'warn');
 
             return redirect()->to('/app/admin/integrations');
         }
@@ -976,7 +978,7 @@ class AdminController extends BaseController
             'pdq_auto_sync' => isset($p['pdq_auto_sync']) ? '1' : '0',
         ], ['pdq_api_key']);
         Audit::log('admin.pdq_saved', 'enabled=' . (isset($p['pdq_enabled']) ? '1' : '0') . ' autosync=' . (isset($p['pdq_auto_sync']) ? '1' : '0'));
-        $this->toast('PDQ Connect settings saved');
+        $this->toast(lang('Admin.msg.integrations.pdqSaved'));
 
         return redirect()->to('/app/admin/integrations');
     }
@@ -984,7 +986,7 @@ class AdminController extends BaseController
     public function testPdq()
     {
         if (! \App\Libraries\PdqConnect::configured()) {
-            $this->toast('Enable the integration and save an API key first', 'warn');
+            $this->toast(lang('Admin.msg.integrations.pdqNotConfigured'), 'warn');
 
             return redirect()->to('/app/admin/integrations');
         }
@@ -998,7 +1000,7 @@ class AdminController extends BaseController
     public function syncPdq()
     {
         if (! \App\Libraries\PdqConnect::configured()) {
-            $this->toast('Enable the integration and save an API key first', 'warn');
+            $this->toast(lang('Admin.msg.integrations.pdqNotConfigured'), 'warn');
 
             return redirect()->back();
         }
@@ -1018,9 +1020,9 @@ class AdminController extends BaseController
         if (isset($p['regenerate'])) {
             Settings::set('inbound_email_secret', bin2hex(random_bytes(16)));
             Audit::log('admin.inbound_secret_rotated');
-            $this->toast('Inbound settings saved — new secret generated');
+            $this->toast(lang('Admin.msg.mail.inboundSavedSecret'));
         } else {
-            $this->toast('Inbound settings saved');
+            $this->toast(lang('Admin.msg.mail.inboundSaved'));
         }
         Audit::log('admin.inbound_saved', 'enabled=' . (isset($p['inbound_email_enabled']) ? '1' : '0'));
 
@@ -1035,7 +1037,7 @@ class AdminController extends BaseController
             return redirect()->to('/app/admin/email');
         }
         if (empty($p['subject'])) {
-            $this->toast('The template needs a subject', 'warn');
+            $this->toast(lang('Admin.msg.email.subjectRequired'), 'warn');
 
             return redirect()->to('/app/admin/email');
         }
@@ -1043,46 +1045,73 @@ class AdminController extends BaseController
             'subject' => $p['subject'],
             'body'    => $p['body'] ?? '',
         ]);
-        $this->toast('Template "' . $tpl['name'] . '" saved');
+        $this->toast(lang('Admin.msg.email.saved', [$tpl['name']]));
 
         return redirect()->to('/app/admin/email');
     }
 
     public function saveMail()
     {
-        $p = $this->request->getPost();
+        $p   = $this->request->getPost();
+        $str = static fn (string $k): string => is_string($p[$k] ?? null) ? trim($p[$k]) : '';
+
+        $transport = in_array($str('mail_transport'), Mailer::TRANSPORTS, true) ? $str('mail_transport') : 'smtp';
+        $from      = $str('mail_from_email');
+        if ($from !== '' && ! Mailer::validAddress($from)) {
+            $this->toast(lang('Admin.msg.mail.fromInvalid'), 'warn');
+
+            return redirect()->to('/app/admin/mail');
+        }
+        $port = (int) $str('mail_port');
+
         Settings::saveMany([
             'mail_enabled'    => isset($p['mail_enabled']) ? '1' : '0',
-            'mail_host'       => $p['mail_host'] ?? '',
-            'mail_port'       => ($p['mail_port'] ?? '') ?: '587',
-            'mail_username'   => $p['mail_username'] ?? '',
-            'mail_password'   => $p['mail_password'] ?? '',
-            'mail_encryption' => in_array($p['mail_encryption'] ?? '', ['tls', 'ssl', 'none'], true) ? $p['mail_encryption'] : 'tls',
-            'mail_from_email' => $p['mail_from_email'] ?? '',
-            'mail_from_name'  => $p['mail_from_name'] ?? '',
+            'mail_transport'  => $transport,
+            'mail_host'       => $str('mail_host'),
+            'mail_port'       => $port >= 1 && $port <= 65535 ? (string) $port : '587',
+            'mail_username'   => $str('mail_username'),
+            'mail_password'   => is_string($p['mail_password'] ?? null) ? $p['mail_password'] : '',
+            'mail_encryption' => in_array($str('mail_encryption'), ['tls', 'ssl', 'none'], true) ? $str('mail_encryption') : 'tls',
+            'mail_from_email' => $from,
+            'mail_from_name'  => Mailer::headerText($str('mail_from_name')),
         ], ['mail_password']);
-        Audit::log('admin.mail_saved', 'enabled=' . (isset($p['mail_enabled']) ? '1' : '0') . ' host=' . ($p['mail_host'] ?? ''));
-        $this->toast('Email settings saved');
+        Audit::log('admin.mail_saved', 'enabled=' . (isset($p['mail_enabled']) ? '1' : '0') . ' transport=' . $transport
+            . ($transport === 'smtp' ? ' host=' . $str('mail_host') : ' from=' . $from));
+
+        if ($transport === 'graph' && isset($p['mail_enabled']) && ! Mailer::configured()) {
+            $this->toast(lang('Admin.msg.mail.graphIncomplete'), 'warn');
+        } else {
+            $this->toast(lang('Admin.msg.mail.saved'));
+        }
 
         return redirect()->to('/app/admin/mail');
     }
 
     public function testMail()
     {
+        $graph = Mailer::transport() === 'graph';
         if (! Mailer::configured()) {
-            $this->toast('Enable email and set an SMTP host first', 'warn');
+            $this->toast($graph
+                ? lang('Admin.msg.mail.testNeedsGraph')
+                : lang('Admin.msg.mail.testNeedsSmtp'), 'warn');
 
             return redirect()->to('/app/admin/mail');
         }
         $ok = Mailer::send(
             $this->me['email'],
             'TicketHub test email',
-            "This is a test message from TicketHub.\n\nIf you are reading it, the SMTP settings work.\n\nSent " . date('j M Y, H:i') . ' to ' . $this->me['email'] . '.'
+            "This is a test message from TicketHub.\n\nIf you are reading it, the " . ($graph ? 'Microsoft 365 (Graph)' : 'SMTP')
+            . " settings work.\n\nSent " . date('j M Y, H:i') . ' to ' . $this->me['email'] . '.'
         );
-        $this->toast(
-            $ok ? 'Test email sent to ' . $this->me['email'] : 'Test email failed — check the SMTP settings and writable/logs for details',
-            $ok ? 'ok' : 'bad'
-        );
+        if ($ok) {
+            $this->toast($graph
+                ? lang('Admin.msg.mail.testSentGraph', [$this->me['email']])
+                : lang('Admin.msg.mail.testSent', [$this->me['email']]));
+        } elseif ($graph) {
+            $this->toast(lang('Admin.msg.mail.testGraphFailed', [Mailer::lastError() ?? lang('Admin.msg.mail.unknownError')]), 'bad');
+        } else {
+            $this->toast(lang('Admin.msg.mail.testFailed'), 'bad');
+        }
 
         return redirect()->to('/app/admin/mail');
     }
@@ -1094,7 +1123,7 @@ class AdminController extends BaseController
         // GUID only: "common"/"organizations" would let any Entra tenant assert
         // one of our users' email addresses (see AuthController::azureTenant).
         if ($tenant !== '' && ! preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/', $tenant)) {
-            $this->toast('Tenant must be your directory (tenant) ID — a GUID. Multi-tenant "common"/"organizations" is not supported.', 'warn');
+            $this->toast(lang('Admin.msg.sso.badTenant'), 'warn');
 
             return redirect()->to('/app/admin/sso');
         }
@@ -1103,7 +1132,7 @@ class AdminController extends BaseController
         foreach (['sso_agent_group', 'sso_admin_group'] as $k) {
             $v = strtolower(trim((string) ($p[$k] ?? '')));
             if ($v !== '' && ! preg_match($groupIdRule, $v)) {
-                $this->toast('Group ids must be Entra group object ids (GUIDs) — leave blank to disable mapping', 'warn');
+                $this->toast(lang('Admin.msg.sso.badGroupId'), 'warn');
 
                 return redirect()->to('/app/admin/sso');
             }
@@ -1117,7 +1146,7 @@ class AdminController extends BaseController
             'azure_autoprovision' => isset($p['azure_autoprovision']) ? '1' : '0',
         ] + $groups, ['azure_client_secret']);
         Audit::log('admin.sso_saved', 'enabled=' . (isset($p['azure_enabled']) ? '1' : '0'));
-        $this->toast('Single sign-on settings saved');
+        $this->toast(lang('Admin.msg.sso.saved'));
 
         return redirect()->to('/app/admin/sso');
     }
@@ -1136,7 +1165,7 @@ class AdminController extends BaseController
             $row = $this->db->table($table)->where('id', $id)->get()->getRowArray();
             if ($row) {
                 if ($table === 'users' && (int) $row['id'] === (int) $this->me['id']) {
-                    $this->toast('You cannot deactivate your own account', 'warn');
+                    $this->toast(lang('Admin.msg.toggle.noSelf'), 'warn');
 
                     return redirect()->back();
                 }
@@ -1147,7 +1176,13 @@ class AdminController extends BaseController
                     \App\Libraries\Users::signOutEverywhere($id);
                 }
                 Audit::log('admin.toggle', $kind . ' "' . $row[$label] . '" → ' . ($on ? 'on' : 'off'));
-                $this->toast($row[$label] . ($on ? ' enabled' : ' disabled'), $on ? 'ok' : 'warn');
+                $this->toast(match ($kind) {
+                    'agent'    => $on ? lang('Admin.msg.toggle.on.agent', [$row[$label]]) : lang('Admin.msg.toggle.off.agent', [$row[$label]]),
+                    'sla'      => $on ? lang('Admin.msg.toggle.on.sla', [$row[$label]]) : lang('Admin.msg.toggle.off.sla', [$row[$label]]),
+                    'rule'     => $on ? lang('Admin.msg.toggle.on.rule', [$row[$label]]) : lang('Admin.msg.toggle.off.rule', [$row[$label]]),
+                    'template' => $on ? lang('Admin.msg.toggle.on.template', [$row[$label]]) : lang('Admin.msg.toggle.off.template', [$row[$label]]),
+                    default    => $on ? lang('Admin.msg.toggle.on.route', [$row[$label]]) : lang('Admin.msg.toggle.off.route', [$row[$label]]),
+                }, $on ? 'ok' : 'warn');
             }
         }
 

@@ -32,6 +32,11 @@ use App\Libraries\TicketIntake;
  *                           Authentication-Results (mail claiming to be from staff
  *                           is dropped without a DMARC or aligned DKIM pass).
  *   "attachments" optional  [{ "name": "log.txt", "content": "<base64>" }, ...]
+ *   "cc"          optional  ["a@example.com", "Name <b@example.com>", ...] the mail's Cc
+ *   "to"          optional  the same, for its To addresses. When the mail opens a NEW
+ *                           ticket, these (minus the desk's own addresses, staff, the
+ *                           sender, invalid ones; at most 10) become the ticket's Cc
+ *                           list. Ignored on replies and auto-replies.
  *
  * Responses: 200 {"ok":true,"ticket":"INC-…","action":…,"attachments":n};
  * 200 {"ok":false,…} for duplicates and auto-replies (so the sender stops retrying);
@@ -97,6 +102,17 @@ class InboundEmailController extends BaseController
             }
         }
 
+        // Optional other recipients: arrays of addresses ("a@x" or "Name <a@x>").
+        // A comma-separated string is accepted too. Only strings are read, and
+        // only the first 50 of each; intake validates and filters them.
+        $addressList = static function ($v): array {
+            if (is_string($v)) {
+                return [$v];
+            }
+
+            return is_array($v) ? array_slice(array_values(array_filter($v, 'is_string')), 0, 50) : [];
+        };
+
         $result = (new TicketIntake())->inboundEmail(
             (string) ($payload['from'] ?? ''),
             (string) ($payload['subject'] ?? ''),
@@ -108,6 +124,8 @@ class InboundEmailController extends BaseController
                 'references'  => $payload['references'] ?? ($headers['References'] ?? ''),
                 'from_name'   => (string) ($payload['from_name'] ?? ''),
                 'headers'     => $headers,
+                'to'          => $addressList($payload['to'] ?? null),
+                'cc'          => $addressList($payload['cc'] ?? null),
             ]
         );
 

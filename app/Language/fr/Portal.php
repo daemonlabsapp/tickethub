@@ -88,6 +88,8 @@ return [
     'ticket' => [
         'opened'         => 'Ouvert le',
         'handledBy'      => 'Pris en charge par',
+        'copied'         => 'En copie (Cc)',
+        'copiedHint'     => 'Ces adresses sont en copie de nos réponses par courriel.',
         'beingAssigned'  => 'Attribution en cours',
         'aimResolveBy'   => 'Résolution prévue le',
         'resolution'     => 'Résolution',
@@ -113,6 +115,8 @@ return [
         'sampleLink'     => '[texte](https://…)',
         'tipScreenshots' => 'Captures d’écran : collez-les directement dans la zone ou faites-les glisser dessus.',
         'closedNote'     => 'Ce ticket est {status} et ne peut plus être rouvert.',
+        'colleagueNote'  => '{name} a soumis cette demande. Vous la voyez parce que votre organisation partage ses tickets ; vos réponses sont envoyées en votre nom.',
+        'colleagueClosedNote' => 'Ce ticket est {status}. Seule la personne qui l’a soumis ({name}) peut le rouvrir ou l’évaluer.',
         'raiseNew'       => 'Faire une nouvelle demande',
     ],
 
@@ -165,11 +169,16 @@ return [
         'closed'          => 'Ce ticket est fermé — ouvrez-en un nouveau en mentionnant {0}',
         'writeFirst'      => 'Écrivez d’abord quelque chose',
         'replySent'       => 'Envoyé — le centre de services a été prévenu',
+        'rateOwnOnly'     => 'Seule la personne qui a soumis un ticket peut l’évaluer',
     ],
 
     'mytickets' => [
         'title'     => 'Mes tickets',
         'intro'     => 'Tout ce que vous avez soumis, et où ça en est.',
+        'introOrg'  => 'Toutes les demandes soumises par une personne de votre organisation, et où elles en sont.',
+        'scopeLabel' => 'Tickets affichés',
+        'scopeMine' => 'Les miens',
+        'scopeOrg'  => 'Mon organisation',
         'open'      => 'Ouverts ({0})',
         'resolved'  => 'Résolus ({0})',
         'emptyTitle' => 'Rien pour le moment',
@@ -177,6 +186,7 @@ return [
     ],
 
     'search' => [
+        'tickets'   => 'Tickets',
         'answers'   => 'Réponses',
         'services'  => 'Services',
         'noAnswer'  => 'Aucune réponse pour « {q} ».',

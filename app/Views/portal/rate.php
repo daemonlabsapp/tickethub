@@ -19,14 +19,15 @@ $stars = static function (int $n, string $active = 'text-signal-400') {
 <!DOCTYPE html>
 <html lang="<?= esc(th_locale(), 'attr') ?>" class="h-full">
 <head>
-<?= view('partials/head', ['title' => lang('Portal.rate.title') . ' · ' . lang('Nav.portal.titleSuffix')]) ?>
+<?php $brandName = \App\Libraries\Branding::name(); ?>
+<?= view('partials/head', ['title' => lang('Portal.rate.title') . ' · ' . str_replace('TicketHub', $brandName, lang('Nav.portal.titleSuffix'))]) ?>
 </head>
 <body class="h-full">
 <div class="min-h-full bg-canvas flex flex-col">
   <header class="bg-white border-b border-line">
     <div class="max-w-[640px] mx-auto px-5 h-16 flex items-center gap-2.5">
-      <span class="w-7 h-7 rounded-md bg-brand grid place-items-center font-display font-bold text-[13px] text-white" aria-hidden="true">TH</span>
-      <span class="font-display font-semibold text-[14px]"><?= lang('Common.app') ?> <span class="text-muted font-normal"><?= lang('Nav.portal.help') ?></span></span>
+      <?= \App\Libraries\Branding::mark(28) ?>
+      <span class="font-display font-semibold text-[14px]"><?= esc($brandName) ?> <span class="text-muted font-normal"><?= lang('Nav.portal.help') ?></span></span>
     </div>
   </header>
   <main class="flex-1">
@@ -52,11 +53,11 @@ $stars = static function (int $n, string $active = 'text-signal-400') {
         <h1 class="font-display text-[20px] font-semibold mt-1"><?= lang('Portal.csat.title') ?></h1>
         <p class="text-[14px] text-muted mt-1"><?= esc($t['subject']) ?></p>
         <?php $pre = (int) ($preselect ?? 0); ?>
-        <form method="post" action="<?= site_url('portal/rate/' . $token . '/submit') ?>" class="flex gap-2 mt-5">
+        <form method="post" action="<?= site_url('portal/rate/' . $token . '/submit') ?>" class="flex gap-1.5 sm:gap-2 mt-5">
           <?= csrf_field() ?>
           <?php foreach ([1 => lang('Portal.rate.score1'), 2 => lang('Portal.rate.score2'), 3 => lang('Portal.rate.score3'), 4 => lang('Portal.rate.score4'), 5 => lang('Portal.rate.score5')] as $n => $label): ?>
-          <button type="submit" name="score" value="<?= $n ?>" class="flex-1 flex flex-col items-center gap-1.5 py-3 rounded-xl border transition <?= $pre === $n ? 'border-signal-100 bg-signal-50 text-signal-400' : 'border-line text-line hover:border-signal-100 hover:bg-signal-50 hover:text-signal-400' ?>" aria-label="<?= esc(lang('Portal.csat.outOf5', [$n]), 'attr') ?>">
-            <?= th_icon('star', 'w-6 h-6 fill-current') ?><span class="text-[12px] text-muted"><?= $label ?></span></button>
+          <button type="submit" name="score" value="<?= $n ?>" class="flex-1 min-w-0 flex flex-col items-center gap-1.5 py-3 px-0.5 rounded-xl border transition <?= $pre === $n ? 'border-signal-100 bg-signal-50 text-signal-400' : 'border-line text-line hover:border-signal-100 hover:bg-signal-50 hover:text-signal-400' ?>" aria-label="<?= esc(lang('Portal.csat.outOf5', [$n]), 'attr') ?>">
+            <?= th_icon('star', 'w-6 h-6 fill-current') ?><span class="text-[11px] sm:text-[12px] text-muted"><?= $label ?></span></button>
           <?php endforeach ?>
         </form>
         <p class="text-[12px] text-faint mt-4"><?= $pre ? lang('Portal.rate.confirmHint') : lang('Portal.rate.oneTapHint') ?> <?= lang('Portal.rate.noSignIn') ?></p>

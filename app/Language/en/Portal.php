@@ -88,6 +88,8 @@ return [
     'ticket' => [
         'opened'         => 'Opened',
         'handledBy'      => 'Handled by',
+        'copied'         => 'Copied (Cc)',
+        'copiedHint'     => 'These addresses are copied on our email replies to you.',
         'beingAssigned'  => 'Being assigned',
         'aimResolveBy'   => 'We aim to resolve by',
         'resolution'     => 'Resolution',
@@ -113,6 +115,8 @@ return [
         'sampleLink'     => '[words](https://…)',
         'tipScreenshots' => 'Screenshots: paste them straight into the box, or drag them onto it.',
         'closedNote'     => 'This ticket is {status} and can no longer be reopened.',
+        'colleagueNote'  => '{name} raised this request. You can see it because your organization shares tickets; your replies are sent as you.',
+        'colleagueClosedNote' => 'This ticket is {status}. Only {name} can reopen or rate it.',
         'raiseNew'       => 'Raise a new request',
     ],
 
@@ -165,11 +169,16 @@ return [
         'closed'          => 'This ticket is closed — raise a new one and mention {0}',
         'writeFirst'      => 'Write something first',
         'replySent'       => 'Sent — the service desk has been notified',
+        'rateOwnOnly'     => 'Only the person who raised a ticket can rate it',
     ],
 
     'mytickets' => [
         'title'     => 'My tickets',
         'intro'     => 'Everything you have raised, and where it stands.',
+        'introOrg'  => 'Every request raised by someone in your organization, and where it stands.',
+        'scopeLabel' => 'Whose tickets',
+        'scopeMine' => 'Mine',
+        'scopeOrg'  => 'My organization',
         'open'      => 'Open ({0})',
         'resolved'  => 'Resolved ({0})',
         'emptyTitle' => 'Nothing here yet',
@@ -177,6 +186,7 @@ return [
     ],
 
     'search' => [
+        'tickets'   => 'Tickets',
         'answers'   => 'Answers',
         'services'  => 'Services',
         'noAnswer'  => 'No answer for “{q}”.',

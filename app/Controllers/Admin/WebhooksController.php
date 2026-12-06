@@ -15,18 +15,18 @@ class WebhooksController extends BaseController
         $name = trim((string) ($p['name'] ?? ''));
         $url  = trim((string) ($p['url'] ?? ''));
         if ($name === '' || $url === '') {
-            $this->toast('A name and a URL are needed', 'warn');
+            $this->toast(lang('Admin.msg.webhooks.needNameUrl'), 'warn');
 
             return null;
         }
         if ($err = th_outbound_url_error($url)) {
-            $this->toast('URL rejected — ' . $err, 'warn');
+            $this->toast(lang('Admin.msg.webhooks.urlRejected', [$err]), 'warn');
 
             return null;
         }
         $events = array_values(array_filter((array) ($p['events'] ?? []), static fn ($e) => $e === '*' || isset(Webhooks::EVENTS[$e])));
         if (! $events) {
-            $this->toast('Tick at least one event (or "All events")', 'warn');
+            $this->toast(lang('Admin.msg.webhooks.needEvent'), 'warn');
 
             return null;
         }
@@ -54,7 +54,7 @@ class WebhooksController extends BaseController
         Audit::log('admin.webhook_added', $data['name'] . ' → ' . $data['url']);
         // Shown once, like API tokens: the signing secret is what the receiver verifies with.
         $this->session->setFlashdata('new_webhook_secret', $secret);
-        $this->toast('Webhook created — copy the signing secret now');
+        $this->toast(lang('Admin.msg.webhooks.created'));
 
         return redirect()->to('/app/admin/webhooks');
     }
@@ -63,7 +63,7 @@ class WebhooksController extends BaseController
     {
         $ep = $this->db->table('webhook_endpoints')->where('id', $id)->get()->getRowArray();
         if (! $ep) {
-            $this->toast('Webhook not found', 'warn');
+            $this->toast(lang('Admin.msg.webhooks.notFound'), 'warn');
 
             return redirect()->to('/app/admin/webhooks');
         }
@@ -79,7 +79,7 @@ class WebhooksController extends BaseController
         $data['failures'] = 0;
         $this->db->table('webhook_endpoints')->where('id', $id)->update($data);
         Audit::log('admin.webhook_updated', $data['name']);
-        $this->toast($data['name'] . ' updated' . (isset($data['secret']) ? ' — new signing secret below' : ''));
+        $this->toast(isset($data['secret']) ? lang('Admin.msg.webhooks.updatedSecret', [$data['name']]) : lang('Admin.msg.webhooks.updated', [$data['name']]));
 
         return redirect()->to('/app/admin/webhooks');
     }
@@ -90,7 +90,7 @@ class WebhooksController extends BaseController
         $on = $this->request->getPost('outbound_allow_private') ? '1' : '0';
         \App\Libraries\Settings::set('outbound_allow_private', $on);
         Audit::log('admin.outbound_private_' . ($on === '1' ? 'allowed' : 'blocked'));
-        $this->toast($on === '1' ? 'Integrations may now reach private networks' : 'Integrations are limited to public addresses');
+        $this->toast($on === '1' ? lang('Admin.msg.webhooks.privateOn') : lang('Admin.msg.webhooks.privateOff'));
 
         return redirect()->to('/app/admin/webhooks');
     }
@@ -102,7 +102,7 @@ class WebhooksController extends BaseController
             $on = ! (int) $ep['active'];
             $this->db->table('webhook_endpoints')->where('id', $id)->update(['active' => (int) $on, 'failures' => 0]);
             Audit::log('admin.webhook_toggle', $ep['name'] . ' → ' . ($on ? 'on' : 'off'));
-            $this->toast($ep['name'] . ($on ? ' enabled' : ' disabled'), $on ? 'ok' : 'warn');
+            $this->toast($on ? lang('Admin.msg.webhooks.enabled', [$ep['name']]) : lang('Admin.msg.webhooks.disabled', [$ep['name']]), $on ? 'ok' : 'warn');
         }
 
         return redirect()->to('/app/admin/webhooks');
@@ -115,7 +115,7 @@ class WebhooksController extends BaseController
             $this->db->table('webhook_deliveries')->where('endpoint_id', $id)->delete();
             $this->db->table('webhook_endpoints')->where('id', $id)->delete();
             Audit::log('admin.webhook_deleted', $ep['name']);
-            $this->toast($ep['name'] . ' deleted', 'bad');
+            $this->toast(lang('Admin.msg.webhooks.deleted', [$ep['name']]), 'bad');
         }
 
         return redirect()->to('/app/admin/webhooks');
@@ -140,7 +140,11 @@ class WebhooksController extends BaseController
         $ok = Webhooks::retryNow((int) $this->db->insertID());
         $fresh = $this->db->table('webhook_endpoints')->where('id', $id)->get()->getRowArray();
         $this->toast(
-            $ok ? 'Test delivered (HTTP ' . $fresh['last_status'] . ')' : 'Test failed' . ($fresh['last_status'] ? ' (HTTP ' . $fresh['last_status'] . ')' : ' — see the delivery log'),
+            match (true) {
+                $ok                         => lang('Admin.msg.webhooks.testDelivered', [(string) $fresh['last_status']]),
+                (bool) $fresh['last_status'] => lang('Admin.msg.webhooks.testFailedStatus', [(string) $fresh['last_status']]),
+                default                     => lang('Admin.msg.webhooks.testFailed'),
+            },
             $ok ? 'ok' : 'bad'
         );
 
@@ -150,7 +154,7 @@ class WebhooksController extends BaseController
     public function retry(int $deliveryId)
     {
         $ok = Webhooks::retryNow($deliveryId);
-        $this->toast($ok ? 'Delivered' : 'Still failing — check the response excerpt', $ok ? 'ok' : 'bad');
+        $this->toast($ok ? lang('Admin.msg.webhooks.delivered') : lang('Admin.msg.webhooks.stillFailing'), $ok ? 'ok' : 'bad');
 
         return redirect()->to('/app/admin/webhooks');
     }

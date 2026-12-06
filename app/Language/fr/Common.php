@@ -67,6 +67,7 @@ return [
         'cancel'   => 'Annuler',
         'post'     => 'Publier',
         'edit'     => 'Modifier',
+        'delete'   => 'Supprimer',
         'remove'   => 'Supprimer',
         'refresh'  => 'Actualiser',
         'yes'      => 'Oui',
@@ -132,9 +133,36 @@ return [
         'missed'   => 'Manqué',
     ],
 
+    // Force de la correspondance d’un ticket suggéré (fenêtres de fusion et de liaison).
+    'match' => [
+        'strong'   => 'Très proche',
+        'likely'   => 'Probable',
+        'possible' => 'Possible',
+    ],
+
     'pager' => [
         'showing' => '{range} sur {total}',
         'prev'    => 'Précédent',
         'next'    => 'Suivant',
     ],
+
+    // Pièces jointes (formulaires) et images collées dans l’éditeur Markdown.
+    'upload' => [
+        'tooMany'    => 'Seuls les 10 premiers fichiers ont été conservés',
+        'badType'    => '{0} ignoré — type de fichier non autorisé',
+        'tooLarge'   => '{0} ignoré — plus de 10 Mo',
+        'noImage'    => 'Aucune image reçue',
+        'imageType'  => 'Seules les images PNG, JPG, GIF ou WebP peuvent être collées',
+        'imageSize'  => 'Les images ne doivent pas dépasser 5 Mo',
+    ],
+
+    // Votes sur les articles de la base de connaissances (agents et portail).
+    'vote' => [
+        'gone'    => 'Cet article n’existe plus',
+        'already' => 'Vous avez déjà voté pour cet article',
+        'changed' => 'Vote modifié',
+        'up'      => 'Merci — c’est noté',
+        'down'    => 'Merci — nous allons retravailler cet article',
+    ],
+    'previewEmpty' => 'Rien à prévisualiser pour l’instant.',
 ];

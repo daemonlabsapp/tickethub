@@ -8,11 +8,19 @@ $open = th_is_open($t);
 $agent = $t['agent_id'] ? ($users[(int) $t['agent_id']] ?? null) : null;
 // Resolved tickets stay repliable within the admin's reopen window — that
 // reopens them, as promised below. PortalController::reply enforces the same rule.
-$reopenWindow = ! $open && \App\Libraries\TicketIntake::requesterCanReopen($t);
+// A colleague seeing this through organization sharing may reply while it is
+// open, but rating and reopening stay with the person who raised it.
+$asColleague ??= false;
+$reopenWindow = ! $open && ! $asColleague && \App\Libraries\TicketIntake::requesterCanReopen($t);
 $canReply = $open || $reopenWindow;
+$raisedBy = $users[(int) $t['requester_id']] ?? null;
 ?>
 <div class="max-w-[820px] mx-auto px-5 py-8 fade-in">
-  <a href="<?= site_url('portal/tickets') ?>" class="inline-flex items-center gap-1 text-[13px] text-muted hover:text-ink mb-4"><?= th_icon('back', 'w-3.5 h-3.5') ?> <?= lang('Portal.mytickets.title') ?></a>
+  <a href="<?= site_url('portal/tickets' . ($asColleague ? '?scope=org' : '')) ?>" class="inline-flex items-center gap-1 text-[13px] text-muted hover:text-ink mb-4"><?= th_icon('back', 'w-3.5 h-3.5') ?> <?= lang('Portal.mytickets.title') ?></a>
+  <?php if ($asColleague): ?>
+  <p class="mb-3 rounded-lg border border-line bg-canvas px-3 py-2 text-[13px] text-ink-500 flex items-start gap-1.5"><?= th_icon('user', 'w-3.5 h-3.5 mt-0.5 shrink-0') ?>
+    <?= esc(lang('Portal.ticket.colleagueNote', ['name' => $raisedBy['name'] ?? lang('Portal.ticket.unknown')])) ?></p>
+  <?php endif ?>
   <div class="bg-white border border-line rounded-xl shadow-card p-5">
     <div class="flex flex-wrap items-center gap-2 mb-2">
       <?php // Same markup as th_status_chip(), with the label translated (the colour stays keyed on the stored status). ?>
@@ -34,6 +42,13 @@ $canReply = $open || $reopenWindow;
         <div class="text-[13px] mt-0.5 text-ink-500"><?= $open ? th_date($t['res_due']) : th_date($t['resolved_at'] ?? $t['updated_at']) ?></div>
         <?php endif ?></div>
     </div>
+    <?php if (! empty($ccList)): // Read-only: only the service desk changes who is copied. ?>
+    <div class="mt-4 pt-4 border-t border-line">
+      <div class="text-[11px] uppercase tracking-[.09em] text-faint"><?= lang('Portal.ticket.copied') ?></div>
+      <div class="text-[13px] text-ink-500 mt-0.5 break-words"><?= esc(implode(', ', $ccList)) ?></div>
+      <div class="text-[12px] text-faint mt-0.5"><?= lang('Portal.ticket.copiedHint') ?></div>
+    </div>
+    <?php endif ?>
     <?php if (! empty($fieldValues)): ?>
     <div class="grid sm:grid-cols-3 gap-3 mt-4 pt-4 border-t border-line">
       <?php foreach ($fieldValues as $fv): ?>
@@ -44,6 +59,7 @@ $canReply = $open || $reopenWindow;
     <?php endif ?>
   </div>
 
+  <?php if (! $asColleague): ?>
   <?php if (! $open && $t['csat_score'] === null): ?>
   <div class="mt-4 bg-white border border-brand-100 rounded-xl p-5">
     <h2 class="font-display text-[16px] font-semibold"><?= lang('Portal.csat.title') ?></h2>
@@ -85,6 +101,7 @@ $canReply = $open || $reopenWindow;
   </div>
   <?php endif ?>
   <?php endif ?>
+  <?php endif // ! $asColleague ?>
 
   <div class="mt-4 space-y-3">
     <?php foreach ($messages as $m):
@@ -151,7 +168,9 @@ $canReply = $open || $reopenWindow;
   </div>
   <?php else: ?>
   <div class="mt-4 rounded-xl border border-line bg-white p-4 text-[13px] text-muted">
-    <?= esc(lang('Portal.ticket.closedNote', ['status' => mb_strtolower(th_t('Common.status.' . $t['status'], $t['status']))])) ?>
+    <?= esc($asColleague
+        ? lang('Portal.ticket.colleagueClosedNote', ['status' => mb_strtolower(th_t('Common.status.' . $t['status'], $t['status'])), 'name' => $raisedBy['name'] ?? lang('Portal.ticket.unknown')])
+        : lang('Portal.ticket.closedNote', ['status' => mb_strtolower(th_t('Common.status.' . $t['status'], $t['status']))])) ?>
     <a href="<?= site_url('portal/new') ?>" class="text-brand font-medium hover:underline ml-1"><?= lang('Portal.ticket.raiseNew') ?></a>
   </div>
   <?php endif ?>

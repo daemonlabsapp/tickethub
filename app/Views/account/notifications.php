@@ -1,6 +1,7 @@
 <?= $this->extend($layout) ?>
 <?= $this->section('content') ?>
 <?php
+helper('i18n');
 $wrap = $layout === 'layouts/agent' ? 'p-5 max-w-[860px] mx-auto fade-in' : 'max-w-[860px] mx-auto py-6';
 $inApp = \App\Libraries\NotificationPrefs::IN_APP;
 
@@ -14,20 +15,20 @@ foreach ($paired as $mail => $kind) {
         $merged[$kind] = $mail;
     }
 }
-$notes = ['Ticket escalated' => 'Email: tickets in my group · In-app: tickets I am on'];
+$notes = ['Ticket escalated' => lang('Account.notif.escalatedNote')];
 $rows  = [];
 foreach ($triggers as $trigger => $label) {
     if (isset($merged[$trigger])) {
         continue; // shown on its email trigger's row
     }
     if (isset($inApp[$trigger])) {
-        $rows[] = ['label' => $label, 'email' => null, 'in_app' => $trigger, 'note' => ''];
+        $rows[] = ['label' => th_t('Account.notif.kind.' . $trigger, $label), 'email' => null, 'in_app' => $trigger, 'note' => ''];
 
         continue;
     }
     $kind = array_search($trigger, $merged, true) ?: null;
     $rows[] = [
-        'label'  => $kind ? ($trigger === 'Ticket escalated' ? 'A ticket is escalated' : $inApp[$kind]) : preg_replace('/\s*\(email\)$/', '', $label),
+        'label'  => $kind ? ($trigger === 'Ticket escalated' ? lang('Account.notif.escalatedAny') : th_t('Account.notif.kind.' . $kind, $inApp[$kind])) : th_t('Account.notif.template.' . $trigger, preg_replace('/\s*\(email\)$/', '', $label)),
         'email'  => $trigger,
         'in_app' => $kind,
         'note'   => $notes[$trigger] ?? '',
@@ -35,30 +36,30 @@ foreach ($triggers as $trigger => $label) {
 }
 // A missing row means "on" (NotificationPrefs::wants defaults to true).
 $pref = static fn (string $trigger, string $channel): bool => (bool) (int) (($prefs[$trigger] ?? [])[$channel] ?? 1);
-$channels = ['email' => 'Email', 'in_app' => 'In-app bell'];
+$channels = ['email' => lang('Account.notif.email'), 'in_app' => lang('Account.notif.inApp')];
 ?>
 <div class="<?= $wrap ?>">
   <div class="mb-5 flex items-start justify-between gap-4">
     <div>
-      <h1 class="font-display text-[24px] font-semibold text-ink">Notifications</h1>
-      <p class="text-[13px] text-muted mt-1">Choose what reaches you, and how.</p>
+      <h1 class="font-display text-[24px] font-semibold text-ink"><?= lang('Account.notif.title') ?></h1>
+      <p class="text-[13px] text-muted mt-1"><?= lang('Account.notif.intro') ?></p>
     </div>
-    <a href="<?= site_url('account/security') ?>" class="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-line bg-white text-[13px] font-medium text-ink-500 hover:bg-canvas"><?= th_icon('shield', 'w-4 h-4') ?> Security</a>
+    <a href="<?= site_url('account/security') ?>" class="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-line bg-white text-[13px] font-medium text-ink-500 hover:bg-canvas"><?= th_icon('shield', 'w-4 h-4') ?> <?= lang('Account.security.title') ?></a>
   </div>
 
   <form method="post" action="<?= site_url('account/notifications') ?>">
     <?= csrf_field() ?>
     <section class="bg-white border border-line rounded-xl shadow-card overflow-hidden">
       <div class="flex items-center justify-between gap-3 px-4 h-12 border-b border-line">
-        <h2 id="notif-events" class="font-display text-[14px] font-semibold text-ink">What to tell me about</h2>
-        <span class="text-[12px] text-muted">Unticked = stay quiet</span>
+        <h2 id="notif-events" class="font-display text-[14px] font-semibold text-ink"><?= lang('Account.notif.what') ?></h2>
+        <span class="text-[12px] text-muted"><?= lang('Account.notif.unticked') ?></span>
       </div>
       <table class="w-full text-[13px]" aria-labelledby="notif-events">
         <thead>
           <tr class="bg-canvas border-b border-line text-[11px] uppercase tracking-[.09em] text-faint">
-            <th scope="col" class="text-left font-semibold px-4 h-9">Event</th>
+            <th scope="col" class="text-left font-semibold px-4 h-9"><?= lang('Account.notif.event') ?></th>
             <?php foreach ($channels as $chLabel): ?>
-            <th scope="col" class="w-[72px] sm:w-[96px] text-center font-semibold px-1"><?= $chLabel ?></th>
+            <th scope="col" class="w-[72px] sm:w-[96px] text-center font-semibold px-1"><?= esc($chLabel) ?></th>
             <?php endforeach ?>
           </tr>
         </thead>
@@ -74,10 +75,10 @@ $channels = ['email' => 'Email', 'in_app' => 'In-app bell'];
               <?php if ($trigger !== null): ?>
               <label class="inline-grid place-items-center w-8 h-8 rounded-md hover:bg-canvas cursor-pointer">
                 <input type="checkbox" name="pref[<?= esc($trigger, 'attr') ?>][<?= $ch ?>]" value="1" <?= $pref($trigger, $ch) ? 'checked' : '' ?>
-                  aria-label="<?= esc($chLabel . ': ' . $r['label'], 'attr') ?>" class="w-4 h-4 rounded-sm border-line">
+                  aria-label="<?= esc(lang('Account.notif.cell', ['channel' => $chLabel, 'event' => $r['label']]), 'attr') ?>" class="w-4 h-4 rounded-sm border-line">
               </label>
               <?php else: ?>
-              <span class="text-faint" aria-hidden="true">—</span><span class="sr-only"><?= esc($chLabel) ?>: not available for this event</span>
+              <span class="text-faint" aria-hidden="true">—</span><span class="sr-only"><?= esc(lang('Account.notif.notAvailable', [$chLabel])) ?></span>
               <?php endif ?>
             </td>
             <?php endforeach ?>
@@ -99,19 +100,19 @@ $channels = ['email' => 'Email', 'in_app' => 'In-app bell'];
 
     <section class="bg-white border border-line rounded-xl shadow-card mt-4">
       <div class="flex items-center justify-between gap-3 px-4 h-12 border-b border-line">
-        <h2 class="font-display text-[14px] font-semibold text-ink">Delivery</h2>
+        <h2 class="font-display text-[14px] font-semibold text-ink"><?= lang('Account.notif.delivery') ?></h2>
       </div>
       <div class="p-4">
         <label class="flex items-start gap-2.5 rounded-lg border border-line bg-canvas p-3 cursor-pointer">
           <input type="checkbox" name="digest" value="1" <?= ! empty($digest) ? 'checked' : '' ?> class="w-4 h-4 rounded-sm border-line mt-0.5 shrink-0">
-          <span class="text-[13px]"><span class="font-medium text-ink">Daily digest instead of instant email</span>
-            <span class="block text-muted mt-0.5">One summary email a day listing everything new in your bell, instead of an email per event. In-app notifications are unaffected.</span></span>
+          <span class="text-[13px]"><span class="font-medium text-ink"><?= lang('Account.notif.digest') ?></span>
+            <span class="block text-muted mt-0.5"><?= lang('Account.notif.digestBody') ?></span></span>
         </label>
       </div>
       <div class="flex items-center gap-2 px-4 py-3.5 border-t border-line bg-canvas rounded-b-xl">
-        <span class="text-[12px] text-muted">Applies to <?= esc($me['email']) ?></span>
+        <span class="text-[12px] text-muted"><?= esc(lang('Account.notif.appliesTo', [$me['email']])) ?></span>
         <div class="flex-1"></div>
-        <button type="submit" class="h-9 px-3.5 rounded-lg bg-brand hover:bg-brand-600 text-white text-[13px] font-semibold">Save preferences</button>
+        <button type="submit" class="h-9 px-3.5 rounded-lg bg-brand hover:bg-brand-600 text-white text-[13px] font-semibold"><?= lang('Account.notif.save') ?></button>
       </div>
     </section>
   </form>
