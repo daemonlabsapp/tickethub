@@ -26,9 +26,56 @@ Upgrade notes for operators live in [docs/UPGRADING.md](docs/UPGRADING.md).
   name contained a priority word, so a policy called "Gold" never set due
   dates. Policies left on "Any" still match by a whole priority word in the
   name, and the upgrade fills the field in from existing names.
+- **Send mail through Microsoft 365 (Graph API)** instead of SMTP (Admin →
+  Email settings → Outgoing email → Send through). It uses the Single sign-on
+  app registration with the `Mail.Send` application permission, so it keeps
+  working as Microsoft retires SMTP basic authentication. The test email
+  shows Microsoft's error message when a send fails.
+- **Ticket categories are managed in Admin** (Ticket setup → Categories):
+  add, rename, reorder, deactivate, choose the default, and delete a
+  category nothing uses. Renaming updates existing tickets, templates,
+  routing rules and automation conditions. A deactivated category stays on
+  its tickets and in filters. Types and statuses stay fixed, because they
+  drive ticket numbers, approvals, the SLA clock and automations.
+- **Import people from a CSV file** (Admin → People & access → Import
+  people). A preview marks every row create, update, skip or error before
+  anything is saved. "Update existing people" changes names and details but
+  never roles or passwords, organizations can be created on the way, and
+  administrators are still added one at a time. Up to 5,000 rows.
+- **Branding** (Admin → Platform & security → Branding): service name,
+  subtitle, sign-in headline and tagline, logo and favicon (PNG, JPEG or
+  WebP, re-encoded on upload; never SVG) and a brand colour. The colour
+  restyles both themes and notification emails, picks readable button text,
+  and refuses colours too light to read. Footers keep "Powered by TicketHub".
+- **Organizations can share tickets** (Admin → Organizations → "Members can
+  see each other's tickets", off by default). Members then see and answer
+  each other's tickets in the portal, by email and with API tokens; "My
+  tickets" gets a Mine / My organization switch. Internal notes stay hidden,
+  only the person who raised a ticket can rate or reopen it, and they are
+  emailed when a colleague replies.
+- **Custom report periods** (Reports → Custom…): a From and To date, read in
+  the display timezone with both days included, up to 3 years, in a URL you
+  can share. A new "Raised and resolved" chart groups by day, week or month
+  to suit the period, and the CSV export follows the same range.
+- **Cc on tickets.** A ticket can copy up to 10 email addresses: the other
+  people on the To and Cc lines of the email that opened it (IMAP, Microsoft
+  365 or the webhook's new `to`/`cc` fields), and any an agent adds in the
+  sidebar. Copied people get the requester's emails and can reply by email,
+  but never see private notes or rating links. The API returns and accepts
+  `cc` (agents only).
+- **Language saved per person.** The account menu offers Automatic, English
+  or Français, saved to the account, so the choice follows you to another
+  browser.
+- **"Someone else is on this ticket" warnings.** The ticket page shows when
+  another agent is viewing it or writing a reply. A public reply is held
+  back, with your text kept, if the requester or another agent replied or
+  the status changed while you were writing. Private notes are never held.
 
 ### Changed
 
+- **Outgoing mail checks every address.** Each To and Cc must be one plain
+  address, and saving Admin → Email settings refuses an invalid From
+  address instead of storing it.
 - **Interface design pass.** A review of the whole interface, in both
   themes and at phone width, led to these changes:
   - **Colour and type.** Light-mode secondary text and amber text now meet
@@ -68,8 +115,9 @@ Upgrade notes for operators live in [docs/UPGRADING.md](docs/UPGRADING.md).
     event.
   - **Accessibility.** Form labels are linked to their fields throughout,
     and icon-only buttons have names.
-  - **French.** The portal, the queue, the ticket page, and shared dates
-    and statuses are now translated.
+  - **French.** The whole interface is now translated: the portal, the
+    queue and ticket page, problems, changes, assets, the knowledge base,
+    the catalog, reports, account pages and the Admin area.
 - **Language order.** A language picked in the account menu lasts for the
   browser session; otherwise the browser's language is used if TicketHub
   has it, then the site default (Admin → Business hours). Before, the site
@@ -92,6 +140,21 @@ Upgrade notes for operators live in [docs/UPGRADING.md](docs/UPGRADING.md).
 
 ### Fixed
 
+- **Webhooks send every event Admin offers.** `ticket.approved`,
+  `ticket.rejected`, `ticket.sla_warning` and `ticket.time_reached` were
+  listed under Admin → Webhooks but never sent, and time-based automations
+  sent no webhooks at all. A time rule now sends `ticket.time_reached` (plus
+  `ticket.sla_warning` when it tests "% of SLA used") and whatever its
+  actions did, such as `ticket.closed` or `ticket.escalated`.
+- **Automation email actions report a failed send.** "Email the requester"
+  and "Email the assignee" logged "emailed" even when mail was off or
+  refused; the automation log now says the email was not sent.
+- **The agent top bar fits a phone screen.** At 375 px the search box
+  pushed the notification bell and account menu off the right edge of every
+  agent page. Message headers on the ticket page no longer break the name
+  and date over several lines.
+- **A requester replying through the API is no longer emailed about their
+  own reply.** The reply email now names whoever wrote the reply.
 - **Emailed replies from requesters no longer carry the whole quoted
   conversation.** Only agents' replies had their quoted history cut off; a
   requester's reply landed on the ticket with every earlier message repeated
@@ -122,6 +185,12 @@ Upgrade notes for operators live in [docs/UPGRADING.md](docs/UPGRADING.md).
 
 ### Security
 
+- **Outbound URLs can't reach loopback or cloud metadata through other
+  IPv6 spellings.** With "allow private networks" on, a webhook or
+  automation URL such as `http://[::ffff:7f00:1]/` or `http://[0:0:0:0:0:0:0:1]/`
+  got past the loopback and metadata block. Addresses are now compared as
+  bytes, and IPv6 forms that carry an IPv4 address (mapped, compatible,
+  NAT64, 6to4) are checked as that IPv4 address.
 - **Content-Security-Policy no longer allows inline or CDN scripts.** Each
   response carries a fresh nonce, every inline script the server writes
   uses it, and inline event handlers are blocked. So script injected

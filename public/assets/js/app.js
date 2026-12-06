@@ -595,7 +595,9 @@
       let active = -1;
       const MAX = 50;
       const label = (p) => p.name + (p.dept ? ' — ' + p.dept : '');
-      const NEED = 'Choose the requester from the list';
+      // Wording comes from the view (data-need / data-no-match / data-more) so it follows the locale.
+      const NEED = box.dataset.need || 'Choose the requester from the list';
+      const fill = (tpl, key, v) => tpl.split('{' + key + '}').join(String(v));
 
       function validity() {
         input.setCustomValidity(value.value || !input.value.trim() ? '' : NEED);
@@ -652,12 +654,12 @@
         if (!shown.length) {
           const none = document.createElement('div');
           none.className = 'px-2.5 py-2 text-[13px] text-muted';
-          none.textContent = 'No one matches "' + input.value.trim() + '".';
+          none.textContent = fill(box.dataset.noMatch || 'No one matches "{q}".', 'q', input.value.trim());
           list.appendChild(none);
         } else if (all.length > MAX) {
           const more = document.createElement('div');
           more.className = 'px-2.5 py-1.5 text-[12px] text-faint';
-          more.textContent = (all.length - MAX) + ' more — keep typing to narrow it down';
+          more.textContent = fill(box.dataset.more || '{n} more — keep typing to narrow it down', 'n', all.length - MAX);
           list.appendChild(more);
         }
         list.hidden = false;

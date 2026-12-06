@@ -1,8 +1,8 @@
-<?php helper('i18n'); ?>
+<?php helper('i18n'); $brandName = \App\Libraries\Branding::name(); ?>
 <!DOCTYPE html>
 <html lang="<?= esc(th_locale(), 'attr') ?>" class="h-full">
 <head>
-<?= view('partials/head', ['title' => ($title ?? lang('Common.app')) . ' · ' . lang('Nav.titleSuffix')]) ?>
+<?= view('partials/head', ['title' => ($title ?? $brandName) . ' · ' . $brandName]) ?>
 </head>
 <body class="h-full">
 <div class="h-full flex">
@@ -25,10 +25,10 @@
   ?>
   <aside id="sidebar" class="sidebar fixed lg:static z-40 inset-y-0 left-0 w-[218px] bg-ink flex flex-col shrink-0 -translate-x-full lg:translate-x-0 transition-transform">
     <div class="h-14 flex items-center gap-2.5 px-4 border-b border-white/[.07]">
-      <span class="w-7 h-7 rounded-md bg-brand grid place-items-center font-display font-bold text-[13px] text-white">TH</span>
-      <div class="leading-none">
-        <div class="font-display font-semibold text-[13px] text-white"><?= lang('Common.app') ?></div>
-        <div class="text-[11px] tracking-[.14em] text-inverse-faint uppercase mt-[3px]"><?= lang('Common.tagline') ?></div>
+      <?= \App\Libraries\Branding::mark(28) ?>
+      <div class="leading-none min-w-0">
+        <div class="font-display font-semibold text-[13px] text-white truncate"><?= esc($brandName) ?></div>
+        <?php if (($brandSub = \App\Libraries\Branding::subtitle()) !== ''): ?><div class="text-[11px] tracking-[.14em] text-inverse-faint uppercase mt-[3px] truncate"><?= esc($brandSub) ?></div><?php endif ?>
       </div>
       <button data-action="closeNav" class="lg:hidden ml-auto text-inverse-faint hover:text-white" aria-label="<?= esc(lang('Nav.closeMenu'), 'attr') ?>"><?= th_icon('x') ?></button>
     </div>
@@ -52,7 +52,7 @@
         </span>
         <span class="text-inverse-faint"><?= th_icon('down', 'w-3.5 h-3.5') ?></span>
       </button>
-      <div class="px-1.5 pt-2 pb-0.5 font-mono text-[11px] text-inverse-faint"><?= esc(lang('Common.version', [TICKETHUB_VERSION])) ?></div>
+      <div class="px-1.5 pt-2 pb-0.5 font-mono text-[11px] text-inverse-faint"><?= esc(\App\Libraries\Branding::versionLabel()) ?></div>
     </div>
   </aside>
 
@@ -61,7 +61,7 @@
   <div class="flex-1 flex flex-col min-w-0">
     <header class="h-14 bg-white border-b border-line flex items-center gap-3 px-4 shrink-0">
       <button data-action="openNav" class="lg:hidden text-muted" aria-label="<?= esc(lang('Nav.openMenu'), 'attr') ?>"><?= th_icon('grid', 'w-5 h-5') ?></button>
-      <button type="button" data-modal="palette" aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K" class="group flex items-center gap-2 h-9 w-full max-w-[340px] px-3 rounded-lg border border-line bg-canvas hover:bg-white hover:border-[#CBD1DC] transition text-left">
+      <button type="button" data-modal="palette" aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K" class="group flex items-center gap-2 h-9 w-full min-w-0 max-w-[340px] px-3 rounded-lg border border-line bg-canvas hover:bg-white hover:border-[#CBD1DC] transition text-left">
         <span class="text-faint"><?= th_icon('search', 'w-4 h-4') ?></span>
         <span class="text-[13px] text-faint flex-1 min-w-0 truncate"><?= lang('Nav.searchPlaceholder') ?></span>
         <kbd class="hidden sm:inline font-mono text-[11px] text-faint border border-line bg-white rounded-sm px-1.5 py-0.5">Ctrl K</kbd>
@@ -76,21 +76,21 @@
         $allLate     = $runningLate + $pausedLate;
       ?>
       <?php if ($allLate > 0):
-        $lateTitle = $allLate . ' open ' . ($allLate === 1 ? 'ticket is' : 'tickets are') . ' past the resolution target.'
-            . ($pausedLate > 0 ? ' ' . $pausedLate . ' of them ' . ($pausedLate === 1 ? 'is' : 'are') . ' paused: waiting on the requester, so the SLA clock is stopped until they reply.' : '')
-            . ' Opens the Past due view.';
+        $lateTitle = lang('Nav.late.title', [$allLate])
+            . ($pausedLate > 0 ? ' ' . lang('Nav.late.paused', [$pausedLate]) : '')
+            . ' ' . lang('Nav.late.opens');
       ?>
-      <a href="<?= site_url('app/tickets?view=overdue') ?>" title="<?= esc($lateTitle, 'attr') ?>" class="hidden md:inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg bg-alert-50 border border-alert-100 text-alert text-[12px] font-semibold hover:border-alert">
-        <?= th_icon('warn', 'w-3.5 h-3.5') ?> <?= esc(lang('Nav.pastDue', [$runningLate])) ?><?php if ($pausedLate > 0): ?><span class="font-medium"> · <?= $pausedLate ?> paused</span><?php endif ?></a>
+      <a href="<?= site_url('app/tickets?view=overdue') ?>" title="<?= esc($lateTitle, 'attr') ?>" class="hidden md:inline-flex shrink-0 whitespace-nowrap items-center gap-1.5 h-8 px-2.5 rounded-lg bg-alert-50 border border-alert-100 text-alert text-[12px] font-semibold hover:border-alert">
+        <?= th_icon('warn', 'w-3.5 h-3.5') ?> <?= esc(lang('Nav.pastDue', [$runningLate])) ?><?php if ($pausedLate > 0): ?><span class="font-medium"> · <?= esc(lang('Nav.late.pausedShort', [$pausedLate])) ?></span><?php endif ?></a>
       <?php endif ?>
       <?= th_btn('<span class="hidden sm:inline">' . lang('Common.btn.newTicket') . '</span>', 'type="button" data-modal="newTicket" aria-haspopup="dialog" aria-label="' . esc(lang('Common.btn.newTicket'), 'attr') . '"', 'brand', 'plus', 'md') ?>
       <?= th_theme_toggle('hidden sm:grid') ?>
-      <button type="button" data-fetch-popover="<?= site_url('app/notifications') ?>" data-popover-place="below-end" data-popover-width="380" data-popover-role="dialog" data-popover-label="Notifications" aria-haspopup="dialog" aria-expanded="false" class="relative w-9 h-9 grid place-items-center rounded-lg text-muted hover:bg-canvas" aria-label="<?= esc(! empty($unreadCount) ? lang('Nav.notificationsUnread', [(int) $unreadCount]) : lang('Nav.notifications') . (! empty($notifAttention) ? ' (new items)' : ''), 'attr') ?>">
+      <button type="button" data-fetch-popover="<?= site_url('app/notifications') ?>" data-popover-place="below-end" data-popover-width="380" data-popover-role="dialog" data-popover-label="<?= esc(lang('Nav.notifications'), 'attr') ?>" aria-haspopup="dialog" aria-expanded="false" class="relative shrink-0 w-9 h-9 grid place-items-center rounded-lg text-muted hover:bg-canvas" aria-label="<?= esc(! empty($unreadCount) ? lang('Nav.notificationsUnread', [(int) $unreadCount]) : (! empty($notifAttention) ? lang('Nav.notificationsNew') : lang('Nav.notifications')), 'attr') ?>">
         <?= th_icon('bell', 'w-[18px] h-[18px]') ?>
         <?php if (! empty($unreadCount)): ?>
           <span class="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-alert text-white text-[11px] font-bold leading-[18px] text-center font-mono" aria-hidden="true"><?= (int) $unreadCount > 99 ? '99+' : (int) $unreadCount ?></span>
         <?php elseif (! empty($notifAttention)): ?><i class="absolute top-2 right-2 w-1.5 h-1.5 rounded-full bg-alert" aria-hidden="true"></i><?php endif ?></button>
-      <button type="button" data-popover="userMenu" data-popover-place="below-end" data-popover-width="300" aria-haspopup="menu" aria-expanded="false" aria-label="Account menu" class="lg:hidden rounded-full"><?= th_avatar($me, 30) ?></button>
+      <button type="button" data-popover="userMenu" data-popover-place="below-end" data-popover-width="300" aria-haspopup="menu" aria-expanded="false" aria-label="<?= esc(lang('Nav.accountMenu'), 'attr') ?>" class="lg:hidden shrink-0 rounded-full"><?= th_avatar($me, 30) ?></button>
     </header>
     <main id="view" class="flex-1 overflow-y-auto">
       <?php
@@ -107,8 +107,8 @@
               echo '<a href="' . site_url('app/admin/address') . '" class="flex items-center gap-2.5 px-5 py-2 border-b text-[13px] '
                   . ($isError ? 'bg-alert-50 border-alert-100 text-alert' : 'bg-signal-50 border-signal-100 text-signal-text') . ' hover:underline">'
                   . th_icon('warn', 'w-4 h-4 shrink-0') . '<span class="font-semibold">' . esc($addrProblems[0]['title']) . '</span>'
-                  . (count($addrProblems) > 1 ? '<span>and ' . (count($addrProblems) - 1) . ' more</span>' : '')
-                  . '<span class="ml-auto shrink-0 font-medium">Admin → Address &amp; HTTPS →</span></a>';
+                  . (count($addrProblems) > 1 ? '<span>' . esc(lang('Nav.address.more', [count($addrProblems) - 1])) . '</span>' : '')
+                  . '<span class="ml-auto shrink-0 font-medium">' . esc(lang('Nav.address.link')) . '</span></a>';
           }
       }
       ?>
@@ -157,9 +157,9 @@
         <div class="text-[11px] font-semibold uppercase tracking-[.09em] text-faint mb-1.5"><?= lang('Nav.menu.appearance') ?></div>
         <?= th_theme_picker() ?>
       </div>
-      <div class="flex items-center justify-between gap-2">
-        <div class="text-[11px] font-semibold uppercase tracking-[.09em] text-faint"><?= lang('Nav.menu.language') ?></div>
-        <?= th_lang_switcher() ?>
+      <div>
+        <div class="text-[11px] font-semibold uppercase tracking-[.09em] text-faint mb-1.5"><?= lang('Nav.menu.language') ?></div>
+        <?= $this->include('partials/lang_picker') ?>
       </div>
     </div>
     <div role="menu" aria-label="<?= esc(lang('Common.btn.signOut'), 'attr') ?>" class="border-t border-line pt-1.5">
@@ -167,7 +167,7 @@
         <button role="menuitem" type="submit" class="<?= $menuItem ?>"><span class="text-faint" aria-hidden="true"><?= th_icon('logout', 'w-4 h-4') ?></span><?= lang('Common.btn.signOut') ?></button>
       </form>
     </div>
-    <div class="px-2.5 pt-1 pb-0.5 font-mono text-[11px] text-faint"><?= esc(lang('Common.version', [TICKETHUB_VERSION])) ?></div>
+    <div class="px-2.5 pt-1 pb-0.5 font-mono text-[11px] text-faint"><?= esc(\App\Libraries\Branding::versionLabel()) ?></div>
   </div>
 </template>
 
@@ -193,13 +193,13 @@
       data-palette-url="<?= site_url('app/search') ?>" placeholder="<?= esc(lang('Nav.palette.placeholder'), 'attr') ?>" autocomplete="off" spellcheck="false"
       class="w-full h-10 px-3 rounded-lg border border-line text-[14px] mb-3 focus:border-brand">
     <div class="h-[340px] max-h-[50vh] overflow-y-auto -mx-1" data-palette-scroll>
-      <div id="paletteResults" role="listbox" aria-label="Results"></div>
+      <div id="paletteResults" role="listbox" aria-label="<?= esc(lang('Nav.palette.results'), 'attr') ?>"></div>
       <p data-palette-empty class="hidden px-3 py-6 text-center text-[13px] text-muted"></p>
     </div>
     <div class="flex items-center gap-3 pt-2.5 mt-1 border-t border-line text-[11px] text-faint" aria-hidden="true">
-      <span><kbd class="font-mono">↑</kbd> <kbd class="font-mono">↓</kbd> to move</span>
-      <span><kbd class="font-mono">Enter</kbd> to open</span>
-      <span><kbd class="font-mono">Esc</kbd> to close</span>
+      <span><kbd class="font-mono">↑</kbd> <kbd class="font-mono">↓</kbd> <?= esc(lang('Nav.palette.move')) ?></span>
+      <span><kbd class="font-mono">Enter</kbd> <?= esc(lang('Nav.palette.open')) ?></span>
+      <span><kbd class="font-mono">Esc</kbd> <?= esc(lang('Nav.palette.close')) ?></span>
     </div>
     <p data-palette-status class="sr-only" aria-live="polite"></p>
   </div>

@@ -67,6 +67,7 @@ return [
         'cancel'   => 'Cancel',
         'post'     => 'Post',
         'edit'     => 'Edit',
+        'delete'   => 'Delete',
         'remove'   => 'Remove',
         'refresh'  => 'Refresh',
         'yes'      => 'Yes',
@@ -132,9 +133,36 @@ return [
         'missed'   => 'Missed',
     ],
 
+    // How strongly a suggested ticket matches (merge and link dialogs).
+    'match' => [
+        'strong'   => 'Strong match',
+        'likely'   => 'Likely',
+        'possible' => 'Possible',
+    ],
+
     'pager' => [
         'showing' => 'Showing {range} of {total}',
         'prev'    => 'Prev',
         'next'    => 'Next',
     ],
+
+    // Attachments (forms) and images pasted into the Markdown editor.
+    'upload' => [
+        'tooMany'    => 'Only the first 10 files were kept',
+        'badType'    => 'Skipped {0} — file type not allowed',
+        'tooLarge'   => 'Skipped {0} — larger than 10 MB',
+        'noImage'    => 'No image received',
+        'imageType'  => 'Only PNG, JPG, GIF or WebP images can be pasted',
+        'imageSize'  => 'Images must be 5 MB or smaller',
+    ],
+
+    // Knowledge-base article votes (agent and portal).
+    'vote' => [
+        'gone'    => 'That article no longer exists',
+        'already' => 'You already voted on this one',
+        'changed' => 'Vote changed',
+        'up'      => 'Thanks — noted',
+        'down'    => 'Thanks — we will rework this one',
+    ],
+    'previewEmpty' => 'Nothing to preview yet.',
 ];

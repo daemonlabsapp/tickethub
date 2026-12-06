@@ -10,14 +10,16 @@ use Throwable;
 
 /**
  * Picks the locale for this request, in order of preference:
- *   1. ?lang=xx on the URL (stored in the session, then stripped with a redirect)
+ *   1. ?lang=xx on the URL (stored in the session and, for a signed-in user, in
+ *      users.locale; then stripped with a redirect). ?lang=auto forgets both.
  *   2. the session's saved 'locale' (so a choice lasts for the browser session)
- *   3. the browser's Accept-Language, when it names a supported locale
- *   4. the Settings key app_locale (site default, set on Admin → Business hours
+ *   3. the signed-in user's saved preference (users.locale; NULL = Automatic)
+ *   4. the browser's Accept-Language, when it names a supported locale
+ *   5. the Settings key app_locale (site default, set on Admin → Business hours
  *      → Default language)
- *   5. Config\App::$defaultLocale.
+ *   6. Config\App::$defaultLocale.
  *
- * Steps 2–5 are pick(). Accept-Language is matched here rather than read back
+ * Steps 2–6 are pick(). Accept-Language is matched here rather than read back
  * from IncomingRequest::getLocale(), because CodeIgniter's negotiation falls back
  * to $defaultLocale when nothing matches and so can't tell "the browser asked for
  * English" from "the browser asked for something we don't have".
@@ -33,10 +35,24 @@ class Locale implements FilterInterface
         $config    = config('App');
         $supported = $config->supportedLocales;
 
-        // 1. Explicit choice on the URL.
+        // 1. Explicit choice on the URL; "auto" goes back to Automatic.
         $chosen = $request->getGet('lang');
-        if (is_string($chosen) && in_array($chosen, $supported, true)) {
-            session()->set('locale', $chosen);
+        if (is_string($chosen) && ($chosen === 'auto' || in_array($chosen, $supported, true))) {
+            if ($chosen === 'auto') {
+                session()->remove('locale');
+                self::saveForUser(null);
+                $chosen = self::pick(
+                    null,
+                    null,
+                    self::fromAcceptLanguage($request->getHeaderLine('Accept-Language'), $supported),
+                    self::siteDefault(),
+                    $supported,
+                    $config->defaultLocale,
+                );
+            } else {
+                session()->set('locale', $chosen);
+                self::saveForUser($chosen);
+            }
             self::apply($request, $chosen);
 
             // Drop the parameter so it does not stick to pagination/filter links.
@@ -50,24 +66,24 @@ class Locale implements FilterInterface
             return null;
         }
 
-        $session = session()->get('locale');
+        $session    = session()->get('locale');
+        $hasSession = is_string($session) && in_array($session, $supported, true);
+
+        // The user's saved preference and the site default are only looked up
+        // when nothing earlier applies (guarded: the DB may be unavailable).
+        $saved   = $hasSession ? null : self::savedForUser();
         $browser = self::fromAcceptLanguage($request->getHeaderLine('Accept-Language'), $supported);
 
-        // Site default from Settings, only needed when nothing better applies
-        // (guarded: the DB may be unavailable on early requests).
         $siteDefault = null;
-        if (! (is_string($session) && in_array($session, $supported, true)) && $browser === null) {
-            try {
-                $siteDefault = Settings::get('app_locale', '');
-            } catch (Throwable) {
-                $siteDefault = null;
-            }
+        if (! $hasSession && ! ($saved !== null && in_array($saved, $supported, true)) && $browser === null) {
+            $siteDefault = self::siteDefault();
         }
 
         self::apply($request, self::pick(
             is_string($session) ? $session : null,
+            $saved,
             $browser,
-            is_string($siteDefault) ? $siteDefault : null,
+            $siteDefault,
             $supported,
             $config->defaultLocale,
         ));
@@ -76,14 +92,15 @@ class Locale implements FilterInterface
     }
 
     /**
-     * Steps 2–5: session choice > browser language (already matched) > site
-     * default > config default. Unsupported values are skipped.
+     * Steps 2–6: session choice > the user's saved preference > browser language
+     * (already matched) > site default > config default. Unsupported values are
+     * skipped.
      *
      * @param list<string> $supported
      */
-    public static function pick(?string $session, ?string $browser, ?string $siteDefault, array $supported, string $configDefault): string
+    public static function pick(?string $session, ?string $saved, ?string $browser, ?string $siteDefault, array $supported, string $configDefault): string
     {
-        foreach ([$session, $browser, $siteDefault] as $candidate) {
+        foreach ([$session, $saved, $browser, $siteDefault] as $candidate) {
             if (is_string($candidate) && in_array($candidate, $supported, true)) {
                 return $candidate;
             }
@@ -136,6 +153,48 @@ class Locale implements FilterInterface
         }
 
         return null;
+    }
+
+    /** The signed-in user's saved locale, or null for Automatic / signed out / no database. */
+    private static function savedForUser(): ?string
+    {
+        $userId = (int) session()->get('user_id');
+        if ($userId <= 0) {
+            return null;
+        }
+        try {
+            $row = db_connect()->table('users')->select('locale')->where('id', $userId)->get()->getRowArray();
+        } catch (Throwable) {
+            return null;
+        }
+        $locale = $row['locale'] ?? null;
+
+        return is_string($locale) && $locale !== '' ? $locale : null;
+    }
+
+    /** Remember the choice for the signed-in user (null = Automatic). Silent when signed out or the DB is down. */
+    private static function saveForUser(?string $locale): void
+    {
+        $userId = (int) session()->get('user_id');
+        if ($userId <= 0) {
+            return;
+        }
+        try {
+            db_connect()->table('users')->where('id', $userId)->update(['locale' => $locale]);
+        } catch (Throwable) {
+            // The session choice still applies for this browser.
+        }
+    }
+
+    private static function siteDefault(): ?string
+    {
+        try {
+            $value = Settings::get('app_locale', '');
+        } catch (Throwable) {
+            return null;
+        }
+
+        return is_string($value) ? $value : null;
     }
 
     /** Set the locale on the request and on the (possibly already instantiated) language service. */

@@ -475,7 +475,7 @@ class AuthController extends BaseController
         Audit::log('login.success', $user['email'] . ' via ' . $provider, (int) $user['id']);
 
         $agent = in_array($user['role'], ['Administrator', 'Supervisor', 'Agent'], true);
-        $this->toast('Welcome back, ' . explode(' ', $user['name'])[0]);
+        $this->toast(lang('Auth.toast.welcome', [explode(' ', $user['name'])[0]]));
 
         // withCookies(): a RedirectResponse does not inherit cookies set on the
         // controller response, so the remember-me cookie would otherwise be lost.
@@ -564,7 +564,7 @@ class AuthController extends BaseController
             if ($ok) {
                 Audit::log('login.2fa_recovery_used', $user['email'] . ' (' . count($left) . ' left)', (int) $user['id']);
                 if (count($left) <= 2) {
-                    $this->session->setFlashdata('toast', ['msg' => 'Only ' . count($left) . ' recovery codes left — generate new ones under Security', 'kind' => 'warn']);
+                    $this->session->setFlashdata('toast', ['msg' => lang('Auth.toast.recoveryLow', [count($left)]), 'kind' => 'warn']);
                 }
             }
         }
@@ -1065,10 +1065,11 @@ class AuthController extends BaseController
                 'expires_at' => date('Y-m-d H:i:s', time() + 3600),
                 'created_at' => date('Y-m-d H:i:s'),
             ]);
-            Mailer::send($to, 'Reset your TicketHub password',
-                'Hi ' . explode(' ', $user['name'])[0] . ",\n\nSomeone (hopefully you) asked to reset your TicketHub password."
+            $service = \App\Libraries\Branding::name();
+            Mailer::send($to, 'Reset your ' . $service . ' password',
+                'Hi ' . explode(' ', $user['name'])[0] . ",\n\nSomeone (hopefully you) asked to reset your " . $service . ' password.'
                 . " The link below works once and expires in an hour:\n\n" . site_url('reset/' . $token)
-                . "\n\nIf this was not you, ignore this message — nothing changes.\n\n— TicketHub");
+                . "\n\nIf this was not you, ignore this message — nothing changes.\n\n— " . $service);
             Audit::log('password.reset_requested', $email, (int) $user['id']);
         }
         // Same response whether or not the account exists.
@@ -1137,7 +1138,7 @@ class AuthController extends BaseController
         $this->db->table('password_resets')->where('email', $user['email'])->delete();
         Audit::log('password.reset_completed', $row['email']);
         $this->session->setFlashdata('error', '');
-        $this->toast('Password changed — sign in with the new one');
+        $this->toast(lang('Auth.toast.passwordChanged'));
 
         return redirect()->to('/login');
     }

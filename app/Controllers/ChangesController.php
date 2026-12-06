@@ -22,7 +22,7 @@ class ChangesController extends BaseController
 
     private function denyManage()
     {
-        $this->toast('Only supervisors and administrators can manage changes', 'warn');
+        $this->toast(lang('Changes.toast.manageForbidden'), 'warn');
 
         return redirect()->to('/app/changes');
     }
@@ -30,7 +30,7 @@ class ChangesController extends BaseController
     public function index()
     {
         return view('agent/changes', $this->agentShared() + [
-            'title' => 'Changes', 'nav' => 'changes',
+            'title' => lang('Changes.list.title'), 'nav' => 'changes',
             'changes' => $this->db->table('changes')->orderBy('window_at', 'DESC')->get()->getResultArray(),
             'users' => $this->users(),
             'canManage' => $this->canManage(),
@@ -42,7 +42,7 @@ class ChangesController extends BaseController
     {
         $c = $this->db->table('changes')->where('id', $id)->get()->getRowArray();
         if (! $c) {
-            $this->toast('Change not found', 'warn');
+            $this->toast(lang('Changes.toast.notFound'), 'warn');
 
             return redirect()->to('/app/changes');
         }
@@ -63,7 +63,7 @@ class ChangesController extends BaseController
     {
         $p = $this->request->getPost();
         if (empty($p['title'])) {
-            $this->toast('Give the change a title', 'warn');
+            $this->toast(lang('Changes.toast.giveTitle'), 'warn');
 
             return redirect()->back();
         }
@@ -83,7 +83,7 @@ class ChangesController extends BaseController
             // approvals card is never empty; a supervisor's decision replaces it.
             'approvals' => json_encode([['by' => (int) $this->me['id'], 'status' => 'Pending', 'requested_at' => date('Y-m-d H:i:s')]]),
         ]);
-        $this->toast('Change submitted for approval');
+        $this->toast(lang('Changes.toast.submitted'));
 
         return redirect()->to('/app/changes');
     }
@@ -113,9 +113,10 @@ class ChangesController extends BaseController
                 $upd['approvals'] = json_encode([['by' => (int) $this->me['id'], 'status' => 'Pending', 'requested_at' => date('Y-m-d H:i:s')]]);
             }
             $this->db->table('changes')->where('id', $id)->update($upd);
-            $this->toast($c['code'] . ' → ' . $to, $to === 'Cancelled' ? 'warn' : 'ok');
+            helper('i18n');
+            $this->toast(lang('Changes.toast.moved', ['code' => $c['code'], 'state' => th_ui('Common.changeState.' . $to, $to)]), $to === 'Cancelled' ? 'warn' : 'ok');
         } else {
-            $this->toast('That state change is not allowed', 'warn');
+            $this->toast(lang('Changes.toast.notAllowed'), 'warn');
         }
 
         // Reachable from the list and from the record page — go back to whichever.
@@ -130,7 +131,7 @@ class ChangesController extends BaseController
         $c = $this->db->table('changes')->where('id', $id)->get()->getRowArray();
         $p = $this->request->getPost();
         if (! $c || empty($p['title'])) {
-            $this->toast('The change needs a title', 'warn');
+            $this->toast(lang('Changes.toast.needTitle'), 'warn');
 
             // Reachable from the list and from the record page — go back to whichever.
             return redirect()->back();
@@ -152,7 +153,7 @@ class ChangesController extends BaseController
             'impact' => ($p['impact'] ?? '') ?: $c['impact'],
             'plan' => $p['plan'] ?? $c['plan'], 'backout' => $p['backout'] ?? $c['backout'],
         ]);
-        $this->toast($c['code'] . ' updated');
+        $this->toast(lang('Changes.toast.updated', [$c['code']]));
 
         // Reachable from the list and from the record page — go back to whichever.
         return redirect()->back();
@@ -168,7 +169,7 @@ class ChangesController extends BaseController
             $this->db->table('tickets')->where('change_id', $id)->update(['change_id' => null]);
             $this->db->table('changes')->where('id', $id)->delete();
             \App\Libraries\Audit::log('change.deleted', $c['code'] . ' — ' . $c['title']);
-            $this->toast($c['code'] . ' deleted', 'bad');
+            $this->toast(lang('Changes.toast.deleted', [$c['code']]), 'bad');
         }
 
         return redirect()->to('/app/changes');
@@ -184,15 +185,15 @@ class ChangesController extends BaseController
         $code = strtoupper(trim((string) $this->request->getPost('code')));
         $t = $code !== '' ? $this->ticketByCode($code) : null;
         if (! $t) {
-            $this->toast('No ticket called ' . ($code ?: '—'), 'warn');
+            $this->toast(lang('Changes.toast.noTicket', [$code ?: '—']), 'warn');
         } elseif (! $this->canSeeTicket($t)) {
-            $this->toast('That ticket belongs to another team', 'warn');
+            $this->toast(lang('Changes.toast.otherTeam'), 'warn');
         } elseif ((int) $t['change_id'] === $id) {
-            $this->toast($t['code'] . ' is already linked', 'warn');
+            $this->toast(lang('Changes.toast.alreadyLinked', [$t['code']]), 'warn');
         } else {
             $this->db->table('tickets')->where('id', $t['id'])->update(['change_id' => $id, 'updated_at' => date('Y-m-d H:i:s')]);
             $this->addSystemNote((int) $t['id'], 'Linked to change ' . $c['code']);
-            $this->toast($t['code'] . ' linked to ' . $c['code']);
+            $this->toast(lang('Changes.toast.linked', ['ticket' => $t['code'], 'change' => $c['code']]));
         }
 
         return redirect()->to('/app/changes/' . $id);
@@ -202,11 +203,11 @@ class ChangesController extends BaseController
     {
         $t = $this->db->table('tickets')->where('id', $ticketId)->where('change_id', $id)->get()->getRowArray();
         if ($t && ! $this->canSeeTicket($t)) {
-            $this->toast('That ticket belongs to another team', 'warn');
+            $this->toast(lang('Changes.toast.otherTeam'), 'warn');
         } elseif ($t) {
             $this->db->table('tickets')->where('id', $ticketId)->update(['change_id' => null, 'updated_at' => date('Y-m-d H:i:s')]);
             $this->addSystemNote($ticketId, 'Unlinked from change');
-            $this->toast($t['code'] . ' unlinked');
+            $this->toast(lang('Changes.toast.unlinked', [$t['code']]));
         }
 
         return redirect()->to('/app/changes/' . $id);
@@ -222,13 +223,13 @@ class ChangesController extends BaseController
             return redirect()->back();
         }
         if ($c['state'] !== 'Awaiting approval') {
-            $this->toast($c['code'] . ' is not awaiting approval', 'warn');
+            $this->toast(lang('Changes.toast.notAwaiting', [$c['code']]), 'warn');
 
             return redirect()->back();
         }
         $me = (int) $this->me['id'];
         if ((int) $c['owner_id'] === $me) {
-            $this->toast('You cannot approve or reject your own change — ask another supervisor', 'bad');
+            $this->toast(lang('Changes.toast.ownChange'), 'bad');
 
             return redirect()->back();
         }
@@ -258,7 +259,7 @@ class ChangesController extends BaseController
         }
         $this->db->table('changes')->where('id', $id)->update(['approvals' => json_encode($approvals), 'state' => $state]);
         \App\Libraries\Audit::log('change.' . strtolower($approvalStatus), $c['code'] . ' — ' . $c['title']);
-        $this->toast($c['code'] . ($state === 'Scheduled' ? ' approved and scheduled' : ' rejected'), $state === 'Rejected' ? 'bad' : 'ok');
+        $this->toast(lang($state === 'Scheduled' ? 'Changes.toast.approved' : 'Changes.toast.rejected', [$c['code']]), $state === 'Rejected' ? 'bad' : 'ok');
 
         // Reachable from the list and from the record page — go back to whichever.
         return redirect()->back();

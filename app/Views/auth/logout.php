@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="<?= esc(service('request')->getLocale(), 'attr') ?>">
-<?= view('partials/head', ['title' => lang('Auth.logout.title') . ' · ' . lang('Common.app')]) ?>
+<?= view('partials/head', ['title' => lang('Auth.logout.title') . ' · ' . \App\Libraries\Branding::name()]) ?>
 <body class="bg-canvas text-ink font-sans antialiased">
 <div class="min-h-screen flex items-center justify-center p-6">
   <form method="post" action="<?= site_url('logout') ?>" id="logoutForm" class="w-full max-w-sm rounded-xl border border-line bg-white p-6 text-center shadow-card">

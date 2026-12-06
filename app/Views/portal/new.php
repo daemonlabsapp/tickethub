@@ -30,8 +30,8 @@ $inputCls = 'w-full h-9 px-2.5 rounded-lg border border-line bg-white text-[13px
       <label for="new-category" class="block text-[12px] font-medium text-ink-500 mb-1.5"><?= lang('Portal.new.area') ?><span class="text-alert"> *</span></label>
       <?php $oldCat = (string) old('category'); ?>
       <select id="new-category" name="category" required class="<?= $inputCls ?>">
-        <option value="" disabled<?= in_array($oldCat, TH_CATEGORIES, true) ? '' : ' selected' ?>><?= lang('Portal.new.areaChoose') ?></option>
-        <?php foreach (TH_CATEGORIES as $c): ?><option<?= $oldCat === $c ? ' selected' : '' ?>><?= $c ?></option><?php endforeach ?>
+        <option value="" disabled<?= in_array($oldCat, th_categories(), true) ? '' : ' selected' ?>><?= lang('Portal.new.areaChoose') ?></option>
+        <?php foreach (th_categories() as $c): ?><option<?= $oldCat === $c ? ' selected' : '' ?>><?= esc($c) ?></option><?php endforeach ?>
       </select>
     </div>
     <div>

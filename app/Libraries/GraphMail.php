@@ -7,7 +7,7 @@ namespace App\Libraries;
  * messages into tickets (or replies) via TicketIntake.
  *
  * Uses the client-credentials flow against the same app registration as SSO
- * (Admin → Single sign-on). The app additionally needs the APPLICATION
+ * (Admin → Single sign-on), through GraphToken. The app additionally needs the APPLICATION
  * permission Mail.ReadWrite (admin-consented); restrict it to the service
  * mailbox with an Exchange application access policy.
  */
@@ -17,31 +17,7 @@ class GraphMail
     {
         return Settings::get('graph_inbound_enabled') === '1'
             && Settings::get('graph_mailbox') !== ''
-            && Settings::get('azure_tenant_id') !== ''
-            && Settings::get('azure_client_id') !== ''
-            && Settings::get('azure_client_secret') !== '';
-    }
-
-    private static function token(): ?string
-    {
-        $client = service('curlrequest', ['timeout' => 15, 'http_errors' => false]);
-        $res = $client->post(
-            'https://login.microsoftonline.com/' . Settings::get('azure_tenant_id') . '/oauth2/v2.0/token',
-            ['form_params' => [
-                'client_id'     => Settings::get('azure_client_id'),
-                'client_secret' => Settings::get('azure_client_secret'),
-                'grant_type'    => 'client_credentials',
-                'scope'         => 'https://graph.microsoft.com/.default',
-            ]]
-        );
-        $json = json_decode((string) $res->getBody(), true) ?: [];
-        if (empty($json['access_token'])) {
-            log_message('error', 'GraphMail token error: {body}', ['body' => (string) $res->getBody()]);
-
-            return null;
-        }
-
-        return $json['access_token'];
+            && GraphToken::credentialsPresent();
     }
 
     private static function htmlToText(string $html): string
@@ -152,11 +128,31 @@ class GraphMail
         return $out;
     }
 
+    /**
+     * Addresses out of Graph's recipient list shape
+     * [{"emailAddress": {"name": …, "address": …}}]; anything else is skipped.
+     *
+     * @return list<string>
+     */
+    public static function recipientAddresses(mixed $list): array
+    {
+        $out = [];
+        foreach (is_array($list) ? $list : [] as $r) {
+            $a = is_array($r) ? ($r['emailAddress']['address'] ?? null) : null;
+            if (is_string($a) && trim($a) !== '') {
+                $out[] = trim($a);
+            }
+        }
+
+        return $out;
+    }
+
     private static function pollLocked(int $limit): array
     {
-        $token = self::token();
+        $token = GraphToken::get();
         if (! $token) {
-            return ['Could not get a Graph token — check the tenant/client/secret under Single sign-on and the Mail.ReadWrite application permission.'];
+            return ['Could not get a Graph token — check the tenant/client/secret under Single sign-on and the Mail.ReadWrite application permission.'
+                . (GraphToken::lastError() ? ' (' . GraphToken::lastError() . ')' : '')];
         }
 
         $mailbox = rawurlencode(Settings::get('graph_mailbox'));
@@ -166,7 +162,7 @@ class GraphMail
         $res = $client->get(
             'https://graph.microsoft.com/v1.0/users/' . $mailbox . '/mailFolders/Inbox/messages'
             . '?$filter=isRead%20eq%20false&$top=' . $limit . '&$orderby=receivedDateTime%20asc'
-            . '&$select=id,subject,from,body,bodyPreview,receivedDateTime,hasAttachments,internetMessageId,internetMessageHeaders',
+            . '&$select=id,subject,from,toRecipients,ccRecipients,body,bodyPreview,receivedDateTime,hasAttachments,internetMessageId,internetMessageHeaders',
             ['headers' => $headers]
         );
         $json = json_decode((string) $res->getBody(), true) ?: [];
@@ -209,6 +205,10 @@ class GraphMail
                 // Exchange strips X-MS-Exchange-Organization-* from mail arriving
                 // from outside, so on this path "AuthAs: Internal" is trustworthy.
                 'source'      => 'graph',
+                // The other recipients ([{emailAddress: {name, address}}]): a NEW
+                // ticket copies them (TicketCc::forIntake).
+                'to'          => self::recipientAddresses($msg['toRecipients'] ?? []),
+                'cc'          => self::recipientAddresses($msg['ccRecipients'] ?? []),
             ];
 
             $result = $intake->inboundEmail($from, $subject, $text, $fetch, $meta);

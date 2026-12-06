@@ -1,8 +1,8 @@
-<?php helper('i18n'); ?>
+<?php helper('i18n'); $brandName = \App\Libraries\Branding::name(); ?>
 <!DOCTYPE html>
 <html lang="<?= esc(th_locale(), 'attr') ?>" class="h-full">
 <head>
-<?= view('partials/head', ['title' => ($title ?? lang('Portal.home.title')) . ' · ' . lang('Nav.portal.titleSuffix')]) ?>
+<?= view('partials/head', ['title' => ($title ?? lang('Portal.home.title')) . ' · ' . str_replace('TicketHub', $brandName, lang('Nav.portal.titleSuffix'))]) ?>
 </head>
 <body class="h-full">
 <?php // Below md the section links move to a fixed bottom tab bar; the padding keeps the footer clear of it. ?>
@@ -21,9 +21,9 @@
   ?>
   <header class="bg-white border-b border-line sticky top-0 z-30">
     <div class="max-w-[1120px] mx-auto px-5 h-16 flex items-center gap-3 md:gap-6">
-      <a href="<?= site_url('portal') ?>" class="flex items-center gap-2.5 shrink-0" aria-label="<?= esc(lang('Common.app') . ' ' . lang('Nav.portal.help'), 'attr') ?>">
-        <span class="w-7 h-7 rounded-md bg-brand grid place-items-center font-display font-bold text-[13px] text-white" aria-hidden="true">TH</span>
-        <span class="font-display font-semibold text-[14px] hidden sm:block"><?= lang('Common.app') ?> <span class="text-muted font-normal"><?= lang('Nav.portal.help') ?></span></span>
+      <a href="<?= site_url('portal') ?>" class="flex items-center gap-2.5 shrink-0" aria-label="<?= esc($brandName . ' ' . lang('Nav.portal.help'), 'attr') ?>">
+        <?= \App\Libraries\Branding::mark(28) ?>
+        <span class="font-display font-semibold text-[14px] hidden sm:block"><?= esc($brandName) ?> <span class="text-muted font-normal"><?= lang('Nav.portal.help') ?></span></span>
       </a>
       <nav class="hidden md:flex items-center gap-1 flex-1 min-w-0">
         <?php foreach ($links as [$path, $label, $key]): ?>
@@ -60,7 +60,7 @@
       <span><?= lang('Nav.footer.urgent') ?></span>
       <span class="ml-auto flex items-center gap-3">
         <?= th_lang_switcher() ?>
-        <span class="font-mono text-[11px] text-faint"><?= esc(lang('Common.version', [TICKETHUB_VERSION])) ?></span>
+        <span class="font-mono text-[11px] text-faint"><?= esc(\App\Libraries\Branding::versionLabel()) ?></span>
       </span>
     </div>
   </footer>
@@ -96,9 +96,9 @@
         <div class="text-[11px] font-semibold uppercase tracking-[.09em] text-faint mb-1.5"><?= lang('Nav.menu.appearance') ?></div>
         <?= th_theme_picker() ?>
       </div>
-      <div class="flex items-center justify-between gap-2">
-        <div class="text-[11px] font-semibold uppercase tracking-[.09em] text-faint"><?= lang('Nav.menu.language') ?></div>
-        <?= th_lang_switcher() ?>
+      <div>
+        <div class="text-[11px] font-semibold uppercase tracking-[.09em] text-faint mb-1.5"><?= lang('Nav.menu.language') ?></div>
+        <?= $this->include('partials/lang_picker') ?>
       </div>
     </div>
     <div role="menu" aria-label="<?= esc(lang('Common.btn.signOut'), 'attr') ?>" class="border-t border-line pt-1.5">

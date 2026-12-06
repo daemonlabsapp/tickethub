@@ -39,9 +39,10 @@ no queue workers, no Composer at runtime. Clone it, point a web server at
 
 ## Features
 
-- **Tickets** — incidents and service requests, priorities, categories, tags,
-  tasks, watchers, linked tickets, merges, bulk actions, saved views, time
-  tracking, custom fields, CSV export, full audit trail.
+- **Tickets** — incidents and service requests, priorities, admin-managed
+  categories, tags, tasks, watchers, linked tickets, merges, bulk actions,
+  saved views, time tracking, custom fields, CSV export, full audit trail,
+  and a warning when another agent is on the same ticket.
 - **SLA with business hours** — per-priority response and resolution targets,
   calendars with holidays, pause while *Pending*, warnings before breach.
 - **Routing and teams** — groups, routing rules, default team, claim/escalate,
@@ -52,20 +53,23 @@ no queue workers, no Composer at runtime. Clone it, point a web server at
   articles with votes and suggestions while a requester types.
 - **Automations** — event- and time-based rules: auto-close, nudges,
   escalation, notifications.
-- **Email** — SMTP notifications with editable templates, mailbox polling
+- **Email** — notifications over SMTP or Microsoft 365 (Graph) with editable
+  templates, mailbox polling
   over IMAP (Gmail, Fastmail, your own server) or Microsoft 365 (Graph), an
   inbound JSON webhook (provider webhooks need a small relay), threading,
   daily digest.
 - **Portal** — raise and follow tickets, reply, rate, browse KB and catalog,
-  announcements.
+  announcements, and optionally see your organization's tickets.
 - **Identity** — local accounts with strong-password rules, Microsoft Entra ID,
   generic OIDC, LDAP/Active Directory, TOTP two-factor with recovery codes.
 - **Integration** — bearer-token JSON API scoped to a user, signed outbound
-  webhooks with retries, organizations to group people (label, email-domain
-  auto-assign, ticket-list filter; not a tenant or access boundary).
+  webhooks with retries, organizations to group people (email-domain
+  auto-assign, ticket-list filter, optional ticket sharing between members;
+  not a tenant boundary for agents), CSV import of people.
 - **Agent comfort** — canned responses, Markdown, ticket templates and
-  recurring tickets, notification centre, dark mode, translatable UI
-  (English and French for the portal and ticket screens).
+  recurring tickets, notification centre, dark mode, your own name, logo and
+  colour, reports over any period, translatable UI (English and French for
+  the portal and ticket screens).
 - **Operations** — data retention, `tickethub:setup`, production `.env`
   template, Docker image and Compose stack, CI, PHPUnit feature suite.
 
@@ -235,6 +239,13 @@ status change, SLA warning, …) are editable under Admin → **Email templates*
 each user can tune what they receive under their account preferences. When
 SMTP is not configured, mail is skipped and logged rather than failing.
 
+**Microsoft 365 instead of SMTP.** Under Admin → Email settings → Outgoing
+email, choose *Microsoft 365 (Graph API)*. It uses the app registration from
+Admin → Single sign-on. Grant it the **Application** permission `Mail.Send`
+with admin consent, and set the From address to a mailbox in your tenant.
+Limit the app to that mailbox with an Exchange application access policy or
+RBAC for Applications. HTML mail sent this way has no plain-text part.
+
 ### Inbound email
 
 Three ways to turn mail into tickets and replies:
@@ -274,6 +285,8 @@ Three ways to turn mail into tickets and replies:
     "message_id": "<optional@id>",
     "in_reply_to": "<optional@id>",
     "references": "<optional@id> <...>",
+    "to": ["desk@example.com", "Name <colleague@example.com>"],
+    "cc": ["manager@example.com"],
     "headers": { "Authentication-Results": "...", "Auto-Submitted": "..." },
     "attachments": [{ "name": "log.txt", "content": "<base64>" }]
   }
@@ -281,6 +294,8 @@ Three ways to turn mail into tickets and replies:
 
   `from` and `subject` or `text` are required; the rest is optional. An
   INC-/SR- code in the subject (or a known message id) appends a reply.
+  When the mail opens a new ticket, `to` and `cc` become its Cc list (see
+  *Cc on tickets* below); they are ignored on replies.
   `headers` feeds the auto-reply guard (`Auto-Submitted`, `Precedence`,
   `X-Auto-Response-Suppress`) and the staff check: mail claiming to come
   from an agent is dropped unless `Authentication-Results` shows a DMARC
@@ -306,6 +321,20 @@ Three ways to turn mail into tickets and replies:
 **Notification preferences.** Account → Notifications: per-event email and in-app checkboxes, plus "Daily digest instead of instant email". The digest is sent by `php spark tickethub:digest` (schedule daily; `--dry-run` previews).
 <!-- /SECTION: identity -->
 
+### Cc on tickets
+
+A ticket can copy up to 10 email addresses. When an email opens a ticket
+(IMAP, Microsoft 365 or the webhook), the other people on its To and Cc lines
+are copied, except the desk's own addresses, staff (add them as watchers),
+the sender and invalid addresses; auto-replies add no one. Agents add and
+remove addresses in the ticket sidebar, and the "Send" button shows how
+many people a public reply will be copied to. Copied people get the
+requester's emails on their Cc line and can reply by email like a watcher,
+but they never see private notes, never get the rating links (the
+resolution email goes to the requester only) and have no portal access.
+The requester sees the list in the portal, read-only. The API returns `cc`
+on tickets and accepts it on `POST` and `PATCH` (agents only).
+
 ### Replies, Markdown and templates
 
 <!-- SECTION: replies -->
@@ -323,7 +352,9 @@ Three ways to turn mail into tickets and replies:
 ### Webhooks, organizations and the API
 
 <!-- SECTION: platform -->
-**Organizations.** Admin → Organizations: name, email domain, notes. "Auto-assign by email domain" attaches every person with a matching email who has no organization yet. The People dialog has an Organization select, and the ticket list can filter by organization.
+**Organizations.** Admin → Organizations: name, email domain, notes. "Auto-assign by email domain" attaches every person with a matching email who has no organization yet. The People dialog has an Organization select, and the ticket list can filter by organization. "Members can see each other's tickets" (off by default) lets everyone in the organization view and answer each other's tickets in the portal, by email and with requester API tokens; internal notes stay hidden, only the person who raised a ticket can rate or reopen it, and they are emailed when a colleague replies. Turning it off removes the access at once.
+
+**Importing people.** Admin → People & access → Import people takes a CSV file (UTF-8, comma or semicolon, up to 2 MB and 5,000 rows) with an `email` column and optional `name`, `role`, `organization`, `phone`, `title`, `department` and `site`; a template is on the page. Roles are Requester (the default), Agent or Supervisor; administrators are still added one at a time. A preview shows what each row will do before anything is saved. Existing people are skipped unless "Update existing people" is ticked, and an import never changes a role or password. New people must choose a password at first sign-in: tick "Email each new person a one-time password", or let them use "Forgot password" or single sign-on.
 
 **Webhooks.** Admin → Webhooks: URL, signing secret (shown once) and an event list. Payload is JSON `{event, occurred_at, data}` with headers `X-TicketHub-Event`, `X-TicketHub-Delivery` and `X-TicketHub-Signature: sha256=HMAC-SHA256(secret, raw body)`. Deliveries time out after 5 seconds and retry at 1m, 5m, 30m, 2h and 12h via `php spark tickethub:webhooks`; an endpoint is disabled after 20 consecutive failures. The delivery log has Retry and Send test.
 
@@ -359,7 +390,15 @@ receive a session cookie.
 <!-- SECTION: ux -->
 **Dark mode.** TicketHub follows your operating system's colour scheme automatically. Use the sun/moon button in the header (or Appearance in the account menu) to force Light or Dark; the choice is remembered per browser. Native controls, error pages and the SLA burn bar all follow the theme.
 
-**Languages.** The interface ships in English and French: the portal, sign-in pages, dashboard, ticket queue and ticket view are translated; the other agent and admin screens are still English for now. Switch with the EN/FR links in the portal footer or the account menu; the choice lasts for the browser session. Otherwise visitors get their browser's language when TicketHub has it, and the site default (Admin → Business hours → Default language) when it doesn't. Adding a language is a copy of `app/Language/en/`; see [docs/i18n.md](docs/i18n.md).
+**Branding.** Admin → Platform & security → Branding sets the service name, subtitle, sign-in headline and tagline, a logo and favicon (PNG, JPEG or WebP up to 512 KB, re-encoded on upload; SVG is refused because it can carry script) and a brand colour. The colour restyles both themes and notification emails, button text is picked for contrast, and colours too light to read are refused. Footers keep "Powered by TicketHub" with the version. Uploaded images live in `writable/uploads/branding`: include it in backups.
+
+**Categories.** Admin → Ticket setup → Categories adds, renames, reorders and deactivates categories and picks the default. Renaming one updates existing tickets, templates, routing rules and automation conditions. Types and statuses are fixed, because ticket numbers, approvals, the SLA clock and automations depend on them.
+
+**Reports.** Reports cover the last 7, 30 or 90 days, 6 or 12 months, or a custom From–To period of up to 3 years (`?range=custom&from=YYYY-MM-DD&to=YYYY-MM-DD`), read in the display timezone with both days included. Every figure, the raised-and-resolved chart (daily, weekly or monthly depending on the period) and the CSV export use the same window.
+
+**Working on the same ticket.** The ticket page shows when another agent is viewing it or writing a reply; it asks the server every 20 seconds while the tab is visible, and nothing is stored in the database. When you send a public reply, it is checked against the newest message and the status you saw. If something changed, the reply isn't sent and your text is put back so you can read the update first.
+
+**Languages.** The whole interface ships in English and French: the portal, sign-in pages, every agent screen and the Admin area. Each person picks Automatic, English or Français in the account menu, and the choice is saved to their account; the EN/FR links in the portal footer work too. TicketHub uses, in order: a language just picked, the one chosen earlier in this browser session, the one saved to the account, the browser's language when TicketHub has it, then the site default (Admin → Business hours → Default language). Notification emails and the notes TicketHub writes on tickets stay in the site's default language. Adding a language is a copy of `app/Language/en/`; see [docs/i18n.md](docs/i18n.md).
 <!-- /SECTION: ux -->
 
 ## Cron jobs

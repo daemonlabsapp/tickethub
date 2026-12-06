@@ -29,6 +29,18 @@ return [
     'pastDue'      => '{0, plural, one {# en retard} other {# en retard}}',
     'notifications' => 'Notifications',
     'notificationsUnread' => 'Notifications ({0} non lues)',
+    'notificationsNew' => 'Notifications (nouveautés)',
+    'accountMenu'  => 'Menu du compte',
+    'late' => [
+        'title'       => '{0, plural, one {# ticket ouvert a dépassé} other {# tickets ouverts ont dépassé}} l’objectif de résolution.',
+        'paused'      => '{0, plural, one {# d’entre eux est en pause} other {# d’entre eux sont en pause}} : en attente du demandeur, l’horloge SLA est arrêtée jusqu’à sa réponse.',
+        'pausedShort' => '{0} en pause',
+        'opens'       => 'Ouvre la vue En retard.',
+    ],
+    'address' => [
+        'more' => 'et {0} de plus',
+        'link' => 'Admin → Adresse et HTTPS →',
+    ],
     'themeToggle'  => 'Thème',
 
     'menu' => [
@@ -59,6 +71,10 @@ return [
         'title'       => 'Aller à',
         'sub'         => 'Tickets, personnes, actifs, articles et pages',
         'placeholder' => 'Tapez pour rechercher…',
+        'results'     => 'Résultats',
+        'move'        => 'pour vous déplacer',
+        'open'        => 'pour ouvrir',
+        'close'       => 'pour fermer',
     ],
 
     'footer' => [

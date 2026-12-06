@@ -25,7 +25,7 @@ class ProblemsController extends BaseController
         }
 
         return view('agent/problems', $this->agentShared() + [
-            'title' => 'Problems', 'nav' => 'problems',
+            'title' => lang('Problems.list.title'), 'nav' => 'problems',
             'problems' => $problems, 'linkedCounts' => $linkedCounts,
             'users' => $this->users(),
         ]);
@@ -35,7 +35,7 @@ class ProblemsController extends BaseController
     {
         $p = $this->db->table('problems')->where('id', $id)->get()->getRowArray();
         if (! $p) {
-            $this->toast('Problem not found', 'warn');
+            $this->toast(lang('Problems.toast.notFound'), 'warn');
 
             return redirect()->to('/app/problems');
         }
@@ -61,7 +61,7 @@ class ProblemsController extends BaseController
         $p = $this->db->table('problems')->where('id', $id)->get()->getRowArray();
         $post = $this->request->getPost();
         if (! $p || empty($post['title'])) {
-            $this->toast('The problem needs a title', 'warn');
+            $this->toast(lang('Problems.toast.needTitle'), 'warn');
 
             return redirect()->back();
         }
@@ -70,7 +70,7 @@ class ProblemsController extends BaseController
         if (! empty($post['kb_article_id'])) {
             $kb = $this->db->table('articles')->where('id', (int) $post['kb_article_id'])->where('status', 'Published')->countAllResults() ? (int) $post['kb_article_id'] : null;
             if ($kb === null) {
-                $this->toast('That article is not published, so it was not linked', 'warn');
+                $this->toast(lang('Problems.toast.notPublished'), 'warn');
             }
         }
         $this->db->table('problems')->where('id', $id)->update([
@@ -82,7 +82,7 @@ class ProblemsController extends BaseController
             'workaround' => ($post['workaround'] ?? '') ?: 'None yet',
             'kb_article_id' => $kb,
         ]);
-        $this->toast($p['code'] . ' updated');
+        $this->toast(lang('Problems.toast.updated', [$p['code']]));
 
         return redirect()->to('/app/problems/' . $id);
     }
@@ -90,7 +90,7 @@ class ProblemsController extends BaseController
     public function delete(int $id)
     {
         if (! $this->canManage()) {
-            $this->toast('Only supervisors and administrators can delete problems', 'warn');
+            $this->toast(lang('Problems.toast.deleteForbidden'), 'warn');
 
             return redirect()->to('/app/problems/' . $id);
         }
@@ -99,7 +99,7 @@ class ProblemsController extends BaseController
             $this->db->table('tickets')->where('problem_id', $id)->update(['problem_id' => null]);
             $this->db->table('problems')->where('id', $id)->delete();
             \App\Libraries\Audit::log('problem.deleted', $p['code'] . ' — ' . $p['title']);
-            $this->toast($p['code'] . ' deleted', 'bad');
+            $this->toast(lang('Problems.toast.deleted', [$p['code']]), 'bad');
         }
 
         return redirect()->to('/app/problems');
@@ -162,19 +162,19 @@ class ProblemsController extends BaseController
             if ($pOverlap) {
                 $score += min(45, 6 + (count($pOverlap) - 1) * 13);
                 if (count($pOverlap) >= 2) {
-                    $reasons[] = 'matches problem: ' . implode(', ', array_slice($pOverlap, 0, 3));
+                    $reasons[] = lang('Problems.why.matchesProblem', [implode(', ', array_slice($pOverlap, 0, 3))]);
                 }
             }
             $cOverlap = array_values(array_intersect($clusterWords, $tw));
             if ($cOverlap && $linked) {
                 $score += min(30, (count($cOverlap) - 1) * 8);
                 if (count($cOverlap) >= 2) {
-                    $reasons[] = 'like linked incidents';
+                    $reasons[] = lang('Problems.why.likeLinked');
                 }
             }
             if ($linkedCats && in_array($t['category'], $linkedCats, true)) {
                 $score += 12;
-                $reasons[] = 'same category as cluster';
+                $reasons[] = lang('Problems.why.sameCategory');
             }
             if ($t['type'] === 'Incident') {
                 $score += 6;
@@ -227,10 +227,11 @@ class ProblemsController extends BaseController
         }
 
         if ($done) {
-            $this->toast($done . ' incident' . ($done === 1 ? '' : 's') . ' linked to ' . $p['code']
-                . ($denied ? ' — ' . $denied . ' skipped (another team)' : ''));
+            $this->toast($denied
+                ? lang('Problems.toast.linkedSkipped', ['n' => $done, 'code' => $p['code'], 'skipped' => $denied])
+                : lang('Problems.toast.linked', ['n' => $done, 'code' => $p['code']]));
         } else {
-            $this->toast($denied ? 'Those tickets belong to another team' : 'Nothing selected', 'warn');
+            $this->toast(lang($denied ? 'Problems.toast.othersTeam' : 'Problems.toast.nothingSelected'), 'warn');
         }
 
         return redirect()->to('/app/problems/' . $id);
@@ -240,14 +241,14 @@ class ProblemsController extends BaseController
     {
         $t = $this->db->table('tickets')->where('id', $ticketId)->where('problem_id', $id)->get()->getRowArray();
         if ($t && ! $this->canSeeTicket($t)) {
-            $this->toast('That ticket belongs to another team', 'warn');
+            $this->toast(lang('Problems.toast.otherTeam'), 'warn');
 
             return redirect()->to('/app/problems/' . $id);
         }
         if ($t) {
             $this->db->table('tickets')->where('id', $ticketId)->update(['problem_id' => null, 'updated_at' => date('Y-m-d H:i:s')]);
             $this->addSystemNote($ticketId, 'Unlinked from problem');
-            $this->toast($t['code'] . ' unlinked');
+            $this->toast(lang('Problems.toast.unlinked', [$t['code']]));
         }
 
         return redirect()->to('/app/problems/' . $id);
@@ -257,7 +258,7 @@ class ProblemsController extends BaseController
     {
         $p = $this->request->getPost();
         if (empty($p['title'])) {
-            $this->toast('Describe the pattern', 'warn');
+            $this->toast(lang('Problems.toast.describe'), 'warn');
 
             return redirect()->back();
         }
@@ -271,7 +272,7 @@ class ProblemsController extends BaseController
             'linked' => 0, 'opened_at' => date('Y-m-d H:i:s'),
             'cause' => '—', 'workaround' => ($p['workaround'] ?? '') ?: 'None yet',
         ]);
-        $this->toast('Problem raised');
+        $this->toast(lang('Problems.toast.raised'));
 
         return redirect()->to('/app/problems');
     }

@@ -5,7 +5,7 @@
  * and the recurring schedules that raise tickets from them.
  */
 return [
-    'label' => 'Ticket templates',
+    'label' => lang('Admin.templates.label'),
     'icon'  => 'layers',
     'order' => 75,
     'data'  => static function ($request, $me): array {

@@ -125,7 +125,7 @@ $btnGhost    = 'inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg border bo
               <div><label for="tf-type" class="block text-[12px] font-medium text-ink-500 mb-1"><?= esc(lang('Tickets.field.type')) ?></label>
                 <?= th_select('type', $f['type'], [['', lang('Tickets.filter.anyType')], ['Incident', th_t('Common.type.Incident', 'Incident')], ['Service request', th_t('Common.type.Service request', 'Service request')]], 'id="tf-type" data-autosubmit') ?></div>
               <div><label for="tf-category" class="block text-[12px] font-medium text-ink-500 mb-1"><?= esc(lang('Tickets.field.category')) ?></label>
-                <?= th_select('category', $f['category'] ?? '', array_merge([['', lang('Tickets.filter.anyCategory')]], array_map(static fn ($c) => [$c, $c], TH_CATEGORIES)), 'id="tf-category" data-autosubmit') ?></div>
+                <?= th_select('category', $f['category'] ?? '', array_merge([['', lang('Tickets.filter.anyCategory')]], array_map(static fn ($c) => [$c, $c], th_categories(false))), 'id="tf-category" data-autosubmit') ?></div>
               <div><label for="tf-source" class="block text-[12px] font-medium text-ink-500 mb-1"><?= esc(lang('Tickets.field.source')) ?></label>
                 <?= th_select('source', $f['source'] ?? '', array_merge([['', lang('Tickets.filter.anySource')]], array_map(static fn ($s) => [$s, $s], TH_SOURCES)), 'id="tf-source" data-autosubmit') ?></div>
               <?php // Organization: only once the organizations module's migration has run (users.org_id). ?>
@@ -233,7 +233,7 @@ $btnGhost    = 'inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg border bo
         ];
       ?>
       <div data-row class="relative border-b border-line row-hover">
-        <div class="flex items-center gap-2 md:gap-3 px-4 py-2.5">
+        <div class="flex items-center gap-2 md:gap-3 px-4 py-2.5 group-data-[density=compact]/rows:py-1.5">
           <input type="checkbox" data-check="<?= $t['id'] ?>" class="w-[15px] h-[15px] rounded-sm border-line shrink-0" aria-label="<?= esc(lang('Tickets.list.select', [$t['code']]), 'attr') ?>">
           <i class="led <?= TH_PRIORITY[$t['priority']]['dot'] ?? 'bg-dot-low' ?>" title="<?= esc(lang('Tickets.list.priorityDot', [th_t('Common.priority.' . $t['priority'], $t['priority'])]), 'attr') ?>"></i>
           <a href="<?= site_url('app/tickets/' . $t['code']) ?>" class="min-w-0 flex-1 text-left">

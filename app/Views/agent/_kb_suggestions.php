@@ -7,7 +7,7 @@
 <div class="rounded-lg border border-brand-100 bg-brand-50 p-3">
   <div class="flex items-center gap-1.5 mb-2">
     <span class="text-brand"><?= th_icon('book', 'w-3.5 h-3.5') ?></span>
-    <span class="text-[11px] font-semibold uppercase tracking-[.09em] text-brand">This might already be answered</span>
+    <span class="text-[11px] font-semibold uppercase tracking-[.09em] text-brand"><?= lang('Kb.suggest.title') ?></span>
   </div>
   <div class="space-y-1">
     <?php foreach ($results as $r): $a = $r['a']; ?>

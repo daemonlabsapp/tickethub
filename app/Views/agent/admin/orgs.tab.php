@@ -2,7 +2,7 @@
 
 /** Admin → Organizations tab. */
 return [
-    'label' => 'Organizations',
+    'label' => lang('Admin.orgs.label'),
     'icon'  => 'home',
     'order' => 25,
     'data'  => static function ($request, $me): array {

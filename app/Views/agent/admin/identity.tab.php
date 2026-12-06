@@ -5,7 +5,7 @@
  * Body: identity.php. Actions: App\Controllers\Admin\IdentityController.
  */
 return [
-    'label' => 'Identity & 2FA',
+    'label' => lang('Admin.identity.label'),
     'icon'  => 'lock',
     'order' => 115,
     'data'  => static function ($request, $me): array {

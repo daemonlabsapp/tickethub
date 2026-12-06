@@ -9,11 +9,12 @@
  * approvals, the announcement) count as unread when newer than the user's
  * last "Mark all read" — the seen marker.
  */
+helper('i18n');
 $seenAt     = $seen['at'] ?? '1970-01-01 00:00:00';
 $seenChange = (int) ($seen['change'] ?? 0);
 
 $dot = '<i class="w-2 h-2 rounded-full bg-brand shrink-0" aria-hidden="true"></i>';
-$sr  = static fn (bool $isNew) => $isNew ? '<span class="sr-only">Unread. </span>' : '';
+$sr  = static fn (bool $isNew) => $isNew ? '<span class="sr-only">' . esc(lang('Notifications.unread')) . ' </span>' : '';
 
 /* One row. $url makes it a link; $time is a short relative time shown on the right. */
 $row = static function (string $ic, string $tone, string $title, string $sub, ?string $url = null, string $time = '', bool $isNew = false) use ($dot, $sr) {
@@ -65,16 +66,13 @@ if ($overdueCount > 0) {
     if ($overdueCount <= 2) {
         foreach ($overdue as $t) {
             $tNew = (string) $t['res_due'] > $seenAt;
-            $attention .= $row('warn', 'bg-alert-50 text-alert', 'SLA breached · ' . $t['code'],
-                $t['subject'] . (! empty($t['paused_at']) ? ' · paused, waiting on requester' : ''),
+            $attention .= $row('warn', 'bg-alert-50 text-alert', lang('Notifications.breached', [$t['code']]),
+                ! empty($t['paused_at']) ? lang('Notifications.pausedSuffix', [$t['subject']]) : $t['subject'],
                 site_url('app/tickets/' . $t['code']), th_rel($t['res_due']), $tNew);
         }
     } else {
-        $sub = 'View past due →';
-        if ($overduePaused > 0) {
-            $sub = $overduePaused . ' paused, waiting on the requester · ' . $sub;
-        }
-        $attention .= $row('warn', 'bg-alert-50 text-alert', $overdueCount . ' tickets breached SLA', $sub,
+        $sub = $overduePaused > 0 ? lang('Notifications.pausedMany', [$overduePaused]) : lang('Notifications.viewPastDue');
+        $attention .= $row('warn', 'bg-alert-50 text-alert', lang('Notifications.breachedMany', [$overdueCount]), $sub,
             site_url('app/tickets?view=overdue'), $latest ? th_rel($latest['res_due']) : '', $isNew);
     }
 }
@@ -84,13 +82,13 @@ if ($mentions) {
         foreach ($mentions as $t) {
             $tNew = (string) $t['updated_at'] > $seenAt;
             $anyNew = $anyNew || $tNew;
-            $attention .= $row('clock', 'bg-signal-50 text-signal-text', 'Pending your follow-up · ' . $t['code'], $t['subject'],
+            $attention .= $row('clock', 'bg-signal-50 text-signal-text', lang('Notifications.followUp', [$t['code']]), $t['subject'],
                 site_url('app/tickets/' . $t['code']), th_rel($t['updated_at']), $tNew);
         }
     } else {
         $tNew = (string) $mentions[0]['updated_at'] > $seenAt;
         $anyNew = $anyNew || $tNew;
-        $attention .= $row('clock', 'bg-signal-50 text-signal-text', count($mentions) . ' of your tickets are pending', 'Waiting on the requester · View them →',
+        $attention .= $row('clock', 'bg-signal-50 text-signal-text', lang('Notifications.pendingMany', [count($mentions)]), lang('Notifications.pendingSub'),
             site_url('app/tickets?view=mine&status=Pending'), th_rel($mentions[0]['updated_at']), $tNew);
     }
 }
@@ -100,13 +98,13 @@ if ($approvals) {
         foreach ($approvals as $c) {
             $cNew = (int) $c['id'] > $seenChange;
             $anyNew = $anyNew || $cNew;
-            $attention .= $row('branch', 'bg-violet-50 text-violet', 'Change awaiting approval · ' . $c['code'],
-                $c['title'] . ' · window ' . th_rel($c['window_at']), site_url('app/changes'), '', $cNew);
+            $attention .= $row('branch', 'bg-violet-50 text-violet', lang('Notifications.approval', [$c['code']]),
+                lang('Notifications.approvalSub', ['title' => $c['title'], 'when' => th_rel($c['window_at'])]), site_url('app/changes'), '', $cNew);
         }
     } else {
         $cNew = (int) $approvals[0]['id'] > $seenChange;
         $anyNew = $anyNew || $cNew;
-        $attention .= $row('branch', 'bg-violet-50 text-violet', count($approvals) . ' changes awaiting approval', 'View changes →',
+        $attention .= $row('branch', 'bg-violet-50 text-violet', lang('Notifications.approvalsMany', [count($approvals)]), lang('Notifications.viewChanges'),
             site_url('app/changes'), '', $cNew);
     }
 }
@@ -120,38 +118,38 @@ if ($announcement) {
 ?>
 <div class="flex flex-col max-h-[min(70vh,560px)]">
   <div class="flex items-center justify-between gap-3 px-4 h-12 border-b border-line shrink-0">
-    <h2 class="font-display text-[14px] font-semibold text-ink">Notifications</h2>
+    <h2 class="font-display text-[14px] font-semibold text-ink"><?= lang('Notifications.title') ?></h2>
     <?php if ($anyNew): ?>
     <form method="post" action="<?= site_url('app/notifications/read') ?>" class="m-0"><?= csrf_field() ?>
-      <button type="submit" class="h-7 px-2 -mr-2 rounded-md text-[12px] font-medium text-brand hover:bg-brand-50">Mark all read</button></form>
+      <button type="submit" class="h-7 px-2 -mr-2 rounded-md text-[12px] font-medium text-brand hover:bg-brand-50"><?= lang('Notifications.markAllRead') ?></button></form>
     <?php endif ?>
   </div>
 
   <div class="flex-1 min-h-0 overflow-y-auto p-1.5">
     <?php
       if ($unread) {
-          echo $heading('New · ' . count($unread));
+          echo $heading(lang('Notifications.new', [count($unread)]));
           foreach ($unread as $n) {
               echo $persisted($n, false);
           }
       }
       if ($attention !== '') {
-          echo $heading('Needs attention') . $attention;
+          echo $heading(lang('Notifications.attention')) . $attention;
       }
       if ($recent) {
-          echo $heading('Earlier');
+          echo $heading(lang('Notifications.earlier'));
           foreach ($recent as $n) {
               echo $persisted($n, true);
           }
       }
       if (! $unread && ! $recent && $attention === '') {
-          echo '<p class="px-3 py-8 text-center text-[13px] text-muted">All caught up.</p>';
+          echo '<p class="px-3 py-8 text-center text-[13px] text-muted">' . esc(lang('Notifications.caughtUp')) . '</p>';
       }
     ?>
   </div>
 
   <div class="flex items-center justify-between gap-3 px-4 h-11 border-t border-line bg-canvas shrink-0">
-    <a href="<?= site_url('account/notifications') ?>" class="inline-flex items-center gap-1.5 text-[12px] font-medium text-ink-500 hover:text-ink"><?= th_icon('cog', 'w-3.5 h-3.5') ?> Notification preferences</a>
-    <a href="<?= site_url('app/tickets?view=overdue') ?>" class="text-[12px] text-muted hover:text-ink">Past due queue</a>
+    <a href="<?= site_url('account/notifications') ?>" class="inline-flex items-center gap-1.5 text-[12px] font-medium text-ink-500 hover:text-ink"><?= th_icon('cog', 'w-3.5 h-3.5') ?> <?= lang('Notifications.prefs') ?></a>
+    <a href="<?= site_url('app/tickets?view=overdue') ?>" class="text-[12px] text-muted hover:text-ink"><?= lang('Notifications.pastDueQueue') ?></a>
   </div>
 </div>

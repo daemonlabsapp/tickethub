@@ -2,6 +2,8 @@
 
 namespace App\Controllers;
 
+use App\Libraries\ReplyGuard;
+use App\Libraries\TicketCc;
 use App\Libraries\TicketIntake;
 use App\Libraries\TicketValues;
 
@@ -37,7 +39,7 @@ class TicketsController extends BaseController
     {
         $name = trim((string) $this->request->getPost('name'));
         if ($name === '') {
-            $this->toast('Name the view', 'warn');
+            $this->toast(lang('Tickets.toast.viewNameMissing'), 'warn');
 
             return redirect()->back();
         }
@@ -59,7 +61,7 @@ class TicketsController extends BaseController
             'shared' => $this->request->getPost('shared') ? 1 : 0,
             'created_at' => date('Y-m-d H:i:s'),
         ]);
-        $this->toast('View "' . $name . '" saved');
+        $this->toast(lang('Tickets.toast.viewSaved', ['name' => $name]));
 
         return redirect()->to('/app/tickets?' . http_build_query($qs));
     }
@@ -68,8 +70,8 @@ class TicketsController extends BaseController
     {
         // Own views only — a shared view is still owned by whoever made it.
         $this->db->table('saved_views')->where('id', $id)->where('user_id', (int) $this->me['id'])->delete();
-        $this->toast($this->db->affectedRows() ? 'View removed' : 'That view is not yours to remove',
-            $this->db->affectedRows() ? 'ok' : 'warn');
+        $ok = $this->db->affectedRows() > 0;
+        $this->toast(lang($ok ? 'Tickets.toast.viewRemoved' : 'Tickets.toast.viewNotYours'), $ok ? 'ok' : 'warn');
 
         return redirect()->to('/app/tickets');
     }
@@ -210,7 +212,7 @@ class TicketsController extends BaseController
         $filters['sort'] = $filters['sort'] ?: 'sla';
 
         return view('agent/tickets', $this->agentShared() + [
-            'title' => 'Tickets', 'nav' => 'tickets',
+            'title' => lang('Tickets.list.title'), 'nav' => 'tickets',
             'list' => $list, 'view' => $view, 'counts' => $counts,
             'savedViews' => $this->savedViews(),
             'page' => $page, 'perPage' => $perPage, 'total' => $total,
@@ -251,7 +253,7 @@ class TicketsController extends BaseController
     {
         $p = $this->request->getPost();
         if (empty($p['subject']) || empty($p['body'])) {
-            $this->toast('Subject and description are needed', 'warn');
+            $this->toast(lang('Tickets.toast.needSubjectBody'), 'warn');
 
             return redirect()->back();
         }
@@ -259,19 +261,19 @@ class TicketsController extends BaseController
         // become ticket #0's owner.
         $requesterId = (int) ($p['requester_id'] ?? 0);
         if ($requesterId <= 0 || ! $this->userById($requesterId)) {
-            $this->toast('Choose who the ticket is for', 'warn');
+            $this->toast(lang('Tickets.toast.chooseRequester'), 'warn');
 
             return redirect()->back()->withInput();
         }
         $agentId = ($p['agent_id'] ?? '') !== '' ? (int) $p['agent_id'] : null;
         $groupId = ($p['group_id'] ?? '') !== '' ? (int) $p['group_id'] : null; // null = route automatically
         if (! $this->canAssignTo($agentId)) {
-            $this->toast('You cannot assign tickets to that person', 'warn');
+            $this->toast(lang('Tickets.toast.cannotAssignTickets'), 'warn');
 
             return redirect()->back();
         }
         if ($groupId !== null && ! $this->canUseGroup($groupId)) {
-            $this->toast('You cannot file tickets into that group', 'warn');
+            $this->toast(lang('Tickets.toast.cannotFileGroup'), 'warn');
 
             return redirect()->back();
         }
@@ -279,7 +281,7 @@ class TicketsController extends BaseController
         // Omitted fields still get the defaults.
         [$values, $badField] = TicketValues::resolve($p);
         if ($badField !== null) {
-            $this->toast(ucfirst(TicketValues::message($badField)), 'warn');
+            $this->toast($this->badValueMessage($badField), 'warn');
 
             return redirect()->back()->withInput();
         }
@@ -302,16 +304,52 @@ class TicketsController extends BaseController
                 $this->addSystemNote((int) $t['id'], 'Tasks added from template "' . $tpl['name'] . '"');
             }
         }
-        $this->toast($t['code'] . ' created');
+        $this->toast(lang('Tickets.toast.created', ['code' => $t['code']]));
 
         return redirect()->to('/app/tickets/' . $t['code']);
+    }
+
+    /**
+     * "Priority must be one of Urgent, High, Medium, Low" in the viewer's
+     * language (TicketValues::message() is the English one the API returns).
+     * Category names are admin-entered data and stay as they are.
+     */
+    private function badValueMessage(string $field): string
+    {
+        helper('i18n');
+        $vocab   = ['priority' => 'Common.priority.', 'type' => 'Common.type.', 'source' => 'Modals.source.'][$field] ?? null;
+        $allowed = array_map(
+            static fn ($v) => $vocab !== null ? th_t($vocab . $v, (string) $v) : (string) $v,
+            TicketValues::allowed($field)
+        );
+
+        return lang('Tickets.toast.badValue', [
+            'field'   => th_t('Tickets.field.' . $field, ucfirst($field)),
+            'allowed' => implode(', ', $allowed),
+        ]);
+    }
+
+    /**
+     * Approvals::decisionProblem() explains a refusal in English (its tests
+     * pin that text); show the known ones in the viewer's language and pass
+     * anything new through unchanged.
+     */
+    private static function approvalProblemText(string $problem): string
+    {
+        $keys = [
+            'Only supervisors and administrators can decide approvals' => 'Tickets.toast.decideRole',
+            'You cannot decide an approval on your own request — another supervisor or administrator must' => 'Tickets.toast.decideOwn',
+            'You raised this request, so you cannot approve or reject it — another supervisor or administrator must' => 'Tickets.toast.decideRaised',
+        ];
+
+        return isset($keys[$problem]) ? lang($keys[$problem]) : $problem;
     }
 
     public function show(string $code)
     {
         $t = $this->ticketScoped($code);
         if (! $t) {
-            $this->toast('Ticket not found — it may have been merged or deleted', 'warn');
+            $this->toast(lang('Tickets.toast.notFound'), 'warn');
 
             return redirect()->to('/app/tickets');
         }
@@ -367,6 +405,7 @@ class TicketsController extends BaseController
         return view('agent/ticket', $this->agentShared() + [
             'title' => $t['code'], 'nav' => 'tickets',
             'approval' => $approval, 'approvalHistory' => $approvalHistory, 'watchers' => $watchers,
+            'ccList' => TicketCc::forTicket((int) $t['id']),
             'timeEntries' => $timeEntries, 'links' => $links,
             'timeTotal' => array_sum(array_column($timeEntries, 'minutes')),
             // No Approve/Reject buttons for someone the decision would refuse
@@ -383,6 +422,9 @@ class TicketsController extends BaseController
             'problems' => $this->db->table('problems')->orderBy('code')->get()->getResultArray(),
             'hasChanges' => $hasChanges, 'changes' => $changes,
             'fieldValueMap' => $fieldValueMap,
+            // A reply held back by the send-time check (holdReply()): its text
+            // goes back into the composer.
+            'draft' => is_array($d = $this->session->getFlashdata('composer_draft')) ? $d : null,
             'fieldValues' => $this->db->query(
                 'SELECT f.label, v.value FROM ticket_field_values v JOIN ticket_fields f ON f.id = v.field_id WHERE v.ticket_id = ? ORDER BY f.id',
                 [(int) $t['id']]
@@ -398,9 +440,16 @@ class TicketsController extends BaseController
         }
         $body = trim((string) $this->request->getPost('body'));
         $kind = $this->request->getPost('kind') === 'note' ? 'note' : 'reply';
+
+        // Send-time check: hold a public reply back when someone else replied
+        // (or the status moved) after this agent loaded the page. Checked once
+        // here, before any upload is stored, and again under the row lock below.
+        if ($kind === 'reply' && ($stale = $this->replyStaleness($t)) !== null) {
+            return $this->holdReply($code, $stale, []);
+        }
         $atts = $this->storeUploads();
         if ($body === '' && ! $atts) {
-            $this->toast('Nothing to send yet', 'warn');
+            $this->toast(lang('Tickets.toast.nothingToSend'), 'warn');
 
             return redirect()->back();
         }
@@ -414,6 +463,13 @@ class TicketsController extends BaseController
         // read and the write share a transaction and a row lock.
         $this->db->transStart();
         $t = $this->lockTicket((int) $t['id']) ?? $t;
+        // Two agents pressing Send at the same moment: the second one to get
+        // the lock sees the first one's reply here.
+        if ($kind === 'reply' && ($stale = $this->replyStaleness($t)) !== null) {
+            $this->db->transComplete(); // nothing written yet
+
+            return $this->holdReply($code, $stale, $atts);
+        }
         $row = [
             'ticket_id' => $t['id'], 'kind' => $kind, 'user_id' => $this->me['id'],
             'body' => $body, 'attachments' => json_encode($atts), 'created_at' => $now,
@@ -436,8 +492,9 @@ class TicketsController extends BaseController
                 $upd['status'] = 'Open';
             }
         }
+        $heldOpen = false;
         if ($this->request->getPost('resolve_on_send') && $this->approvalBlocksStatus((int) $t['id'], 'Resolved')) {
-            $this->toast('Reply sent, but the ticket stays open: it is still waiting on an approval', 'warn');
+            $heldOpen = true;
         } elseif ($this->request->getPost('resolve_on_send')) {
             $upd['status'] = 'Resolved';
             $upd['resolved_at'] = $now;
@@ -456,9 +513,100 @@ class TicketsController extends BaseController
             $this->notify('Status → Resolved', $fresh);
         }
         $this->fireUpdated((int) $t['id']);
-        $this->toast($kind === 'reply' ? 'Reply sent to requester' : 'Private note saved');
+        if ($heldOpen) {
+            $this->toast(lang('Tickets.toast.replyHeldOpen'), 'warn');
+        } else {
+            $this->toast(lang($kind === 'reply' ? 'Tickets.toast.replySent' : 'Tickets.toast.noteSaved'));
+        }
 
         return redirect()->to('/app/tickets/' . $code);
+    }
+
+    /**
+     * What arrived since the composer was rendered (its seen_id / seen_status
+     * fields), or null when the reply can go out. Forms without seen_id are
+     * never held.
+     */
+    private function replyStaleness(array $t): ?array
+    {
+        $seenId = ReplyGuard::parseSeenId($this->request->getPost('seen_id'));
+        if ($seenId === null) {
+            return null;
+        }
+        $seenStatus = (string) $this->request->getPost('seen_status');
+        if (! isset(TH_STATUS[$seenStatus])) {
+            $seenStatus = null;
+        }
+        $since = $this->db->table('ticket_messages')->select('id, kind, user_id')
+            ->where('ticket_id', (int) $t['id'])->where('id >', $seenId)
+            ->get()->getResultArray();
+
+        return ReplyGuard::staleness($seenId, $seenStatus, (string) $t['status'], $since);
+    }
+
+    /**
+     * Back to the ticket without posting: warn, and hand the draft to the next
+     * page load (flashdata; the composer re-renders it). Uploads already
+     * stored for this attempt are removed, since the form cannot carry them back.
+     */
+    private function holdReply(string $code, array $stale, array $storedFiles)
+    {
+        foreach ($storedFiles as $f) {
+            $path = WRITEPATH . 'uploads/tickets/' . basename((string) ($f['f'] ?? ''));
+            if (($f['f'] ?? '') !== '' && is_file($path)) {
+                @unlink($path);
+            }
+        }
+        $files = array_filter(
+            $this->request->getFileMultiple('files') ?? [],
+            static fn ($file) => $file && $file->getError() !== UPLOAD_ERR_NO_FILE
+        );
+
+        if ($stale['type'] === 'reply' && $stale['user_id'] === (int) $this->me['id']) {
+            // Their own reply from another tab, or a double-clicked Send.
+            $msg = lang('Tickets.collision.repliedSelf');
+        } elseif ($stale['type'] === 'reply') {
+            $who = $stale['user_id'] ? ($this->userById($stale['user_id'])['name'] ?? '') : '';
+            $msg = $who !== ''
+                ? lang('Tickets.collision.replied', ['name' => ReplyGuard::firstName($who)])
+                : lang('Tickets.collision.repliedSomeone');
+        } else {
+            helper('i18n');
+            $msg = lang('Tickets.collision.status', ['status' => th_t('Common.status.' . $stale['status'], $stale['status'])]);
+        }
+        if ($files) {
+            $msg .= ' ' . lang('Tickets.collision.reattach');
+        }
+
+        $this->session->setFlashdata('composer_draft', [
+            'body'    => mb_substr((string) $this->request->getPost('body'), 0, 65000),
+            'resolve' => (bool) $this->request->getPost('resolve_on_send'),
+            'why'     => $msg,
+        ]);
+        $this->toast($msg, 'warn');
+
+        return redirect()->to('/app/tickets/' . $code);
+    }
+
+    /**
+     * GET app/tickets/{code}/presence?typing=0|1 — polled by presence.js while
+     * the ticket is open and the tab visible. Records this agent as viewing
+     * (or typing) and lists the other agents on the ticket. GET on purpose: a
+     * background POST would rotate the CSRF token under the page's forms.
+     */
+    public function presence(string $code)
+    {
+        $this->response->setHeader('Cache-Control', 'no-store, max-age=0');
+        $t = $this->ticketByCode($code);
+        // Same visibility rule as the ticket page, without ticketScoped()'s
+        // toast: a flash message set by a background poll would surface on
+        // whatever page the agent opens next.
+        if (! $t || ! $this->canSeeTicket($t)) {
+            return $this->response->setStatusCode(404)->setJSON(['error' => 'not_found']);
+        }
+        $others = ReplyGuard::record((int) $t['id'], $this->me, $this->request->getGet('typing') === '1');
+
+        return $this->response->setJSON(['others' => $others, 'ttl' => ReplyGuard::TTL]);
     }
 
     /**
@@ -508,7 +656,7 @@ class TicketsController extends BaseController
             case 'agent':
                 $agentId = $value !== '' ? (int) $value : null;
                 if (! $this->canAssignTo($agentId)) {
-                    return $fail('You cannot assign this ticket to that person');
+                    return $fail(lang('Tickets.toast.cannotAssignThis'));
                 }
                 $upd['agent_id'] = $agentId;
                 $notes[] = $agentId ? 'Assigned to ' . ($this->userById($agentId)['name'] ?? '?') : 'Unassigned';
@@ -524,7 +672,7 @@ class TicketsController extends BaseController
             case 'group':
                 $groupId = (int) $value;
                 if (! $this->canUseGroup($groupId, $t)) {
-                    return $fail('You cannot move this ticket into that group');
+                    return $fail(lang('Tickets.toast.cannotMoveThis'));
                 }
                 $upd['group_id'] = $groupId;
                 $g = $this->db->table('groups')->where('id', $groupId)->get()->getRowArray();
@@ -533,13 +681,13 @@ class TicketsController extends BaseController
 
             case 'status':
                 if (! isset(TH_STATUS[$value])) {
-                    return $fail('That is not a valid status');
+                    return $fail(lang('Tickets.toast.invalid.status'));
                 }
                 if ($this->approvalBlocksStatus((int) $t['id'], $value)) {
-                    return $fail('This request is still waiting on an approval — approve or reject it first');
+                    return $fail(lang('Tickets.toast.awaitingApproval'));
                 }
                 if ($this->rejectedBlocksStatus($t, $value)) {
-                    return $fail('This request was rejected, so it stays closed — raise a new request instead');
+                    return $fail(lang('Tickets.toast.rejectedStaysClosed'));
                 }
                 $upd['status'] = $value;
                 $upd += $this->resolvedAtFor($t, $value, $now);
@@ -557,10 +705,10 @@ class TicketsController extends BaseController
                 $allowed = match ($field) {
                     'priority' => array_keys(TH_PRIORITY),
                     'type'     => ['Incident', 'Service request'],
-                    default    => TH_CATEGORIES,
+                    default    => array_merge(th_categories(), [(string) $t['category']]), // active ones, plus keeping the current (maybe deactivated) one
                 };
                 if (! in_array($value, $allowed, true)) {
-                    return $fail('That is not a valid ' . $field);
+                    return $fail(lang('Tickets.toast.invalid.' . $field));
                 }
                 $upd[$field] = $value;
                 $notes[] = ucfirst($field) . ' set to ' . $value;
@@ -568,7 +716,7 @@ class TicketsController extends BaseController
 
             case 'subject':
                 if (trim($value) === '') {
-                    return $fail('The subject cannot be empty');
+                    return $fail(lang('Tickets.toast.subjectEmpty'));
                 }
                 $upd['subject'] = mb_substr(trim($value), 0, 250);
                 $notes[] = 'Subject edited';
@@ -579,7 +727,7 @@ class TicketsController extends BaseController
                 if ($value !== '') {
                     $p = $this->db->table('problems')->where('id', (int) $value)->get()->getRowArray();
                     if (! $p) {
-                        return $fail('That problem no longer exists');
+                        return $fail(lang('Tickets.toast.problemGone'));
                     }
                     $notes[] = 'Linked to problem ' . $p['code'];
                 } else {
@@ -589,13 +737,13 @@ class TicketsController extends BaseController
 
             case 'change':
                 if (! $this->db->fieldExists('change_id', 'tickets')) {
-                    return $fail('Change linkage is not available yet');
+                    return $fail(lang('Tickets.toast.changeUnavailable'));
                 }
                 $upd['change_id'] = $value !== '' ? (int) $value : null;
                 if ($value !== '') {
                     $c = $this->db->table('changes')->where('id', (int) $value)->get()->getRowArray();
                     if (! $c) {
-                        return $fail('That change no longer exists');
+                        return $fail(lang('Tickets.toast.changeGone'));
                     }
                     $notes[] = 'Linked to change ' . $c['code'];
                 } else {
@@ -619,7 +767,7 @@ class TicketsController extends BaseController
             $fn();
         }
         $this->fireUpdated((int) $t['id']);
-        $this->toast('Ticket updated');
+        $this->toast(lang('Tickets.toast.updated'));
 
         return $back;
     }
@@ -634,7 +782,7 @@ class TicketsController extends BaseController
         $this->saveCustomFields((int) $t['id'], 'agents', true);
         $this->addSystemNote((int) $t['id'], 'Details updated by ' . $this->me['name']);
         $this->fireUpdated((int) $t['id']);
-        $this->toast('Details saved');
+        $this->toast(lang('Tickets.toast.detailsSaved'));
 
         return redirect()->to('/app/tickets/' . $code);
     }
@@ -643,7 +791,7 @@ class TicketsController extends BaseController
     {
         $t = $this->ticketScoped($code);
         if ($t && $this->approvalBlocksStatus((int) $t['id'], 'Resolved')) {
-            $this->toast('This request is still waiting on an approval — approve or reject it first', 'warn');
+            $this->toast(lang('Tickets.toast.awaitingApproval'), 'warn');
 
             return redirect()->to('/app/tickets/' . $t['code']);
         }
@@ -657,7 +805,7 @@ class TicketsController extends BaseController
             $this->db->transComplete();
             $this->notify('Status → Resolved', array_merge($t, ['status' => 'Resolved']));
             $this->fireUpdated((int) $t['id']);
-            $this->toast($code . ' resolved');
+            $this->toast(lang('Tickets.toast.resolved', ['code' => $t['code']]));
         }
 
         return redirect()->back();
@@ -667,7 +815,7 @@ class TicketsController extends BaseController
     {
         $t = $this->ticketScoped($code);
         if ($t && $this->rejectedBlocksStatus($t, 'Open')) {
-            $this->toast('This request was rejected, so it stays closed — raise a new request instead', 'warn');
+            $this->toast(lang('Tickets.toast.rejectedStaysClosed'), 'warn');
 
             return redirect()->back();
         }
@@ -678,7 +826,7 @@ class TicketsController extends BaseController
             $this->addSystemNote((int) $t['id'], 'Ticket reopened');
             $this->db->transComplete();
             $this->fireUpdated((int) $t['id']);
-            $this->toast($code . ' reopened');
+            $this->toast(lang('Tickets.toast.reopened', ['code' => $t['code']]));
         }
 
         return redirect()->back();
@@ -695,7 +843,7 @@ class TicketsController extends BaseController
             // Email + bell for the group's supervisors and the assignee, then the
             // "updated" automation event.
             TicketIntake::notifyEscalation(array_merge($t, $upd), (int) $this->me['id'], 'Escalated by ' . $this->me['name']);
-            $this->toast('Escalated — supervisors and the assignee notified', 'warn');
+            $this->toast(lang('Tickets.toast.escalated'), 'warn');
         }
 
         return redirect()->back();
@@ -706,7 +854,7 @@ class TicketsController extends BaseController
         $t = $this->ticketScoped($code);
         if ($t) {
             $this->deleteTicketRows([(int) $t['id']]);
-            $this->toast($code . ' deleted', 'bad');
+            $this->toast(lang('Tickets.toast.deleted', ['code' => $t['code']]), 'bad');
         }
 
         return redirect()->to('/app/tickets');
@@ -723,7 +871,7 @@ class TicketsController extends BaseController
         $codes = array_column($this->db->table('tickets')->whereIn('id', $ids)->get()->getResultArray(), 'code');
         \App\Libraries\Audit::log('ticket.deleted', implode(', ', $codes));
 
-        foreach (['ticket_messages', 'ticket_tasks', 'ticket_assets', 'ticket_field_values', 'ticket_watchers', 'ticket_time_entries', 'ticket_approvals', 'notifications'] as $table) {
+        foreach (['ticket_messages', 'ticket_tasks', 'ticket_assets', 'ticket_field_values', 'ticket_watchers', 'ticket_cc', 'ticket_time_entries', 'ticket_approvals', 'notifications'] as $table) {
             try {
                 $this->db->table($table)->whereIn('ticket_id', $ids)->delete();
             } catch (\Throwable $e) {
@@ -774,6 +922,12 @@ class TicketsController extends BaseController
             );
         }
         $this->db->table('ticket_watchers')->where('ticket_id', $srcId)->delete();
+
+        // Cc list: the same rule as watchers (and the target's limit still holds).
+        if (! $crossRequester) {
+            TicketCc::store($tgtId, TicketCc::emails($srcId));
+        }
+        $this->db->table('ticket_cc')->where('ticket_id', $srcId)->delete();
 
         // Links: anything between the pair vanishes; the rest are re-pointed,
         // skipping ones that would duplicate an existing link to the target.
@@ -841,14 +995,14 @@ class TicketsController extends BaseController
 
             if ((int) $t['requester_id'] === (int) $src['requester_id']) {
                 $score += 45;
-                $reasons[] = 'same requester';
+                $reasons[] = lang('Tickets.mergeWhy.sameRequester');
             }
             // One shared word is weak; the reason is only worth showing at two or more.
             $overlap = array_values(array_intersect($srcWords, $words($t['subject'] . ' ' . ($descs[(int) $t['id']] ?? ''))));
             if ($overlap) {
                 $score += min(40, 5 + (count($overlap) - 1) * 12);
                 if (count($overlap) >= 2) {
-                    $reasons[] = 'shared: ' . implode(', ', array_slice($overlap, 0, 3));
+                    $reasons[] = lang('Tickets.mergeWhy.shared', [implode(', ', array_slice($overlap, 0, 3))]);
                 }
             }
             if ($t['category'] === $src['category']) {
@@ -857,7 +1011,8 @@ class TicketsController extends BaseController
             $tagOverlap = array_intersect($srcTags, json_decode($t['tags'] ?? '[]', true) ?: []);
             if ($tagOverlap) {
                 $score += 10;
-                $reasons[] = 'tag ' . implode(', ', array_slice($tagOverlap, 0, 2));
+                $shownTags = array_slice(array_values($tagOverlap), 0, 2);
+                $reasons[] = lang('Tickets.mergeWhy.tags', ['n' => count($shownTags), 'list' => implode(', ', $shownTags)]);
             }
             if ((int) $t['group_id'] === (int) $src['group_id']) {
                 $score += 5;
@@ -890,7 +1045,7 @@ class TicketsController extends BaseController
         $src = $this->ticketScoped($code);
         $tgt = $this->ticketScoped((string) $this->request->getPost('target'));
         if (! $src || ! $tgt || $src['id'] === $tgt['id']) {
-            $this->toast('Pick a ticket to merge into', 'warn');
+            $this->toast(lang('Tickets.toast.pickMergeTarget'), 'warn');
 
             return redirect()->back();
         }
@@ -900,9 +1055,7 @@ class TicketsController extends BaseController
         $this->addSystemNote((int) $tgt['id'], $src['code'] . ' merged into this ticket by ' . $this->me['name']
             . ($cross ? ' — it had a different requester, so its messages were added as internal notes' : ''));
         $this->db->transComplete();
-        $this->toast($cross
-            ? $src['code'] . ' merged into ' . $tgt['code'] . '. Different requesters, so its messages were added as internal notes and its watchers were not copied.'
-            : $src['code'] . ' merged into ' . $tgt['code']);
+        $this->toast(lang($cross ? 'Tickets.toast.mergedCross' : 'Tickets.toast.merged', ['src' => $src['code'], 'tgt' => $tgt['code']]));
 
         return redirect()->to('/app/tickets/' . $tgt['code']);
     }
@@ -938,13 +1091,13 @@ class TicketsController extends BaseController
             return redirect()->to('/app/tickets');
         }
         if (! in_array($this->me['role'] ?? '', ['Administrator', 'Supervisor'], true)) {
-            $this->toast('Only supervisors and administrators can decide approvals', 'warn');
+            $this->toast(lang('Tickets.toast.decideRole'), 'warn');
 
             return redirect()->to('/app/tickets/' . $code);
         }
         $ap = $this->pendingApproval((int) $t['id']);
         if (! $ap) {
-            $this->toast('There is nothing awaiting approval on this ticket', 'warn');
+            $this->toast(lang('Tickets.toast.nothingAwaiting'), 'warn');
 
             return redirect()->to('/app/tickets/' . $code);
         }
@@ -952,7 +1105,7 @@ class TicketsController extends BaseController
         // them or that they raised on someone else's behalf.
         if ($problem = \App\Libraries\Approvals::decisionProblem($this->me, $t, $ap)) {
             \App\Libraries\Audit::log('approval.self_decision_refused', $t['code']);
-            $this->toast($problem, 'warn');
+            $this->toast(self::approvalProblemText($problem), 'warn');
 
             return redirect()->to('/app/tickets/' . $code);
         }
@@ -1004,7 +1157,7 @@ class TicketsController extends BaseController
             $this->notifyUsers([(int) $t['agent_id']], 'approval', $t['code'] . ' ' . strtolower($decision) . ' by ' . $this->me['name'], site_url('app/tickets/' . $t['code']), (int) $t['id'], $t['subject']);
         }
         $this->fireUpdated((int) $t['id']);
-        $this->toast($code . ' ' . strtolower($decision) . ' — requester emailed');
+        $this->toast(lang($decision === 'Approved' ? 'Tickets.toast.approved' : 'Tickets.toast.rejected', ['code' => $t['code']]));
 
         return redirect()->to('/app/tickets/' . $code);
     }
@@ -1016,7 +1169,7 @@ class TicketsController extends BaseController
             $this->db->table('tickets')->where('id', $t['id'])->update(['agent_id' => $this->me['id'], 'updated_at' => date('Y-m-d H:i:s')]);
             $this->addSystemNote((int) $t['id'], 'Assigned to ' . $this->me['name']);
             $this->fireUpdated((int) $t['id']);
-            $this->toast($code . ' is yours');
+            $this->toast(lang('Tickets.toast.claimed', ['code' => $t['code']]));
         }
 
         return redirect()->back();
@@ -1031,12 +1184,12 @@ class TicketsController extends BaseController
         }
         $u = $this->db->table('users')->where('id', $userId)->where('active', 1)->get()->getRowArray();
         if (! $u) {
-            $this->toast('That person is not available', 'warn');
+            $this->toast(lang('Tickets.toast.personUnavailable'), 'warn');
 
             return redirect()->to('/app/tickets/' . $code);
         }
         if ((int) $t['requester_id'] === $userId) {
-            $this->toast($u['name'] . ' is the requester and already gets every update', 'warn');
+            $this->toast(lang('Tickets.toast.watcherIsRequester', ['name' => $u['name']]), 'warn');
 
             return redirect()->to('/app/tickets/' . $code);
         }
@@ -1047,9 +1200,9 @@ class TicketsController extends BaseController
                 'added_by' => (int) $this->me['id'], 'created_at' => date('Y-m-d H:i:s'),
             ]);
             $this->addSystemNote((int) $t['id'], $u['name'] . ' added as a watcher by ' . $this->me['name']);
-            $this->toast($u['name'] . ' will be copied on updates');
+            $this->toast(lang('Tickets.toast.watcherAdded', ['name' => $u['name']]));
         } catch (\Throwable $e) {
-            $this->toast($u['name'] . ' is already watching this ticket', 'warn');
+            $this->toast(lang('Tickets.toast.watcherExists', ['name' => $u['name']]), 'warn');
         }
 
         return redirect()->to('/app/tickets/' . $code);
@@ -1063,7 +1216,70 @@ class TicketsController extends BaseController
             if ($this->db->affectedRows()) {
                 $this->addSystemNote((int) $t['id'], ($this->userById($userId)['name'] ?? 'A watcher') . ' removed as a watcher by ' . $this->me['name']);
             }
-            $this->toast('Watcher removed');
+            $this->toast(lang('Tickets.toast.watcherRemoved'));
+        }
+
+        return redirect()->to('/app/tickets/' . $code);
+    }
+
+    /**
+     * Add one or more addresses (comma, semicolon or space separated) to the
+     * ticket's Cc list. Agents only (agentAuth) and only on tickets they can
+     * see; every address is checked (TicketCc::refusal) and the first refusal
+     * is said, while the valid ones are still added.
+     */
+    public function addCc(string $code)
+    {
+        $t = $this->ticketScoped($code);
+        if (! $t) {
+            return redirect()->to('/app/tickets');
+        }
+        $raw   = mb_substr((string) $this->request->getPost('email'), 0, 2000);
+        $parts = preg_split('/[\s,;]+/', trim($raw), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        if (! $parts) {
+            $this->toast(lang('Tickets.toast.ccEmpty'), 'warn');
+
+            return redirect()->to('/app/tickets/' . $code);
+        }
+        $current = TicketCc::emails((int) $t['id']);
+        $added   = [];
+        $problem = null;
+        foreach (array_slice($parts, 0, TicketCc::MAX + 5) as $p) {
+            if ($why = TicketCc::refusal($p, $t, $current)) {
+                $problem ??= $why;
+
+                continue;
+            }
+            foreach (TicketCc::store((int) $t['id'], [$p], (int) $this->me['id']) as $e) {
+                $added[]   = $e;
+                $current[] = $e;
+            }
+        }
+        if ($added) {
+            $this->addSystemNote((int) $t['id'], implode(', ', $added) . ' added to Cc by ' . $this->me['name']);
+            \App\Libraries\Audit::log('ticket.cc_added', $t['code'] . ' — ' . implode(', ', $added));
+        }
+        if ($problem !== null) {
+            $this->toast($added ? lang('Tickets.toast.ccPartial', ['list' => implode(', ', $added), 'problem' => $problem]) : $problem, 'warn');
+        } else {
+            $this->toast(count($added) === 1 ? lang('Tickets.toast.ccAddedOne', [$added[0]]) : lang('Tickets.toast.ccAddedMany', [count($added)]));
+        }
+
+        return redirect()->to('/app/tickets/' . $code);
+    }
+
+    /** Take an address off the Cc list (address in the POST body, not the URL). */
+    public function removeCc(string $code)
+    {
+        $t = $this->ticketScoped($code);
+        if (! $t) {
+            return redirect()->to('/app/tickets');
+        }
+        $email = mb_strtolower(trim((string) $this->request->getPost('email')), 'UTF-8');
+        if ($email !== '' && TicketCc::remove((int) $t['id'], $email)) {
+            $this->addSystemNote((int) $t['id'], $email . ' removed from Cc by ' . $this->me['name']);
+            \App\Libraries\Audit::log('ticket.cc_removed', $t['code'] . ' — ' . $email);
+            $this->toast(lang('Tickets.toast.ccRemoved', [$email]));
         }
 
         return redirect()->to('/app/tickets/' . $code);
@@ -1081,7 +1297,7 @@ class TicketsController extends BaseController
         }
         $minutes = th_parse_minutes((string) $this->request->getPost('spent'));
         if ($minutes < 1) {
-            $this->toast('Enter time like 45m, 1h30 or 90', 'warn');
+            $this->toast(lang('Tickets.toast.timeFormat'), 'warn');
 
             return redirect()->to('/app/tickets/' . $code);
         }
@@ -1100,7 +1316,7 @@ class TicketsController extends BaseController
             'created_at' => date('Y-m-d H:i:s'),
         ]);
         $this->addSystemNote((int) $t['id'], $this->me['name'] . ' logged ' . th_minutes($minutes) . ($note ? ' — ' . $note : ''));
-        $this->toast(th_minutes($minutes) . ' logged on ' . $code);
+        $this->toast(lang('Tickets.toast.timeLogged', ['time' => th_minutes($minutes), 'code' => $t['code']]));
 
         return redirect()->to('/app/tickets/' . $code);
     }
@@ -1116,7 +1332,8 @@ class TicketsController extends BaseController
                 $q->where('user_id', (int) $this->me['id']);
             }
             $q->delete();
-            $this->toast($this->db->affectedRows() ? 'Time entry removed' : 'That entry is not yours to remove', $this->db->affectedRows() ? 'ok' : 'warn');
+            $ok = $this->db->affectedRows() > 0;
+            $this->toast(lang($ok ? 'Tickets.toast.timeRemoved' : 'Tickets.toast.timeNotYours'), $ok ? 'ok' : 'warn');
         }
 
         return redirect()->to('/app/tickets/' . $code);
@@ -1165,12 +1382,12 @@ class TicketsController extends BaseController
         $kind  = in_array($kind, ['related', 'duplicate', 'blocks'], true) ? $kind : 'related';
 
         if (! $other || (int) $other['id'] === (int) $t['id']) {
-            $this->toast('Pick a different ticket to link to', 'warn');
+            $this->toast(lang('Tickets.toast.linkPickOther'), 'warn');
 
             return redirect()->to('/app/tickets/' . $code);
         }
         if (! $this->canSeeTicket($other)) {
-            $this->toast('That ticket belongs to another team', 'warn');
+            $this->toast(lang('Tickets.toast.otherTeam'), 'warn');
 
             return redirect()->to('/app/tickets/' . $code);
         }
@@ -1181,7 +1398,7 @@ class TicketsController extends BaseController
             ->orGroupStart()->where('from_id', $other['id'])->where('to_id', $t['id'])->groupEnd()
             ->countAllResults();
         if ($exists) {
-            $this->toast($other['code'] . ' is already linked', 'warn');
+            $this->toast(lang('Tickets.toast.linkExists', [$other['code']]), 'warn');
 
             return redirect()->to('/app/tickets/' . $code);
         }
@@ -1192,7 +1409,7 @@ class TicketsController extends BaseController
         ]);
         $this->addSystemNote((int) $t['id'], 'Linked as ' . $kind . ' to ' . $other['code'] . ' by ' . $this->me['name']);
         $this->addSystemNote((int) $other['id'], 'Linked from ' . $t['code'] . ' (' . $kind . ') by ' . $this->me['name']);
-        $this->toast('Linked to ' . $other['code']);
+        $this->toast(lang('Tickets.toast.linked', [$other['code']]));
 
         return redirect()->to('/app/tickets/' . $code);
     }
@@ -1213,7 +1430,7 @@ class TicketsController extends BaseController
                     $this->addSystemNote($otherId, 'Link to ' . $t['code'] . ' removed by ' . $this->me['name']);
                 }
             }
-            $this->toast('Link removed');
+            $this->toast(lang('Tickets.toast.linkRemoved'));
         }
 
         return redirect()->to('/app/tickets/' . $code);
@@ -1234,9 +1451,9 @@ class TicketsController extends BaseController
             if ($ownerId) {
                 $this->notifyUsers([$ownerId], 'task', 'Task on ' . $t['code'] . ': ' . $title, site_url('app/tickets/' . $t['code']), (int) $t['id'], $t['subject']);
             }
-            $this->toast('Task added');
+            $this->toast(lang('Tickets.toast.taskAdded'));
         } elseif ($t) {
-            $this->toast('Give the task a name', 'warn');
+            $this->toast(lang('Tickets.toast.taskNameMissing'), 'warn');
         }
 
         return redirect()->to('/app/tickets/' . $code);
@@ -1265,7 +1482,7 @@ class TicketsController extends BaseController
             if ($task) {
                 $this->db->table('ticket_tasks')->where('id', $taskId)->delete();
                 $this->addSystemNote((int) $t['id'], 'Task removed: ' . $task['title']);
-                $this->toast('Task removed');
+                $this->toast(lang('Tickets.toast.taskRemoved'));
             }
         }
 
@@ -1290,7 +1507,7 @@ class TicketsController extends BaseController
                 $this->addSystemNote((int) $t['id'], 'Tag "' . $tag . '" added by ' . $this->me['name']);
                 $this->fireUpdated((int) $t['id']);
             }
-            $this->toast('Tag added');
+            $this->toast(lang('Tickets.toast.tagAdded'));
         }
 
         return redirect()->to('/app/tickets/' . $code);
@@ -1307,9 +1524,9 @@ class TicketsController extends BaseController
                 $this->db->table('tickets')->where('id', $t['id'])->update(['tags' => json_encode($kept), 'updated_at' => date('Y-m-d H:i:s')]);
                 $this->addSystemNote((int) $t['id'], 'Tag "' . $tag . '" removed by ' . $this->me['name']);
                 $this->fireUpdated((int) $t['id']);
-                $this->toast('Tag removed');
+                $this->toast(lang('Tickets.toast.tagRemoved'));
             } else {
-                $this->toast('That tag was not on the ticket', 'warn');
+                $this->toast(lang('Tickets.toast.tagMissing'), 'warn');
             }
         }
 
@@ -1327,7 +1544,7 @@ class TicketsController extends BaseController
                 $this->db->table('ticket_assets')->insert(['ticket_id' => $t['id'], 'asset_id' => $assetId]);
                 $this->addSystemNote((int) $t['id'], 'Asset linked: ' . $asset['name'] . ' (' . $asset['tag'] . ') by ' . $this->me['name']);
             }
-            $this->toast($asset ? 'Asset linked' : 'That asset no longer exists', $asset ? 'ok' : 'warn');
+            $this->toast(lang($asset ? 'Tickets.toast.assetLinked' : 'Tickets.toast.assetGone'), $asset ? 'ok' : 'warn');
         }
 
         return redirect()->to('/app/tickets/' . $code);
@@ -1344,7 +1561,7 @@ class TicketsController extends BaseController
             $ids  = array_map(static fn ($t) => (int) $t['id'], $rows);
         }
         if (! $ids) {
-            $this->toast('Nothing selected', 'warn');
+            $this->toast(lang('Tickets.toast.nothingSelected'), 'warn');
 
             return redirect()->back();
         }
@@ -1354,7 +1571,7 @@ class TicketsController extends BaseController
             case 'assign':
                 $agentId = $value !== '' ? (int) $value : null;
                 if (! $this->canAssignTo($agentId)) {
-                    $this->toast('You cannot assign tickets to that person', 'warn');
+                    $this->toast(lang('Tickets.toast.cannotAssignTickets'), 'warn');
                     break;
                 }
                 $this->db->transStart();
@@ -1372,13 +1589,13 @@ class TicketsController extends BaseController
                     }
                 }
                 $this->fireUpdated($ids);
-                $this->toast(count($ids) . ' tickets updated');
+                $this->toast(lang('Tickets.toast.bulkUpdated', [count($ids)]));
                 break;
 
             case 'group':
                 $groupId = (int) $value;
                 if (! $this->canUseGroup($groupId)) {
-                    $this->toast('You cannot move tickets into that group', 'warn');
+                    $this->toast(lang('Tickets.toast.cannotMoveTickets'), 'warn');
                     break;
                 }
                 $g = $this->db->table('groups')->where('id', $groupId)->get()->getRowArray();
@@ -1389,12 +1606,12 @@ class TicketsController extends BaseController
                 }
                 $this->db->transComplete();
                 $this->fireUpdated($ids);
-                $this->toast(count($ids) . ' tickets moved to ' . ($g['name'] ?? '?'));
+                $this->toast(lang('Tickets.toast.bulkMoved', ['n' => count($ids), 'group' => $g['name'] ?? '?']));
                 break;
 
             case 'status':
                 if (! isset(TH_STATUS[$value])) {
-                    $this->toast('That is not a valid status', 'warn');
+                    $this->toast(lang('Tickets.toast.invalid.status'), 'warn');
                     break;
                 }
                 $this->db->transStart();
@@ -1422,13 +1639,14 @@ class TicketsController extends BaseController
                     $this->notify('Status → Resolved', $row);
                 }
                 $this->fireUpdated($ids);
-                $this->toast((count($ids) - $heldBack) . ' tickets updated'
-                    . ($heldBack ? ' — ' . $heldBack . ' left as they were: still waiting on an approval' : ''), $heldBack ? 'warn' : 'ok');
+                $this->toast($heldBack
+                    ? lang('Tickets.toast.bulkUpdatedHeld', ['n' => count($ids) - $heldBack, 'held' => $heldBack])
+                    : lang('Tickets.toast.bulkUpdated', [count($ids)]), $heldBack ? 'warn' : 'ok');
                 break;
 
             case 'priority':
                 if (! isset(TH_PRIORITY[$value])) {
-                    $this->toast('That is not a valid priority', 'warn');
+                    $this->toast(lang('Tickets.toast.invalid.priority'), 'warn');
                     break;
                 }
                 $this->db->transStart();
@@ -1438,18 +1656,18 @@ class TicketsController extends BaseController
                 }
                 $this->db->transComplete();
                 $this->fireUpdated($ids);
-                $this->toast(count($ids) . ' tickets updated');
+                $this->toast(lang('Tickets.toast.bulkUpdated', [count($ids)]));
                 break;
 
             case 'merge':
                 if (count($ids) < 2) {
-                    $this->toast('Select at least two tickets to merge', 'warn');
+                    $this->toast(lang('Tickets.toast.mergeNeedTwo'), 'warn');
                     break;
                 }
                 $targetId = array_shift($ids);
                 $target   = $this->db->table('tickets')->where('id', $targetId)->get()->getRowArray();
                 if (! $target) {
-                    $this->toast('The target ticket no longer exists', 'warn');
+                    $this->toast(lang('Tickets.toast.mergeTargetGone'), 'warn');
                     break;
                 }
                 // Read the codes while the rows still exist — the audit line is
@@ -1463,15 +1681,15 @@ class TicketsController extends BaseController
                 \App\Libraries\Audit::log('ticket.merged', implode(', ', $mergedCodes) . ' → ' . $target['code']);
                 $this->addSystemNote((int) $targetId, 'Merged ' . implode(', ', $mergedCodes) . ' into this ticket by ' . $this->me['name']);
                 $this->db->transComplete();
-                $this->toast('Merged into ' . $target['code'] . ($cross
-                    ? '. ' . $cross . ' had a different requester, so their messages were added as internal notes.'
-                    : ''));
+                $this->toast($cross
+                    ? lang('Tickets.toast.bulkMergedCross', ['code' => $target['code'], 'n' => $cross])
+                    : lang('Tickets.toast.bulkMerged', ['code' => $target['code']]));
 
                 return redirect()->to('/app/tickets/' . $target['code']);
 
             case 'delete':
                 $this->deleteTicketRows($ids);
-                $this->toast(count($ids) . ' tickets deleted', 'bad');
+                $this->toast(lang('Tickets.toast.bulkDeleted', [count($ids)]), 'bad');
                 break;
         }
 
@@ -1491,7 +1709,7 @@ class TicketsController extends BaseController
     {
         $t = $this->ticketByCode($code);
         if (! $t || ! $this->canSeeTicket($t)) {
-            return $this->editorJson(['error' => 'Ticket not found'], 404);
+            return $this->editorJson(['error' => lang('Tickets.error.notFound')], 404);
         }
         [$name, $err] = $this->storeInlineImage($t);
         if ($err) {
@@ -1520,12 +1738,12 @@ class TicketsController extends BaseController
         $title = trim((string) $this->request->getPost('title'));
         $body  = trim((string) $this->request->getPost('body'));
         if ($title === '' || $body === '') {
-            $this->toast('A response needs a title and a body', 'warn');
+            $this->toast(lang('Tickets.toast.cannedMissing'), 'warn');
 
             return redirect()->back();
         }
         if (! $this->db->fieldExists('scope', 'canned_responses')) {
-            $this->toast('Personal responses need the latest migration', 'warn');
+            $this->toast(lang('Tickets.toast.cannedMigration'), 'warn');
 
             return redirect()->back();
         }
@@ -1538,7 +1756,7 @@ class TicketsController extends BaseController
             'shortcut' => $shortcut ? mb_substr($shortcut, 0, 40) : null,
             'created_at' => $now, 'updated_at' => $now,
         ]);
-        $this->toast('Saved to your responses');
+        $this->toast(lang('Tickets.toast.cannedSaved'));
 
         return redirect()->back();
     }
@@ -1548,7 +1766,8 @@ class TicketsController extends BaseController
     {
         if ($this->db->fieldExists('scope', 'canned_responses')) {
             $this->db->table('canned_responses')->where('id', $id)->where('scope', 'personal')->where('owner_id', (int) $this->me['id'])->delete();
-            $this->toast($this->db->affectedRows() ? 'Response removed' : 'That response is not yours to remove', $this->db->affectedRows() ? 'ok' : 'warn');
+            $ok = $this->db->affectedRows() > 0;
+            $this->toast(lang($ok ? 'Tickets.toast.cannedRemoved' : 'Tickets.toast.cannedNotYours'), $ok ? 'ok' : 'warn');
         }
 
         return redirect()->back();
@@ -1562,12 +1781,12 @@ class TicketsController extends BaseController
             return redirect()->to('/app/tickets');
         }
         if (! in_array($this->me['role'] ?? '', ['Administrator', 'Supervisor'], true)) {
-            $this->toast('Only supervisors and administrators can save templates', 'warn');
+            $this->toast(lang('Tickets.toast.templateRole'), 'warn');
 
             return redirect()->to('/app/tickets/' . $code);
         }
         if (! $this->db->tableExists('ticket_templates')) {
-            $this->toast('Templates need the latest migration', 'warn');
+            $this->toast(lang('Tickets.toast.templateMigration'), 'warn');
 
             return redirect()->to('/app/tickets/' . $code);
         }
@@ -1583,7 +1802,7 @@ class TicketsController extends BaseController
             'created_by' => (int) $this->me['id'], 'created_at' => $now, 'updated_at' => $now,
         ]);
         \App\Libraries\Audit::log('template.created', $name . ' (from ' . $code . ')');
-        $this->toast('Template "' . $name . '" saved — it is now in the New ticket form');
+        $this->toast(lang('Tickets.toast.templateSaved', ['name' => $name]));
 
         return redirect()->to('/app/tickets/' . $code);
     }

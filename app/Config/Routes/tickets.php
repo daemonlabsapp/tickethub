@@ -17,8 +17,17 @@ $routes->group('app', ['filter' => 'agentAuth'], static function ($routes) {
     $routes->post('tickets/preview', 'TicketsController::preview');
     $routes->post('tickets/(:segment)/inline-image', 'TicketsController::inlineImage/$1');
 
+    // "Someone else is replying": presence poll from the ticket page. GET only,
+    // so polling never rotates the CSRF token the page's forms carry.
+    $routes->get('tickets/(:segment)/presence', 'TicketsController::presence/$1');
+
     // "Save as template" from a ticket page (Supervisor+).
     $routes->post('tickets/(:segment)/save-template', 'TicketsController::saveAsTemplate/$1');
+
+    // Cc list (external addresses copied on the requester's emails). The
+    // address to remove travels in the POST body, never the URL.
+    $routes->post('tickets/(:segment)/cc', 'TicketsController::addCc/$1');
+    $routes->post('tickets/(:segment)/cc/remove', 'TicketsController::removeCc/$1');
 });
 
 // Admin: canned responses (global/group) and ticket templates + recurring.

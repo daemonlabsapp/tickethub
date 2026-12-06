@@ -2,7 +2,7 @@
 
 /** Admin → Data retention tab. */
 return [
-    'label' => 'Data retention',
+    'label' => lang('Admin.data.label'),
     'icon'  => 'trash',
     'order' => 135,
     'data'  => static function ($request, $me): array {

@@ -79,11 +79,28 @@ class AutomationEngine
                 } catch (\Throwable $e) {
                     // A concurrent pass got here first; the unique key did its job.
                 }
+                try {
+                    $this->dispatchWebhooks('Time is reached', (int) $t['id'], $this->watchesSla($rule) ? ['ticket.sla_warning'] : []);
+                } catch (\Throwable $e) {
+                    log_message('error', 'Webhook dispatch failed: {msg}', ['msg' => $e->getMessage()]);
+                }
                 $out[] = $t['code'] . ' — "' . $rule['name'] . '": ' . $summary;
             }
         }
 
         return $out;
+    }
+
+    /** Is this time rule an SLA warning, i.e. does it test "% of SLA used"? */
+    private function watchesSla(array $rule): bool
+    {
+        foreach (json_decode($rule['conditions'] ?? '[]', true) ?: [] as $c) {
+            if (($c['field'] ?? '') === 'sla_pct') {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -144,7 +161,7 @@ class AutomationEngine
      * escalated) is derived from the ticket row and the newest message written
      * in the last few seconds, so subscribers can listen for just that.
      */
-    private function dispatchWebhooks(string $trigger, int $ticketId): void
+    private function dispatchWebhooks(string $trigger, int $ticketId, array $also = []): void
     {
         $t = $this->db->table('tickets')->where('id', $ticketId)->get()->getRowArray();
         if (! $t) {
@@ -153,8 +170,13 @@ class AutomationEngine
         $base    = Webhooks::normalize($trigger);
         $payload = ['ticket' => Webhooks::ticketPayload($t)];
         Webhooks::dispatch($base, $payload);
+        foreach ($also as $event) {
+            Webhooks::dispatch($event, $payload);
+        }
 
-        if ($base !== 'ticket.updated') {
+        // A time rule's actions (auto-close, escalate, assign) are reported the
+        // same way as a person's.
+        if ($base !== 'ticket.updated' && $base !== 'ticket.time_reached') {
             return;
         }
         // Messages written by the action that just fired (system notes, replies)
@@ -169,7 +191,11 @@ class AutomationEngine
             if ($m['kind'] === 'reply') {
                 $extra[] = 'ticket.replied';
             } elseif ($m['kind'] === 'system') {
-                if (preg_match('/\b(Status changed to|status →|Resolved by|Marked as) ?Resolved\b|\bResolved\b.*\bby\b/i', $body) && $t['status'] === 'Resolved') {
+                if (str_starts_with($body, 'Approved by ')) {
+                    $extra[] = 'ticket.approved';
+                } elseif (str_starts_with($body, 'Rejected by ')) {
+                    $extra[] = 'ticket.rejected';
+                } elseif (preg_match('/\b(Status changed to|status →|Resolved by|Marked as) ?Resolved\b|\bResolved\b.*\bby\b/i', $body) && $t['status'] === 'Resolved') {
                     $extra[] = 'ticket.resolved';
                 } elseif (preg_match('/\bClosed\b/', $body) && $t['status'] === 'Closed') {
                     $extra[] = 'ticket.closed';
@@ -415,15 +441,17 @@ class AutomationEngine
 
                 case 'email_requester':
                     if (! empty($requester['email'])) {
-                        Mailer::send($requester['email'], strtr('Update on {{ticket.id}} — {{ticket.subject}}', $vars), strtr($value, $vars));
-                        $done[] = 'emailed requester';
+                        $done[] = Mailer::send($requester['email'], strtr('Update on {{ticket.id}} — {{ticket.subject}}', $vars), strtr($value, $vars))
+                            ? 'emailed requester'
+                            : 'email to requester NOT sent (mail off or refused)';
                     }
                     break;
 
                 case 'email_agent':
                     if (! empty($agent['email'])) {
-                        Mailer::send($agent['email'], strtr('{{ticket.id}} needs attention — {{ticket.subject}}', $vars), strtr($value, $vars));
-                        $done[] = 'emailed assignee';
+                        $done[] = Mailer::send($agent['email'], strtr('{{ticket.id}} needs attention — {{ticket.subject}}', $vars), strtr($value, $vars))
+                            ? 'emailed assignee'
+                            : 'email to assignee NOT sent (mail off or refused)';
                     } else {
                         $done[] = 'no assignee to email';
                     }

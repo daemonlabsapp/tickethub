@@ -1,14 +1,14 @@
 <!DOCTYPE html>
 <html lang="<?= esc(service('request')->getLocale(), 'attr') ?>" class="h-full">
 <head>
-<?= view('partials/head', ['title' => lang('Auth.newPassword.title') . ' · ' . lang('Common.app')]) ?>
+<?= view('partials/head', ['title' => lang('Auth.newPassword.title') . ' · ' . \App\Libraries\Branding::name()]) ?>
 </head>
 <body class="h-full">
 <div class="min-h-full grid place-items-center p-6 bg-canvas">
   <div class="w-full max-w-[400px]">
     <div class="flex items-center gap-2.5 mb-8">
-      <span class="w-8 h-8 rounded-md bg-brand grid place-items-center font-display font-bold text-[14px] text-white" aria-hidden="true">TH</span>
-      <span class="font-display font-semibold text-[16px]"><?= lang('Common.app') ?></span>
+      <?= \App\Libraries\Branding::mark(32) ?>
+      <span class="font-display font-semibold text-[16px]"><?= esc(\App\Libraries\Branding::name()) ?></span>
     </div>
     <h1 class="font-display text-[24px] font-semibold"><?= lang('Auth.newPassword.heading') ?></h1>
     <p class="text-[13px] text-muted mt-1"><?= lang('Auth.newPassword.intro') ?></p>

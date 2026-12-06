@@ -6,7 +6,7 @@ can't be fully used without the third:
 | What | Where | Why |
 |---|---|---|
 | The database | MySQL / MariaDB | Tickets, people, settings, audit log |
-| Attachments | `writable/uploads/` | Files attached to tickets and replies |
+| Attachments | `writable/uploads/` | Files attached to tickets and replies, and the logo and favicon from Admin → Branding |
 | **The encryption key** | `encryption.key` in `.env` | Unlocks the secrets stored in the database |
 
 ## Why the encryption key matters

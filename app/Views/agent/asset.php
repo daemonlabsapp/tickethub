@@ -2,31 +2,32 @@
 <?= $this->section('content') ?>
 
 <?php
+  helper('asset_i18n');
   $holder    = $a['user_id'] ? ($users[(int) $a['user_id']] ?? null) : null;
   $statusCls = TH_ASSET_STATUS[$a['status']] ?? TH_ASSET_STATUS['In stock'];
   $assignUrl = site_url('app/assets/' . $a['id'] . '/assign-search');
 ?>
 <div class="p-5 max-w-[1100px] mx-auto fade-in">
-  <a href="<?= site_url('app/assets') ?>" class="inline-flex items-center gap-1 text-[12px] text-muted hover:text-ink mb-3"><?= th_icon('back', 'w-3.5 h-3.5') ?> Assets</a>
+  <a href="<?= site_url('app/assets') ?>" class="inline-flex items-center gap-1 text-[12px] text-muted hover:text-ink mb-3"><?= th_icon('back', 'w-3.5 h-3.5') ?> <?= lang('Assets.show.back') ?></a>
 
   <div class="bg-white border border-line rounded-xl shadow-card p-5 mb-4">
     <div class="flex flex-wrap items-center gap-2">
       <span class="font-mono text-[12px] text-faint"><?= esc($a['tag']) ?></span>
-      <span class="inline-flex items-center h-[20px] px-2 rounded-sm border text-[11px] font-semibold <?= $statusCls ?>"><?= esc($a['status']) ?></span>
-      <span class="text-[12px] text-muted"><?= esc($a['type']) ?></span>
+      <span class="inline-flex items-center h-[20px] px-2 rounded-sm border text-[11px] font-semibold <?= $statusCls ?>"><?= esc(th_t('Common.assetStatus.' . $a['status'], $a['status'])) ?></span>
+      <span class="text-[12px] text-muted"><?= esc(th_t('Assets.type.' . $a['type'], $a['type'])) ?></span>
       <?php if (! empty($a['pdq_device_id'])): ?>
-        <span class="inline-flex items-center h-[18px] px-1.5 rounded-sm bg-violet-50 text-violet text-[11px] font-bold uppercase tracking-wide" title="Synced from PDQ Connect">PDQ</span>
+        <span class="inline-flex items-center h-[18px] px-1.5 rounded-sm bg-violet-50 text-violet text-[11px] font-bold uppercase tracking-wide" title="<?= esc(lang('Assets.list.pdqBadge'), 'attr') ?>">PDQ</span>
       <?php endif ?>
       <span class="ml-auto flex items-center gap-2">
-        <?= th_btn('Edit', 'type="button" data-fetch-modal="' . site_url('app/assets/' . $a['id'] . '/edit') . '"', 'ghost', 'edit') ?>
+        <?= th_btn(esc(lang('Common.btn.edit')), 'type="button" data-fetch-modal="' . site_url('app/assets/' . $a['id'] . '/edit') . '"', 'ghost', 'edit') ?>
         <form method="post" action="<?= site_url('app/assets/' . $a['id'] . '/ticket') ?>">
-          <?= csrf_field() ?><?= th_btn('Raise a ticket', 'type="submit"', 'brand', 'plus') ?>
+          <?= csrf_field() ?><?= th_btn(esc(lang('Assets.show.raiseTicket')), 'type="submit"', 'brand', 'plus') ?>
         </form>
         <?php if (! empty($canManage)): ?>
         <form method="post" action="<?= site_url('app/assets/' . $a['id'] . '/delete') ?>"
-              data-confirm="Delete <?= esc($a['tag'], 'attr') ?>? Ticket links to it are removed too."
-              data-confirm-label="Delete" data-confirm-title="Delete this asset?">
-          <?= csrf_field() ?><?= th_btn('Delete', 'type="submit"', 'danger', 'trash') ?>
+              data-confirm="<?= esc(lang('Assets.show.deleteConfirm', [$a['tag']]), 'attr') ?>"
+              data-confirm-label="<?= esc(lang('Common.btn.delete'), 'attr') ?>" data-confirm-title="<?= esc(lang('Assets.show.deleteTitle'), 'attr') ?>">
+          <?= csrf_field() ?><?= th_btn(esc(lang('Common.btn.delete')), 'type="submit"', 'danger', 'trash') ?>
         </form>
         <?php endif ?>
       </span>
@@ -43,18 +44,18 @@
   </div>
 
   <div class="grid lg:grid-cols-3 gap-4 mb-4">
-    <?= th_card(th_card_head('Identity') . '<div class="p-4">' . th_asset_dl(th_asset_identity($a)) . '</div>') ?>
+    <?= th_card(th_card_head(esc(lang('Assets.show.identity'))) . '<div class="p-4">' . th_asset_dl(th_asset_cells(th_asset_identity($a), $a)) . '</div>') ?>
 
     <?php
-      $reassign = th_btn($holder ? 'Reassign' : 'Assign', 'type="button" data-fetch-modal="' . $assignUrl . '"', 'ghost', 'user');
-      echo th_card(th_card_head('Assignment', $reassign) . '<div class="p-4">' . th_asset_dl(th_asset_assignment($a, $holder)) . '</div>');
+      $reassign = th_btn(esc(lang($holder ? 'Assets.show.reassign' : 'Assets.show.assign')), 'type="button" data-fetch-modal="' . $assignUrl . '"', 'ghost', 'user');
+      echo th_card(th_card_head(esc(lang('Assets.show.assignment')), $reassign) . '<div class="p-4">' . th_asset_dl(th_asset_cells(th_asset_assignment($a, $holder), $a, $holder)) . '</div>');
 
-      echo th_card(th_card_head('Warranty') . '<div class="p-4">' . th_asset_dl(th_asset_warranty($a), 'grid-cols-2 lg:grid-cols-1') . '</div>');
+      echo th_card(th_card_head(esc(lang('Assets.show.warranty'))) . '<div class="p-4">' . th_asset_dl(th_asset_cells(th_asset_warranty($a), $a), 'grid-cols-2 lg:grid-cols-1') . '</div>');
     ?>
   </div>
 
   <?php if (! empty($a['pdq_device_id'])): ?>
-    <div class="mb-4"><?= th_card(th_card_head('PDQ Connect') . '<div class="p-4">' . th_asset_dl(th_asset_pdq($a), 'grid-cols-2 sm:grid-cols-4') . '</div>') ?></div>
+    <div class="mb-4"><?= th_card(th_card_head(esc(lang('Assets.show.pdq'))) . '<div class="p-4">' . th_asset_dl(th_asset_cells(th_asset_pdq($a), $a), 'grid-cols-2 sm:grid-cols-4') . '</div>') ?></div>
   <?php endif ?>
 
   <?php
@@ -67,9 +68,9 @@
             . th_status_chip($t['status']) . '</a>';
     }
     if (! $rows) {
-        $rows = th_empty('inbox', 'No tickets reference this asset', 'Raise one from here if something is wrong with it.');
+        $rows = th_empty('inbox', lang('Assets.show.noTicketsTitle'), lang('Assets.show.noTicketsBody'));
     }
-    echo th_card(th_card_head('Linked tickets · ' . count($related)) . '<div>' . $rows . '</div>');
+    echo th_card(th_card_head(esc(lang('Assets.show.linked', [count($related)]))) . '<div>' . $rows . '</div>');
   ?>
 </div>
 <?= $this->endSection() ?>

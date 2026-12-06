@@ -44,7 +44,7 @@ $safeFields = static function (?string $json): array {
 };
 ?>
 <?php if (! $list): ?>
-  <?= th_card(th_empty('layers', lang($items ? 'Portal.catalog.emptyCatTitle' : 'Portal.catalog.emptyTitle'), $items ? lang('Portal.catalog.emptyCatBody') : ($editable ? 'Add the first item people can request.' : lang('Portal.catalog.emptyBody')),$editable && ! $items ? th_btn('Add item', 'data-modal="addCatalog"', 'brand', 'plus') : '')) ?>
+  <?= th_card(th_empty('layers', lang($items ? 'Portal.catalog.emptyCatTitle' : 'Portal.catalog.emptyTitle'), $items ? lang('Portal.catalog.emptyCatBody') : ($editable ? lang('Catalog.emptyEditable') : lang('Portal.catalog.emptyBody')),$editable && ! $items ? th_btn(esc(lang('Catalog.addItem')), 'data-modal="addCatalog"', 'brand', 'plus') : '')) ?>
 <?php endif ?>
 <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
   <?php foreach ($list as $c): ?>
@@ -61,7 +61,7 @@ $safeFields = static function (?string $json): array {
     </div>
   </button>
   <?php if ($editable): ?>
-  <button type="button" data-modal="editCatalog-<?= $c['id'] ?>" class="absolute top-3 right-3 w-8 h-8 grid place-items-center rounded-md text-faint hover:text-ink hover:bg-canvas" title="Edit item" aria-label="Edit <?= esc($c['name'], 'attr') ?>"><?= th_icon('edit', 'w-3.5 h-3.5') ?></button>
+  <button type="button" data-modal="editCatalog-<?= $c['id'] ?>" class="absolute top-3 right-3 w-8 h-8 grid place-items-center rounded-md text-faint hover:text-ink hover:bg-canvas" title="<?= esc(lang('Catalog.editItem'), 'attr') ?>" aria-label="<?= esc(lang('Catalog.editNamed', [$c['name']]), 'attr') ?>"><?= th_icon('edit', 'w-3.5 h-3.5') ?></button>
   <?php endif ?>
   </div>
   <?php endforeach ?>
@@ -107,53 +107,53 @@ $safeFields = static function (?string $json): array {
       $p = 'ci-' . ($c['id'] ?? 'new') . '-';
       $icons = ['laptop', 'layers', 'lock', 'users', 'logout', 'phone', 'monitor', 'zap', 'mail', 'server', 'book', 'shield'];
       $html = '<div class="grid sm:grid-cols-2 gap-3.5">'
-          . '<div class="sm:col-span-2"><label for="' . $p . 'name" class="block text-[12px] font-medium text-ink-500 mb-1.5">Item name<span class="text-alert"> *</span></label>'
+          . '<div class="sm:col-span-2"><label for="' . $p . 'name" class="block text-[12px] font-medium text-ink-500 mb-1.5">' . esc(lang('Catalog.field.name')) . '<span class="text-alert"> *</span></label>'
           . '<input id="' . $p . 'name" name="name" required value="' . esc($c['name'] ?? '', 'attr') . '" class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px] focus:border-brand"></div>'
-          . '<div><label for="' . $p . 'category" class="block text-[12px] font-medium text-ink-500 mb-1.5">Category</label>'
+          . '<div><label for="' . $p . 'category" class="block text-[12px] font-medium text-ink-500 mb-1.5">' . esc(lang('Catalog.field.category')) . '</label>'
           . '<input id="' . $p . 'category" name="category" value="' . esc($c['category'] ?? 'Hardware', 'attr') . '" class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px] focus:border-brand"></div>'
-          . '<div><label for="' . $p . 'icon" class="block text-[12px] font-medium text-ink-500 mb-1.5">Icon</label>'
+          . '<div><label for="' . $p . 'icon" class="block text-[12px] font-medium text-ink-500 mb-1.5">' . esc(lang('Catalog.field.icon')) . '</label>'
           . '<select id="' . $p . 'icon" name="icon" class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px]">';
       foreach ($icons as $ic) {
           $html .= '<option' . (($c['icon'] ?? 'layers') === $ic ? ' selected' : '') . '>' . $ic . '</option>';
       }
       $html .= '</select></div>'
-          . '<div class="sm:col-span-2"><label for="' . $p . 'description" class="block text-[12px] font-medium text-ink-500 mb-1.5">Description</label>'
+          . '<div class="sm:col-span-2"><label for="' . $p . 'description" class="block text-[12px] font-medium text-ink-500 mb-1.5">' . esc(lang('Catalog.field.description')) . '</label>'
           . '<input id="' . $p . 'description" name="description" value="' . esc($c['description'] ?? '', 'attr') . '" class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px] focus:border-brand"></div>'
-          . '<div><label for="' . $p . 'sla" class="block text-[12px] font-medium text-ink-500 mb-1.5">Fulfilment promise</label>'
+          . '<div><label for="' . $p . 'sla" class="block text-[12px] font-medium text-ink-500 mb-1.5">' . esc(lang('Catalog.field.sla')) . '</label>'
           . '<input id="' . $p . 'sla" name="sla" value="' . esc($c['sla'] ?? '3 business days', 'attr') . '" class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px] focus:border-brand"></div>'
-          . '<div><label for="' . $p . 'approval" class="block text-[12px] font-medium text-ink-500 mb-1.5">Approval</label>'
-          . '<input id="' . $p . 'approval" name="approval" value="' . esc($c['approval'] ?? 'None', 'attr') . '" placeholder="None / Manager / System owner" class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px] focus:border-brand"></div>'
-          . '<div class="sm:col-span-2"><label for="' . $p . 'group_id" class="block text-[12px] font-medium text-ink-500 mb-1.5">Fulfilling team</label>'
+          . '<div><label for="' . $p . 'approval" class="block text-[12px] font-medium text-ink-500 mb-1.5">' . esc(lang('Catalog.field.approval')) . '</label>'
+          . '<input id="' . $p . 'approval" name="approval" value="' . esc($c['approval'] ?? 'None', 'attr') . '" placeholder="' . esc(lang('Catalog.field.approvalPlaceholder'), 'attr') . '" class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px] focus:border-brand"></div>'
+          . '<div class="sm:col-span-2"><label for="' . $p . 'group_id" class="block text-[12px] font-medium text-ink-500 mb-1.5">' . esc(lang('Catalog.field.group')) . '</label>'
           . '<select id="' . $p . 'group_id" name="group_id" class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px]">'
-          . '<option value="">Automatic — route by rules</option>'
+          . '<option value="">' . esc(lang('Catalog.field.groupAuto')) . '</option>'
           . implode('', array_map(static fn ($g) => '<option value="' . $g['id'] . '"' . ((int) ($c['group_id'] ?? 0) === (int) $g['id'] ? ' selected' : '') . '>' . esc($g['name']) . '</option>', $groups))
           . '</select></div>'
-          . '<div class="sm:col-span-2"><label for="' . $p . 'fields" class="block text-[12px] font-medium text-ink-500 mb-1.5">Form fields (JSON)</label>'
+          . '<div class="sm:col-span-2"><label for="' . $p . 'fields" class="block text-[12px] font-medium text-ink-500 mb-1.5">' . esc(lang('Catalog.field.fields')) . '</label>'
           . '<textarea id="' . $p . 'fields" name="fields" rows="5" class="w-full px-2.5 py-2 rounded-lg border border-line text-[12px] font-mono leading-relaxed focus:border-brand">'
           . esc($c ? json_encode(json_decode($c['fields'] ?? '[]', true) ?: [], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE) : '[]')
           . '</textarea>'
-          . '<p class="text-[12px] text-faint mt-1">Array of <code class="font-mono">{"k":"slug","label":"…","type":"text|select|textarea|date|number","required":false,"options":[…]}</code> — <code class="font-mono">options</code> only for select. Leave <code class="font-mono">[]</code> for none.</p></div>'
+          . '<p class="text-[12px] text-faint mt-1">' . lang('Catalog.field.fieldsHint', ['shape' => '<code class="font-mono">{"k":"slug","label":"…","type":"text|select|textarea|date|number","required":false,"options":[…]}</code>', 'options' => '<code class="font-mono">options</code>', 'empty' => '<code class="font-mono">[]</code>']) . '</p></div>'
           . '</div>';
 
       return $html;
   };
 ?>
 <template id="tpl-addCatalog">
-  <form method="post" action="<?= site_url('app/catalog') ?>" data-modal-title="Add catalog item" data-modal-width="max-w-xl" data-submit="Add item">
+  <form method="post" action="<?= site_url('app/catalog') ?>" data-modal-title="<?= esc(lang('Catalog.add.title'), 'attr') ?>" data-modal-width="max-w-xl" data-submit="<?= esc(lang('Catalog.add.submit'), 'attr') ?>">
     <?= csrf_field() ?>
     <?= $itemFields() ?>
   </form>
 </template>
 <?php foreach ($items as $c): ?>
 <template id="tpl-editCatalog-<?= $c['id'] ?>">
-  <div data-modal-title="Edit <?= esc($c['name'], 'attr') ?>" data-modal-width="max-w-xl" data-submit="Save item">
+  <div data-modal-title="<?= esc(lang('Catalog.editNamed', [$c['name']]), 'attr') ?>" data-modal-width="max-w-xl" data-submit="<?= esc(lang('Catalog.edit.submit'), 'attr') ?>">
     <form method="post" action="<?= site_url('app/catalog/' . $c['id'] . '/update') ?>" data-primary>
       <?= csrf_field() ?>
       <?= $itemFields($c) ?>
     </form>
-    <form method="post" action="<?= site_url('app/catalog/' . $c['id'] . '/delete') ?>" data-confirm="Remove &ldquo;<?= esc($c['name'], 'attr') ?>&rdquo; from the catalog?" data-confirm-label="Delete" class="mt-3">
+    <form method="post" action="<?= site_url('app/catalog/' . $c['id'] . '/delete') ?>" data-confirm="<?= esc(lang('Catalog.edit.deleteConfirm', [$c['name']]), 'attr') ?>" data-confirm-label="<?= esc(lang('Common.btn.delete'), 'attr') ?>" class="mt-3">
       <?= csrf_field() ?>
-      <button type="submit" class="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg border border-alert-100 bg-white text-[13px] font-medium text-alert hover:bg-alert-50"><?= th_icon('trash', 'w-3.5 h-3.5') ?>Delete item</button>
+      <button type="submit" class="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg border border-alert-100 bg-white text-[13px] font-medium text-alert hover:bg-alert-50"><?= th_icon('trash', 'w-3.5 h-3.5') ?><?= lang('Catalog.edit.delete') ?></button>
     </form>
   </div>
 </template>

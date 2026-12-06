@@ -166,7 +166,7 @@ abstract class BaseController extends Controller
         $stored = [];
         $files = $this->request->getFileMultiple($field) ?? [];
         if (count($files) > 10) {
-            $this->toast('Only the first 10 files were kept', 'warn');
+            $this->toast(lang('Common.upload.tooMany'), 'warn');
             $files = array_slice($files, 0, 10);
         }
         foreach ($files as $file) {
@@ -176,12 +176,12 @@ abstract class BaseController extends Controller
             $ext      = strtolower($file->getClientExtension() ?: $file->guessExtension());
             $original = \App\Libraries\UploadName::clean((string) $file->getClientName());
             if (! in_array($ext, $allowed, true)) {
-                $this->toast('Skipped ' . $original . ' — file type not allowed', 'warn');
+                $this->toast(lang('Common.upload.badType', [$original]), 'warn');
 
                 continue;
             }
             if ($file->getSize() > 10 * 1024 * 1024) {
-                $this->toast('Skipped ' . $original . ' — larger than 10 MB', 'warn');
+                $this->toast(lang('Common.upload.tooLarge', [$original]), 'warn');
 
                 continue;
             }
@@ -219,11 +219,11 @@ abstract class BaseController extends Controller
             return true;
         }
         $me = (int) $this->me['id'];
-        // Requesters (API tokens can belong to one) only ever see their own tickets;
-        // group membership means nothing for them, and a NULL group must not
-        // match a NULL group.
+        // Requesters (API tokens can belong to one) see their own tickets, plus
+        // their organization's when it shares tickets: one rule, TicketAccess.
+        // Group membership means nothing for them.
         if (! $this->isAgentRole()) {
-            return (int) ($t['requester_id'] ?? 0) === $me;
+            return \App\Libraries\TicketAccess::requesterCanSee($this->me, $t);
         }
         $myGroup = (int) ($this->me['group_id'] ?? 0);
         $tGroup  = (int) ($t['group_id'] ?? 0);
@@ -255,7 +255,7 @@ abstract class BaseController extends Controller
         $p  = $alias !== '' ? $alias . '.' : '';
         $me = (int) ($this->me['id'] ?? 0);
         if (! $this->isAgentRole()) {
-            return $builder->where($p . 'requester_id', $me);
+            return \App\Libraries\TicketAccess::scope($builder, $this->me, $alias);
         }
         $myGroup = (int) ($this->me['group_id'] ?? 0);
         $builder->groupStart()->where($p . 'agent_id', $me);
@@ -459,14 +459,14 @@ abstract class BaseController extends Controller
     {
         $file = $this->request->getFile($field);
         if (! $file || ! $file->isValid()) {
-            return [null, 'No image received'];
+            return [null, lang('Common.upload.noImage')];
         }
         $ext = strtolower($file->getClientExtension() ?: ($file->guessExtension() ?? ''));
         if (! in_array($ext, ['png', 'jpg', 'jpeg', 'gif', 'webp'], true) || ! str_starts_with((string) $file->getMimeType(), 'image/')) {
-            return [null, 'Only PNG, JPG, GIF or WebP images can be pasted'];
+            return [null, lang('Common.upload.imageType')];
         }
         if ($file->getSize() > 5 * 1024 * 1024) {
-            return [null, 'Images must be 5 MB or smaller'];
+            return [null, lang('Common.upload.imageSize')];
         }
         $dir = WRITEPATH . 'uploads/tickets';
         if (! is_dir($dir)) {
@@ -499,7 +499,7 @@ abstract class BaseController extends Controller
         $html = th_markdown($body);
 
         return $this->response->setHeader('X-CSRF-TOKEN', csrf_hash())
-            ->setBody($html !== '' ? '<div class="prose-md">' . $html . '</div>' : '<p class="text-[13px] text-faint italic">Nothing to preview yet.</p>');
+            ->setBody($html !== '' ? '<div class="prose-md">' . $html . '</div>' : '<p class="text-[13px] text-faint italic">' . esc(lang('Common.previewEmpty')) . '</p>');
     }
 
     protected function users(): array
@@ -572,6 +572,29 @@ abstract class BaseController extends Controller
         }
     }
 
+    /**
+     * Email the requester about a public reply written by someone else: an
+     * agent, a watcher or (organization sharing) a colleague. The writer is
+     * {{agent.name}} in the template. Nobody is emailed about their own reply.
+     */
+    protected function notifyRequesterOfReply(array $ticket, string $body): void
+    {
+        if ((int) ($ticket['requester_id'] ?? 0) === (int) ($this->me['id'] ?? 0)) {
+            return;
+        }
+        try {
+            \App\Libraries\Mailer::sendTemplate(
+                'Public reply sent',
+                $ticket,
+                $this->userById((int) $ticket['requester_id']) ?? [],
+                $this->me,
+                ['message' => $body]
+            );
+        } catch (\Throwable $e) {
+            log_message('error', 'Reply notify failed: {msg}', ['msg' => $e->getMessage()]);
+        }
+    }
+
     protected function addSystemNote(int $ticketId, string $body): void
     {
         $this->db->table('ticket_messages')->insert([
@@ -638,7 +661,7 @@ abstract class BaseController extends Controller
     {
         $t = $this->ticketByCode($code);
         if ($t && ! $this->canSeeTicket($t)) {
-            $this->toast('That ticket belongs to another team', 'warn');
+            $this->toast(lang('Tickets.toast.otherTeam'), 'warn');
 
             return null;
         }
@@ -660,23 +683,23 @@ abstract class BaseController extends Controller
         $vote = $vote === 'up' ? 'up' : 'down';
         $article = $this->db->table('articles')->where('id', $articleId)->get()->getRowArray();
         if (! $article) {
-            return 'That article no longer exists';
+            return lang('Common.vote.gone');
         }
 
         $existing = $this->db->table('article_votes')
             ->where('article_id', $articleId)->where('user_id', $this->me['id'])->get()->getRowArray();
 
         if ($existing && $existing['vote'] === $vote) {
-            $msg = 'You already voted on this one';
+            $msg = lang('Common.vote.already');
         } elseif ($existing) {
             $this->db->table('article_votes')->where('id', $existing['id'])->update(['vote' => $vote, 'created_at' => date('Y-m-d H:i:s')]);
-            $msg = 'Vote changed';
+            $msg = lang('Common.vote.changed');
         } else {
             $this->db->table('article_votes')->insert([
                 'article_id' => $articleId, 'user_id' => $this->me['id'],
                 'vote' => $vote, 'created_at' => date('Y-m-d H:i:s'),
             ]);
-            $msg = $vote === 'up' ? 'Thanks — noted' : 'Thanks — we will rework this one';
+            $msg = lang($vote === 'up' ? 'Common.vote.up' : 'Common.vote.down');
         }
 
         // Totals are always derived from the votes table, never incremented blindly.

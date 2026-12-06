@@ -2,6 +2,8 @@
 
 namespace App\Controllers;
 
+use App\Libraries\TicketAccess;
+
 class PortalController extends CatalogController
 {
     private function portalShared(): array
@@ -20,8 +22,9 @@ class PortalController extends CatalogController
         if (! $t) {
             return null;
         }
-        // Your own ticket is always visible.
-        if ((int) $t['requester_id'] === (int) $this->me['id']) {
+        // Your own ticket, or a colleague's when your organization shares
+        // tickets: the one requester rule (checked fresh on every request).
+        if (TicketAccess::requesterCanSee($this->me, $t)) {
             return $t;
         }
         // Agents viewing someone else's ticket are held to the same group scope
@@ -31,6 +34,15 @@ class PortalController extends CatalogController
         }
 
         return null;
+    }
+
+    /**
+     * Seeing a colleague's ticket through the organization option: they may
+     * read and reply, but rating and reopening belong to the person who raised it.
+     */
+    private function viewingAsColleague(array $t): bool
+    {
+        return ! TicketAccess::isRequester($this->me, $t) && ! $this->isAgentRole();
     }
 
     public function home()
@@ -146,7 +158,7 @@ class PortalController extends CatalogController
             'requester_id' => (int) $this->me['id'],
             // Optional selects: a request without them must not error, just default.
             'priority' => in_array($p['priority'] ?? '', ['Urgent', 'High', 'Medium', 'Low'], true) ? $p['priority'] : 'Medium',
-            'category' => in_array($p['category'] ?? '', TH_CATEGORIES, true) ? $p['category'] : 'Software',
+            'category' => in_array($p['category'] ?? '', th_categories(), true) ? $p['category'] : \App\Libraries\TicketValues::defaultCategory(),
             'type' => 'Incident', 'source' => 'Portal',
             'attachments' => $this->storeUploads(),
         ]);
@@ -158,7 +170,12 @@ class PortalController extends CatalogController
 
     public function myTickets()
     {
-        $all = $this->db->table('tickets')->where('requester_id', $this->me['id'])->orderBy('updated_at', 'DESC')->get()->getResultArray();
+        // "My organization" is offered only while the organization shares
+        // tickets; asking for it otherwise quietly falls back to "Mine".
+        $orgAvailable = TicketAccess::sharedOrgId($this->me) > 0;
+        $scope = $orgAvailable && $this->request->getGet('scope') === 'org' ? 'org' : 'mine';
+        $all = TicketAccess::scope($this->db->table('tickets'), $this->me, '', $scope === 'org' ? TicketAccess::ALL : TicketAccess::MINE)
+            ->orderBy('updated_at', 'DESC')->get()->getResultArray();
         $open = array_values(array_filter($all, 'th_is_open'));
         $done = array_values(array_filter($all, static fn ($t) => ! th_is_open($t)));
 
@@ -166,6 +183,7 @@ class PortalController extends CatalogController
             'title' => lang('Portal.mytickets.title'), 'pnav' => 'mytickets',
             'open' => $open, 'done' => $done,
             'tab' => $this->request->getGet('tab') === 'closed' ? 'closed' : 'open',
+            'scope' => $scope, 'orgAvailable' => $orgAvailable,
         ]);
     }
 
@@ -184,6 +202,9 @@ class PortalController extends CatalogController
 
         return view('portal/ticket', $this->portalShared() + [
             'title' => $t['code'], 'pnav' => 'mytickets', 't' => $t, 'messages' => $messages,
+            'asColleague' => $this->viewingAsColleague($t),
+            // Read-only here: only agents change who is copied.
+            'ccList' => \App\Libraries\TicketCc::emails((int) $t['id']),
             'fieldValues' => $this->db->query(
                 'SELECT f.label, v.value FROM ticket_field_values v JOIN ticket_fields f ON f.id = v.field_id WHERE v.ticket_id = ? AND f.portal = 1 ORDER BY f.id',
                 [(int) $t['id']]
@@ -200,8 +221,9 @@ class PortalController extends CatalogController
         }
         // Finished tickets can only be reopened by the requester inside the
         // admin's reopen window (and never a rejected request) — enforced here,
-        // not just by hiding the form.
-        if (! th_is_open($t) && ! \App\Libraries\TicketIntake::requesterCanReopen($t)) {
+        // not just by hiding the form. A colleague (organization sharing) may
+        // reply to an open ticket but never reopen someone else's.
+        if (! th_is_open($t) && ($this->viewingAsColleague($t) || ! \App\Libraries\TicketIntake::requesterCanReopen($t))) {
             $this->toast(lang('Portal.toast.closed', [$t['code']]), 'warn');
 
             return redirect()->to('/portal/tickets/' . $code);
@@ -233,6 +255,9 @@ class PortalController extends CatalogController
             $upd['resolved_at'] = null;
         }
         $this->db->table('tickets')->where('id', $t['id'])->update(th_status_change($t, $upd));
+        if ($this->viewingAsColleague($t)) {
+            $this->notifyRequesterOfReply(array_merge($t, $upd), $body);
+        }
         $this->fireUpdated((int) $t['id']);
         $this->toast(lang('Portal.toast.replySent'));
 
@@ -244,6 +269,14 @@ class PortalController extends CatalogController
         $t = $this->myTicketByCode($code);
         $score = (int) $this->request->getPost('score');
         $comment = trim((string) $this->request->getPost('comment'));
+
+        // The rating is the requester's own say; a colleague who can see the
+        // ticket through organization sharing does not get a vote.
+        if ($t && $this->viewingAsColleague($t)) {
+            $this->toast(lang('Portal.toast.rateOwnOnly'), 'warn');
+
+            return redirect()->to('/portal/tickets/' . $code);
+        }
 
         // A second pass carries only the comment: the stars are recorded first,
         // then a low score is asked why. Never overwrite a score with nothing.
@@ -285,7 +318,14 @@ class PortalController extends CatalogController
             static fn ($c) => str_contains(mb_strtolower($c['name'] . $c['category'] . $c['description']), $q)
         ));
 
-        return view('portal/_search_results', ['arts' => array_slice($arts, 0, 4), 'items' => array_slice($items, 0, 3), 'q' => $q]);
+        // Tickets this person may see: their own, plus their organization's when shared.
+        $tickets = TicketAccess::scope($this->db->table('tickets'), $this->me)
+            ->groupStart()->like('code', $q)->orLike('subject', $q)->groupEnd()
+            ->orderBy('updated_at', 'DESC')->limit(3)->get()->getResultArray();
+
+        return view('portal/_search_results', [
+            'arts' => array_slice($arts, 0, 4), 'items' => array_slice($items, 0, 3), 'q' => $q, 'tickets' => $tickets,
+        ]);
     }
 
     /* ---------- Markdown editor (portal reply box) ---------- */

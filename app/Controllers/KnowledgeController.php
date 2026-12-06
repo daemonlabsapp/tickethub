@@ -17,7 +17,7 @@ class KnowledgeController extends BaseController
         }
 
         return view('agent/kb', $this->agentShared() + [
-            'title' => 'Knowledge', 'nav' => 'kb',
+            'title' => lang('Kb.list.title'), 'nav' => 'kb',
             'articles' => $articles, 'allArticles' => $all, 'q' => $q,
             'cat' => (string) ($this->request->getGet('cat') ?: 'All'),
             'users' => $this->users(),
@@ -42,7 +42,7 @@ class KnowledgeController extends BaseController
     {
         $a = $this->db->table('articles')->where('id', $id)->get()->getRowArray();
         if (! $a) {
-            $this->toast('Article not found — it may have been unpublished', 'warn');
+            $this->toast(lang('Kb.toast.notFound'), 'warn');
 
             return redirect()->to('/app/kb');
         }
@@ -67,7 +67,7 @@ class KnowledgeController extends BaseController
         $a = $this->db->table('articles')->where('id', $id)->get()->getRowArray();
         $p = $this->request->getPost();
         if (! $a || empty($p['title']) || empty($p['body'])) {
-            $this->toast('Title and body are needed', 'warn');
+            $this->toast(lang('Kb.toast.needBoth'), 'warn');
 
             return redirect()->back();
         }
@@ -78,7 +78,7 @@ class KnowledgeController extends BaseController
             'tags' => json_encode(self::parseTags($p['tags'] ?? null)),
             'updated_at' => date('Y-m-d H:i:s'),
         ]);
-        $this->toast('Article saved');
+        $this->toast(lang('Kb.toast.saved'));
 
         return redirect()->to('/app/kb/' . $id);
     }
@@ -89,7 +89,7 @@ class KnowledgeController extends BaseController
         // deleting them affects every requester. Gate it the way changes and
         // announcements already are.
         if (! in_array($this->me['role'] ?? '', ['Administrator', 'Supervisor'], true)) {
-            $this->toast('Only supervisors and administrators can delete this', 'warn');
+            $this->toast(lang('Kb.toast.deleteForbidden'), 'warn');
 
             return redirect()->to('/app/kb');
         }
@@ -97,7 +97,7 @@ class KnowledgeController extends BaseController
         if ($a) {
             $this->db->table('articles')->where('id', $id)->delete();
             \App\Libraries\Audit::log('article.deleted', $a['title']);
-            $this->toast('Article deleted', 'bad');
+            $this->toast(lang('Kb.toast.deleted'), 'bad');
         }
 
         return redirect()->to('/app/kb');
@@ -113,7 +113,7 @@ class KnowledgeController extends BaseController
     {
         $p = $this->request->getPost();
         if (empty($p['title']) || empty($p['body'])) {
-            $this->toast('Give it a title and a body', 'warn');
+            $this->toast(lang('Kb.toast.giveBoth'), 'warn');
 
             return redirect()->back();
         }
@@ -131,7 +131,7 @@ class KnowledgeController extends BaseController
             'views' => 0, 'up_votes' => 0, 'down_votes' => 0,
             'created_at' => $now, 'updated_at' => $now,
         ]);
-        $this->toast('Article saved');
+        $this->toast(lang('Kb.toast.saved'));
 
         return redirect()->to('/app/kb');
     }

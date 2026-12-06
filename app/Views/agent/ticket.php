@@ -211,12 +211,12 @@ $sysEvent = static function (string $body): ?array {
           <div class="flex gap-3">
             <div class="pt-0.5"><?= th_avatar($by, 32) ?></div>
             <div class="min-w-0 flex-1 rounded-xl border p-3.5 <?= $note ? 'bg-signal-50 border-signal-100' : 'bg-white border-line' ?>">
-              <div class="flex items-center gap-2 mb-1.5">
-                <span class="text-[13px] font-semibold text-ink"><?= esc($by['name'] ?? lang('Tickets.unknown')) ?></span>
-                <span class="text-[11px] text-faint"><?= $isAgent ? esc($by['title'] ?? lang('Tickets.timeline.agent')) : esc(lang('Tickets.timeline.requester')) ?></span>
+              <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 mb-1.5">
+                <span class="max-w-full truncate text-[13px] font-semibold text-ink"><?= esc($by['name'] ?? lang('Tickets.unknown')) ?></span>
+                <span class="whitespace-nowrap text-[11px] text-faint"><?= $isAgent ? esc($by['title'] ?? lang('Tickets.timeline.agent')) : esc(lang('Tickets.timeline.requester')) ?></span>
                 <?php if ($note): ?><span class="inline-flex items-center gap-1 h-[18px] px-1.5 rounded-sm bg-signal-100 text-signal-text text-[11px] font-bold uppercase tracking-wide"><?= th_icon('lock', 'w-3 h-3') ?><?= esc(lang('Tickets.timeline.note')) ?></span>
-                <?php elseif ($m['kind'] === 'description'): ?><span class="text-[11px] font-bold uppercase tracking-wide text-faint"><?= esc(lang('Tickets.timeline.original')) ?></span><?php endif ?>
-                <span class="ml-auto text-[12px] text-faint" title="<?= th_date($m['created_at']) ?>"><?= th_rel($m['created_at']) ?></span>
+                <?php elseif ($m['kind'] === 'description'): ?><span class="whitespace-nowrap text-[11px] font-bold uppercase tracking-wide text-faint"><?= esc(lang('Tickets.timeline.original')) ?></span><?php endif ?>
+                <span class="ml-auto whitespace-nowrap text-[12px] text-faint" title="<?= th_date($m['created_at']) ?>"><?= th_rel($m['created_at']) ?></span>
               </div>
               <div class="text-[14px] leading-relaxed text-ink-500"><?= th_message_html($m) ?></div>
               <?= th_att_chips($m['attachments']) ?>
@@ -226,11 +226,41 @@ $sysEvent = static function (string $body): ?array {
       </div>
 
       <!-- composer -->
+      <?php
+        // Send-time check: the newest message and the status on screen go out
+        // with the form; a public reply is held back if either moved meanwhile.
+        $seenId = $messages ? max(array_map(static fn ($m) => (int) $m['id'], $messages)) : 0;
+        $draft  = isset($draft) && is_array($draft) ? $draft : null;
+      ?>
+      <div>
+      <?php if ($draft): ?>
+      <div class="mb-2 flex items-start gap-2.5 px-3.5 py-2.5 rounded-xl border border-signal-100 bg-signal-50">
+        <span class="text-signal-text shrink-0 mt-0.5"><?= th_icon('warn', 'w-4 h-4') ?></span>
+        <p class="min-w-0 text-[13px] text-ink-500"><span class="font-semibold text-ink"><?= esc(lang('Tickets.collision.heldTitle')) ?>.</span>
+          <?= esc((string) ($draft['why'] ?? '')) ?> <?= esc(lang('Tickets.collision.heldBody')) ?></p>
+      </div>
+      <?php endif ?>
+      <?php /* Other agents on this ticket (presence.js). The live region stays in the
+               DOM so changes are announced; the box inside is hidden when nobody else is here. */ ?>
+      <div id="presence" role="status" aria-live="polite"
+           data-url="<?= $base ?>/presence"
+           data-viewing-one="<?= esc(lang('Tickets.presence.viewingOne'), 'attr') ?>"
+           data-viewing-many="<?= esc(lang('Tickets.presence.viewingMany'), 'attr') ?>"
+           data-typing-one="<?= esc(lang('Tickets.presence.typingOne'), 'attr') ?>"
+           data-typing-many="<?= esc(lang('Tickets.presence.typingMany'), 'attr') ?>">
+        <div data-presence-box hidden class="mb-2 flex items-start gap-2.5 px-3.5 py-2.5 rounded-xl border border-info-100 bg-info-50 text-[13px] text-ink-500">
+          <span data-presence-icon="viewing" class="text-info shrink-0 mt-0.5"><?= th_icon('users', 'w-4 h-4') ?></span>
+          <span data-presence-icon="typing" hidden class="text-signal-text shrink-0 mt-0.5"><?= th_icon('edit', 'w-4 h-4') ?></span>
+          <span data-presence-text class="min-w-0"></span>
+        </div>
+      </div>
       <?php /* data-mode (reply|note) is set by app.js; note mode tints the editor amber and shows the lock label. */ ?>
       <section id="composerBox" data-mode="reply" class="group/composer bg-white border border-line rounded-xl shadow-card transition-colors data-[mode=note]:border-signal-400">
         <form id="composerForm" method="post" action="<?= $base ?>/message" enctype="multipart/form-data">
           <?= csrf_field() ?>
           <input type="hidden" name="kind" value="reply">
+          <input type="hidden" name="seen_id" value="<?= $seenId ?>">
+          <input type="hidden" name="seen_status" value="<?= esc($t['status'], 'attr') ?>">
           <div class="flex flex-wrap items-center gap-1 p-2 border-b border-line">
             <?php /* Segmented control: the inactive tab is a ghost button (same tokens as th_btn),
                      the active one is filled. app.js swaps the whole set so hover never fights the fill. */ ?>
@@ -261,13 +291,16 @@ $sysEvent = static function (string $body): ?array {
               data-ph-reply="<?= esc($phReply, 'attr') ?>"
               data-ph-note="<?= esc(lang('Tickets.composer.phNote'), 'attr') ?>"
               placeholder="<?= esc($phReply, 'attr') ?>"
-              class="w-full text-[14px] leading-relaxed resize-y border-0 focus:ring-0 outline-hidden placeholder:text-faint bg-transparent"></textarea>
+              class="w-full text-[14px] leading-relaxed resize-y border-0 focus:ring-0 outline-hidden placeholder:text-faint bg-transparent"><?= $draft ? esc((string) ($draft['body'] ?? '')) : '' ?></textarea>
             <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-line">
               <label class="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg border border-line text-[13px] text-muted hover:bg-canvas cursor-pointer">
                 <?= th_icon('clip', 'w-3.5 h-3.5') ?><?= esc(lang('Tickets.composer.attach')) ?><input type="file" name="files[]" multiple class="hidden" data-file-count><span></span></label>
-              <label class="inline-flex items-center gap-1.5 text-[13px] text-muted ml-1"><input type="checkbox" name="resolve_on_send" value="1" class="w-[15px] h-[15px] rounded-sm border-line"> <?= esc(lang('Tickets.composer.resolveOnSend')) ?></label>
+              <label class="inline-flex items-center gap-1.5 text-[13px] text-muted ml-1"><input type="checkbox" name="resolve_on_send" value="1"<?= ! empty($draft['resolve']) ? ' checked' : '' ?> class="w-[15px] h-[15px] rounded-sm border-line"> <?= esc(lang('Tickets.composer.resolveOnSend')) ?></label>
               <div class="flex-1"></div>
               <span class="hidden group-data-[mode=note]/composer:inline-flex items-center gap-1 text-[12px] font-medium text-signal-text"><?= th_icon('lock', 'w-3.5 h-3.5') ?><?= esc(lang('Tickets.composer.agentsOnly')) ?></span>
+              <?php if (! empty($ccList)): // Public replies are copied to the Cc list; notes never are. ?>
+              <span class="inline-flex group-data-[mode=note]/composer:hidden items-center gap-1 text-[12px] text-muted" title="<?= esc(implode(', ', array_column($ccList, 'email')), 'attr') ?>"><?= th_icon('mail', 'w-3.5 h-3.5') ?><?= esc(lang('Tickets.composer.ccHint', [count($ccList)])) ?></span>
+              <?php endif ?>
               <span class="text-[12px] text-faint hidden sm:block"><?= esc(lang('Tickets.composer.shortcut')) ?></span>
               <button type="submit" id="composerSend" class="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg text-[13px] font-semibold bg-brand text-white hover:bg-brand-600">
                 <?= th_icon('send', 'w-3.5 h-3.5') ?><span id="composerSendLabel"><?= esc(lang('Tickets.composer.send')) ?></span></button>
@@ -275,6 +308,7 @@ $sysEvent = static function (string $body): ?array {
           </div>
         </form>
       </section>
+      </div>
     </div>
 
     <?php /* Sidebar order: Service level, Requester, Properties, Details, then the
@@ -363,7 +397,7 @@ $sysEvent = static function (string $body): ?array {
           . th_prop_row(esc(lang('Tickets.field.type')), $propForm('type', $t['type'], $typeOpts, lang('Tickets.field.type')))
           . th_prop_row(esc(lang('Tickets.field.group')), $propForm('group', (string) ($t['group_id'] ?? ''), $groupOpts, lang('Tickets.field.group'), lang('Tickets.ticket.deletedGroup', [(string) (int) $t['group_id']])))
           . th_prop_row(esc(lang('Tickets.field.assignee')), $propForm('agent', (string) ($t['agent_id'] ?? ''), array_merge([['', lang('Tickets.unassigned')]], array_map(static fn ($a) => [$a['id'], $a['name']], $assignableAgents)), lang('Tickets.field.assignee'), $agentCurLabel))
-          . th_prop_row(esc(lang('Tickets.field.category')), $propForm('category', (string) $t['category'], TH_CATEGORIES, lang('Tickets.field.category'), lang('Tickets.ticket.notOffered', [$t['category']])))
+          . th_prop_row(esc(lang('Tickets.field.category')), $propForm('category', (string) $t['category'], th_categories(), lang('Tickets.field.category'), lang('Tickets.ticket.notOffered', [$t['category']])))
           . th_prop_row(esc(lang('Tickets.field.problem')), $propForm('problem', (string) ($t['problem_id'] ?? ''), array_merge([['', lang('Tickets.none')]], array_map(static fn ($p) => [$p['id'], $p['code'] . ' — ' . mb_substr($p['title'], 0, 34)], $problems)), lang('Tickets.field.problem'), lang('Tickets.ticket.deletedProblem', [(string) (int) ($t['problem_id'] ?? 0)])))
           . (! empty($hasChanges)
               ? th_prop_row(esc(lang('Tickets.field.change')), $propForm('change', (string) ($t['change_id'] ?? ''), array_merge([['', lang('Tickets.none')]], array_map(static fn ($c) => [$c['id'], $c['code'] . ' — ' . mb_substr($c['title'], 0, 34)], $changes ?? [])), lang('Tickets.field.change'), lang('Tickets.ticket.deletedChange', [(string) (int) ($t['change_id'] ?? 0)])))
@@ -479,6 +513,27 @@ $sysEvent = static function (string $body): ?array {
             $quick[] = [$tx('watchers.add'), 'data-modal="addWatcher"', 'users'];
         }
 
+        // Cc: addresses (account or not) copied on the requester's emails.
+        $ccList ??= [];
+        $ccHtml = '';
+        foreach ($ccList as $c) {
+            $ccHtml .= '<div class="flex items-center gap-2.5">'
+                . '<span class="w-6 h-6 grid place-items-center rounded-full bg-canvas text-faint shrink-0">' . th_icon('mail', 'w-3.5 h-3.5') . '</span>'
+                . '<span class="min-w-0 flex-1 text-[13px] text-ink truncate" title="' . esc($c['email'], 'attr') . '">' . esc($c['email']) . '</span>'
+                . '<form method="post" action="' . $base . '/cc/remove">' . csrf_field()
+                . '<input type="hidden" name="email" value="' . esc($c['email'], 'attr') . '">'
+                . '<button type="submit" class="w-7 h-7 grid place-items-center rounded-md text-faint hover:text-alert hover:bg-alert-50" title="' . $ta('cc.remove', [$c['email']]) . '" aria-label="' . $ta('cc.remove', [$c['email']]) . '">' . th_icon('x', 'w-3.5 h-3.5') . '</button></form>'
+                . '</div>';
+        }
+        if ($ccHtml) {
+            echo th_card(th_card_head($tx('cc.title', [(string) count($ccList)]),
+                count($ccList) < \App\Libraries\TicketCc::MAX ? th_btn($tx('sidebar.add'), 'data-modal="addCc" aria-label="' . $ta('cc.add') . '"', 'ghost', 'plus') : '')
+                . '<div class="p-3.5 space-y-2.5">' . $ccHtml
+                . '<p class="text-[11px] text-faint">' . $tx('cc.cardHint') . '</p></div>');
+        } else {
+            $quick[] = [$tx('cc.add'), 'data-modal="addCc"', 'mail'];
+        }
+
         // One compact row for everything still empty.
         if ($quick) {
             $quickBtns = [];
@@ -571,6 +626,15 @@ $sysEvent = static function (string $body): ?array {
   </form>
 </template>
 
+<template id="tpl-addCc">
+  <form method="post" action="<?= $base ?>/cc" data-modal-title="<?= $ta('cc.addTitle') ?>" data-modal-sub="<?= $ta('cc.addSub', [\App\Libraries\TicketCc::MAX]) ?>" data-submit="<?= $ta('cc.add') ?>">
+    <?= csrf_field() ?>
+    <div><label for="m-cc" class="block text-[12px] font-medium text-ink-500 mb-1.5"><?= $tx('cc.address') ?><span class="text-alert"> *</span></label>
+      <input id="m-cc" name="email" required maxlength="2000" autocomplete="off" placeholder="<?= $ta('cc.placeholder') ?>" class="w-full h-9 px-2.5 rounded-lg border border-line text-[13px] placeholder:text-faint focus:border-brand">
+      <p class="text-[12px] text-faint mt-1"><?= $tx('cc.hint') ?></p></div>
+  </form>
+</template>
+
 <template id="tpl-addTag">
   <form method="post" action="<?= $base ?>/tags" data-modal-title="<?= $ta('tags.add') ?>" data-submit="<?= $ta('tags.add') ?>">
     <?= csrf_field() ?>
@@ -616,4 +680,5 @@ $sysEvent = static function (string $body): ?array {
 
 <?= th_markdown_css() ?>
 <script src="<?= base_url('assets/js/editor.js') ?>" defer></script>
+<script src="<?= base_url('assets/js/presence.js') ?>" defer></script>
 <?= $this->endSection() ?>

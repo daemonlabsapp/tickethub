@@ -16,12 +16,12 @@ class OrgsController extends BaseController
         $domain = strtolower(trim((string) ($p['domain'] ?? '')));
         $domain = ltrim($domain, '@');
         if ($name === '') {
-            $this->toast('Name the organization', 'warn');
+            $this->toast(lang('Admin.msg.orgs.nameRequired'), 'warn');
 
             return null;
         }
         if ($domain !== '' && ! preg_match('/^[a-z0-9.-]+\.[a-z]{2,}$/', $domain)) {
-            $this->toast('Domain should look like example.com (no @, no path)', 'warn');
+            $this->toast(lang('Admin.msg.orgs.badDomain'), 'warn');
 
             return null;
         }
@@ -30,6 +30,9 @@ class OrgsController extends BaseController
             'name'   => mb_substr($name, 0, 120),
             'domain' => $domain !== '' ? $domain : null,
             'notes'  => trim((string) ($p['notes'] ?? '')) ?: null,
+            // Opt-in: members see (and reply to) each other's tickets. Enforced
+            // by App\Libraries\TicketAccess on every request.
+            'share_tickets' => empty($p['share_tickets']) ? 0 : 1,
             'updated_at' => date('Y-m-d H:i:s'),
         ];
     }
@@ -52,7 +55,7 @@ class OrgsController extends BaseController
             return redirect()->to('/app/admin/orgs');
         }
         if ($this->db->table('organizations')->where('name', $data['name'])->countAllResults()) {
-            $this->toast('An organization with that name already exists', 'warn');
+            $this->toast(lang('Admin.msg.orgs.nameTaken'), 'warn');
 
             return redirect()->to('/app/admin/orgs');
         }
@@ -60,8 +63,9 @@ class OrgsController extends BaseController
         $this->db->table('organizations')->insert($data);
         $id = (int) $this->db->insertID();
         $n  = $this->request->getPost('auto_assign') ? self::autoAssign($id, $data['domain']) : 0;
-        Audit::log('admin.org_added', $data['name'] . ($n ? ' (+' . $n . ' members by domain)' : ''));
-        $this->toast('Organization created' . ($n ? ' — ' . $n . ' people matched @' . $data['domain'] : ''));
+        Audit::log('admin.org_added', $data['name'] . ($n ? ' (+' . $n . ' members by domain)' : '')
+            . ($data['share_tickets'] ? ' — members can see each other\'s tickets' : ''));
+        $this->toast($n ? lang('Admin.msg.orgs.createdMatched', ['n' => $n, 'domain' => $data['domain']]) : lang('Admin.msg.orgs.created'));
 
         return redirect()->to('/app/admin/orgs');
     }
@@ -70,7 +74,7 @@ class OrgsController extends BaseController
     {
         $org = $this->db->table('organizations')->where('id', $id)->get()->getRowArray();
         if (! $org) {
-            $this->toast('Organization not found', 'warn');
+            $this->toast(lang('Admin.msg.orgs.notFound'), 'warn');
 
             return redirect()->to('/app/admin/orgs');
         }
@@ -78,14 +82,19 @@ class OrgsController extends BaseController
             return redirect()->to('/app/admin/orgs');
         }
         if ($this->db->table('organizations')->where('name', $data['name'])->where('id !=', $id)->countAllResults()) {
-            $this->toast('Another organization already has that name', 'warn');
+            $this->toast(lang('Admin.msg.orgs.nameTakenOther'), 'warn');
 
             return redirect()->to('/app/admin/orgs');
         }
         $this->db->table('organizations')->where('id', $id)->update($data);
         $n = $this->request->getPost('auto_assign') ? self::autoAssign($id, $data['domain']) : 0;
         Audit::log('admin.org_updated', $data['name'] . ($n ? ' (+' . $n . ' members by domain)' : ''));
-        $this->toast($data['name'] . ' updated' . ($n ? ' — ' . $n . ' people matched @' . $data['domain'] : ''));
+        if ((int) ($org['share_tickets'] ?? 0) !== $data['share_tickets']) {
+            Audit::log('admin.org_sharing', $data['name'] . ': members can see each other\'s tickets — ' . ($data['share_tickets'] ? 'on' : 'off'));
+        }
+        $this->toast($n
+            ? lang('Admin.msg.orgs.updatedMatched', ['name' => $data['name'], 'n' => $n, 'domain' => $data['domain']])
+            : lang('Admin.msg.orgs.updated', [$data['name']]));
 
         return redirect()->to('/app/admin/orgs');
     }
@@ -98,7 +107,7 @@ class OrgsController extends BaseController
             $this->db->table('users')->where('org_id', $id)->update(['org_id' => null]);
             $this->db->table('organizations')->where('id', $id)->delete();
             Audit::log('admin.org_deleted', $org['name']);
-            $this->toast($org['name'] . ' deleted', 'bad');
+            $this->toast(lang('Admin.msg.orgs.deleted', [$org['name']]), 'bad');
         }
 
         return redirect()->to('/app/admin/orgs');

@@ -16,7 +16,7 @@ php vendor/bin/phpunit --display-skipped     # show why tests were skipped
 | `tests/feature/` | HTTP tests through the real router, filters and controllers: `AuthTest`, `ScopeTest`, `ApiTest` | yes (`tickethub_test`) |
 | `tests/feature/CsrfTest.php` | CSRF is enforced before any controller runs | no |
 | `tests/session/` | Session handling smoke test | no |
-| `tests/_support/` | `bootstrap-db.php` (PHPUnit bootstrap), `FeatureTestCase` (base class for DB-backed feature tests), `Libraries/ConfigReader` | – |
+| `tests/_support/` | `bootstrap-db.php` (PHPUnit bootstrap), `FeatureTestCase` (base class for DB-backed feature tests), `Libraries/ConfigReader`; `QueuedCurlRequest` (a stubbed HTTP client that answers from a queue and fails on any unexpected request), `TestIdp` (RS256 keys, JWKS and ID tokens for SSO tests), `SettingsStub`, `ApiRequests`, `ScriptedImapTransport`. No test touches the network. | – |
 
 ## The test database
 

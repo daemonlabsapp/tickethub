@@ -34,7 +34,9 @@ class FilesController extends BaseController
             return $this->response->setStatusCode(404, 'Not found');
         }
         $isAgent = $this->isAgentRole() && $this->canSeeTicket($ticket);
-        $allowed = $isAgent || (int) $ticket['requester_id'] === (int) $this->me['id'];
+        // Otherwise the requester rule: own ticket, or a colleague's when the
+        // organization shares tickets (App\Libraries\TicketAccess).
+        $allowed = $isAgent || \App\Libraries\TicketAccess::requesterCanSee($this->me, $ticket);
         if ($allowed && ! $isAgent) {
             // Requesters only get what was actually shown to them: nothing
             // attached to a private note, and a pasted inline image only once a

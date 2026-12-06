@@ -1,22 +1,23 @@
+<?php $brandName = \App\Libraries\Branding::name(); ?>
 <!DOCTYPE html>
 <html lang="<?= esc(service('request')->getLocale(), 'attr') ?>" class="h-full">
 <head>
-<?= view('partials/head', ['title' => lang('Auth.login.title') . ' · ' . lang('Common.app')]) ?>
+<?= view('partials/head', ['title' => lang('Auth.login.title') . ' · ' . $brandName]) ?>
 </head>
 <body class="h-full">
 <div class="min-h-full grid lg:grid-cols-2">
   <section class="th-inverse hidden lg:flex flex-col bg-ink text-white p-10">
     <div class="flex items-center gap-2.5">
-      <span class="w-8 h-8 rounded-md bg-brand grid place-items-center font-display font-bold text-[14px] text-white">TH</span>
+      <?= \App\Libraries\Branding::mark(32) ?>
       <div class="leading-none">
-        <div class="font-display font-semibold text-[16px]"><?= lang('Common.app') ?></div>
-        <div class="text-[11px] tracking-[.14em] text-inverse-faint uppercase mt-[3px]"><?= lang('Common.tagline') ?></div>
+        <div class="font-display font-semibold text-[16px]"><?= esc($brandName) ?></div>
+        <?php if (($brandSub = \App\Libraries\Branding::subtitle()) !== ''): ?><div class="text-[11px] tracking-[.14em] text-inverse-faint uppercase mt-[3px]"><?= esc($brandSub) ?></div><?php endif ?>
       </div>
     </div>
     <div class="flex-1 grid place-items-center">
       <div class="max-w-[400px]">
-        <h1 class="font-display text-[34px] font-semibold leading-[1.15]"><?= lang('Auth.login.pitch') ?></h1>
-        <p class="text-[14px] text-inverse-muted mt-4 leading-relaxed"><?= lang('Auth.login.pitchBody') ?></p>
+        <h1 class="font-display text-[34px] font-semibold leading-[1.15]"><?= esc(\App\Libraries\Branding::headline()) ?></h1>
+        <p class="text-[14px] text-inverse-muted mt-4 leading-relaxed"><?= esc(\App\Libraries\Branding::tagline()) ?></p>
         <div class="mt-8 space-y-3">
           <?php foreach ([['inbox', lang('Auth.login.feature1')], ['clock', lang('Auth.login.feature2')], ['book', lang('Auth.login.feature3')]] as [$ic, $line]): ?>
           <div class="flex items-center gap-3 text-[13px] text-inverse-soft">
@@ -26,14 +27,14 @@
         </div>
       </div>
     </div>
-    <p class="text-[12px] text-inverse-faint"><?= esc(lang('Auth.login.copyright', ['year' => date('Y')])) ?> · <?= esc(lang('Common.version', [TICKETHUB_VERSION])) ?></p>
+    <p class="text-[12px] text-inverse-faint"><?= esc(lang('Auth.login.copyright', ['year' => date('Y'), 'name' => $brandName])) ?> · <?= esc(\App\Libraries\Branding::versionLabel()) ?></p>
   </section>
 
   <section class="flex items-center justify-center p-6">
     <div class="w-full max-w-[380px]">
       <div class="lg:hidden flex items-center gap-2.5 mb-8">
-        <span class="w-8 h-8 rounded-md bg-brand grid place-items-center font-display font-bold text-[14px] text-white" aria-hidden="true">TH</span>
-        <span class="font-display font-semibold text-[16px]"><?= lang('Common.app') ?></span>
+        <?= \App\Libraries\Branding::mark(32) ?>
+        <span class="font-display font-semibold text-[16px]"><?= esc($brandName) ?></span>
       </div>
       <h2 class="font-display text-[24px] font-semibold"><?= lang('Auth.login.heading') ?></h2>
       <p class="text-[13px] text-muted mt-1"><?= lang('Auth.login.intro') ?></p>

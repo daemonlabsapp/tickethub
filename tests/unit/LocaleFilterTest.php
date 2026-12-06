@@ -8,8 +8,9 @@ use App\Filters\Locale;
 use CodeIgniter\Test\CIUnitTestCase;
 
 /**
- * Language order: explicit choice (session) > browser Accept-Language when
- * supported > site default (app_locale) > Config\App::$defaultLocale.
+ * Language order: explicit choice (session) > the user's saved preference
+ * (users.locale) > browser Accept-Language when supported > site default
+ * (app_locale) > Config\App::$defaultLocale.
  *
  * @internal
  */
@@ -19,31 +20,50 @@ final class LocaleFilterTest extends CIUnitTestCase
 
     public function testSessionChoiceBeatsBrowserAndSiteDefault(): void
     {
-        $this->assertSame('en', Locale::pick('en', 'fr', 'fr', self::SUPPORTED, 'en'));
-        $this->assertSame('fr', Locale::pick('fr', 'en', 'en', self::SUPPORTED, 'en'));
+        $this->assertSame('en', Locale::pick('en', null, 'fr', 'fr', self::SUPPORTED, 'en'));
+        $this->assertSame('fr', Locale::pick('fr', null, 'en', 'en', self::SUPPORTED, 'en'));
     }
 
     public function testBrowserLanguageBeatsSiteDefault(): void
     {
-        $this->assertSame('fr', Locale::pick(null, 'fr', 'en', self::SUPPORTED, 'en'));
-        $this->assertSame('en', Locale::pick(null, 'en', 'fr', self::SUPPORTED, 'en'));
+        $this->assertSame('fr', Locale::pick(null, null, 'fr', 'en', self::SUPPORTED, 'en'));
+        $this->assertSame('en', Locale::pick(null, null, 'en', 'fr', self::SUPPORTED, 'en'));
     }
 
     public function testSiteDefaultAppliesWhenBrowserHasNoSupportedLanguage(): void
     {
-        $this->assertSame('fr', Locale::pick(null, null, 'fr', self::SUPPORTED, 'en'));
+        $this->assertSame('fr', Locale::pick(null, null, null, 'fr', self::SUPPORTED, 'en'));
     }
 
     public function testConfigDefaultIsTheLastResort(): void
     {
-        $this->assertSame('en', Locale::pick(null, null, null, self::SUPPORTED, 'en'));
-        $this->assertSame('en', Locale::pick(null, null, '', self::SUPPORTED, 'en'));
+        $this->assertSame('en', Locale::pick(null, null, null, null, self::SUPPORTED, 'en'));
+        $this->assertSame('en', Locale::pick(null, null, null, '', self::SUPPORTED, 'en'));
     }
 
     public function testUnsupportedValuesAreSkipped(): void
     {
-        $this->assertSame('fr', Locale::pick('de', null, 'fr', self::SUPPORTED, 'en'));
-        $this->assertSame('en', Locale::pick('xx', 'yy', 'zz', self::SUPPORTED, 'en'));
+        $this->assertSame('fr', Locale::pick('de', null, null, 'fr', self::SUPPORTED, 'en'));
+        $this->assertSame('en', Locale::pick('xx', 'ww', 'yy', 'zz', self::SUPPORTED, 'en'));
+    }
+
+    public function testSessionChoiceBeatsSavedPreference(): void
+    {
+        $this->assertSame('en', Locale::pick('en', 'fr', 'fr', 'fr', self::SUPPORTED, 'en'));
+    }
+
+    public function testSavedPreferenceBeatsBrowserAndSiteDefault(): void
+    {
+        $this->assertSame('fr', Locale::pick(null, 'fr', 'en', 'en', self::SUPPORTED, 'en'));
+        $this->assertSame('en', Locale::pick(null, 'en', 'fr', 'fr', self::SUPPORTED, 'fr'));
+    }
+
+    public function testAutomaticSavedPreferenceFallsThroughToBrowser(): void
+    {
+        // NULL (Automatic) and a stale, no-longer-supported value both defer to the browser.
+        $this->assertSame('fr', Locale::pick(null, null, 'fr', 'en', self::SUPPORTED, 'en'));
+        $this->assertSame('fr', Locale::pick(null, 'de', 'fr', 'en', self::SUPPORTED, 'en'));
+        $this->assertSame('fr', Locale::pick(null, '', null, 'fr', self::SUPPORTED, 'en'));
     }
 
     public function testAcceptLanguageMatchesRegionalVariantToPrimaryLanguage(): void

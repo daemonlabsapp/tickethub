@@ -297,7 +297,7 @@ class TicketIntake
             $wasRouted = true;
             [$groupId, $routedAgent, $routedPriority, $routedBy, $routedRule] = $this->route(
                 (string) $o['subject'],
-                (string) ($o['category'] ?? 'Software'),
+                (string) ($o['category'] ?? TicketValues::defaultCategory()),
                 (string) ($o['source'] ?? 'Portal')
             );
             $agentId ??= $routedAgent;
@@ -332,7 +332,7 @@ class TicketIntake
             'status'       => $o['status'] ?? 'New',
             'priority'     => $priority,
             'type'         => $type,
-            'category'     => $o['category'] ?? 'Software',
+            'category'     => $o['category'] ?? TicketValues::defaultCategory(),
             'source'       => $o['source'] ?? 'Portal',
             'site'         => $requester['site'] ?? '—',
             'tags'         => json_encode($o['tags'] ?? []),
@@ -358,6 +358,17 @@ class TicketIntake
             $descRow['message_id'] = mb_substr((string) $o['message_id'], 0, 255);
         }
         $this->db->table('ticket_messages')->insert($descRow);
+        // Cc list ($o['cc'], already checked by the caller), stored before the
+        // acknowledgement below goes out so it is copied on it too.
+        if (! empty($o['cc']) && is_array($o['cc'])) {
+            $copied = TicketCc::store((int) $data['id'], $o['cc'], $this->actorId ?: null);
+            if ($copied) {
+                $this->db->table('ticket_messages')->insert([
+                    'ticket_id' => $data['id'], 'kind' => 'system', 'user_id' => null,
+                    'body' => 'Copied (Cc): ' . implode(', ', $copied), 'attachments' => '[]', 'created_at' => $now,
+                ]);
+            }
+        }
         if ($balanced) {
             $this->db->table('ticket_messages')->insert([
                 'ticket_id' => $data['id'], 'kind' => 'system', 'user_id' => null,
@@ -607,7 +618,7 @@ class TicketIntake
             'subject' => $tpl['subject'], 'body' => $tpl['body'],
             'requester_id' => $requesterId,
             'type' => $tpl['type'] ?: 'Incident', 'priority' => $tpl['priority'] ?: 'Medium',
-            'category' => $tpl['category'] ?: 'Software',
+            'category' => $tpl['category'] ?: TicketValues::defaultCategory(),
             'group_id' => $tpl['group_id'] ? (int) $tpl['group_id'] : null,
             'agent_id' => $tpl['agent_id'] ? (int) $tpl['agent_id'] : null,
             'source' => 'Portal',
@@ -752,13 +763,23 @@ class TicketIntake
      */
     private static function looksAutomated(string $from, string $subject, array $headers): ?string
     {
-        $h = [];
-        foreach ($headers as $k => $v) {
-            $h[strtolower(trim((string) $k))] = trim((string) $v);
-        }
         $self = strtolower(trim(Settings::get('mail_from_email')));
         if ($self !== '' && $from === $self) {
             return 'sent from our own address';
+        }
+
+        return self::automatedReason($subject, $headers);
+    }
+
+    /**
+     * Pure: the header/subject half of the auto-reply guard — why this mail
+     * looks machine-sent (auto-reply, bulk, list…), or null.
+     */
+    public static function automatedReason(string $subject, array $headers): ?string
+    {
+        $h = [];
+        foreach ($headers as $k => $v) {
+            $h[strtolower(trim((string) $k))] = trim((string) $v);
         }
         if (isset($h['auto-submitted']) && strtolower($h['auto-submitted']) !== 'no') {
             return 'Auto-Submitted: ' . $h['auto-submitted'];
@@ -879,7 +900,10 @@ class TicketIntake
      * writes nothing to disk.
      *
      * $meta: message_id, in_reply_to, references (string|list), headers
-     * (name => value), from_name.
+     * (name => value), from_name, and to / cc: the mail's other recipients
+     * (a header value "A <a@x>, b@y" or a list of addresses). Those only
+     * matter when the mail opens a NEW ticket: they become its Cc list
+     * (TicketCc::forIntake). A reply never adds to an existing ticket's list.
      *
      * Returns ['ok' => bool, 'ticket' => code|null, 'action' => created|replied|skipped|ignored|duplicate, 'reason' => ...].
      */
@@ -953,12 +977,29 @@ class TicketIntake
                 }
             }
         }
-        // Only the requester, a watcher or an agent may append to a ticket by
-        // referencing it — codes are sequential, so anyone could otherwise guess one.
+        // Only the requester, a watcher, an address on the ticket's Cc list or an
+        // agent may append to a ticket by referencing it — codes are sequential,
+        // so anyone could otherwise guess one. A colleague in an organization
+        // that shares tickets may too, but only while it is open: reopening
+        // someone else's ticket is not theirs to do.
+        $viaCc = false;
         if ($t && ! $isAgent && (int) $t['requester_id'] !== (int) $user['id']
-            && ! in_array((int) $user['id'], self::watcherIds((int) $t['id']), true)) {
-            log_message('info', 'Inbound email referenced {code} from a non-participant; filing a new ticket instead.', ['code' => $t['code']]);
-            $t = null;
+            && ! in_array((int) $user['id'], self::watcherIds((int) $t['id']), true)
+            && ! (th_is_open($t) && TicketAccess::requesterCanSee($user, $t))) {
+            $viaCc = TicketCc::has((int) $t['id'], $from);
+            if (! $viaCc) {
+                log_message('info', 'Inbound email referenced {code} from a non-participant; filing a new ticket instead.', ['code' => $t['code']]);
+                $t = null;
+            }
+        }
+        if ($viaCc) {
+            // The address now has an account (found, or created per the unknown-sender policy).
+            try {
+                $this->db->table('ticket_cc')->where('ticket_id', (int) $t['id'])->where('email', $from)
+                    ->where('user_id', null)->update(['user_id' => (int) $user['id']]);
+            } catch (\Throwable $e) {
+                // only a convenience link
+            }
         }
 
         // ---- reopen window: an old closed ticket gets a fresh one, linked back ----
@@ -1049,8 +1090,9 @@ class TicketIntake
             }
             $fresh = array_merge($t, $upd);
             if ($kind === 'reply') {
-                if ($isAgent) {
-                    // The same promise the reply box makes: the requester is emailed.
+                // The same promise the reply box makes: the requester is emailed
+                // when someone else (an agent, a watcher or a colleague) replies.
+                if ($isAgent || (int) $user['id'] !== (int) $t['requester_id']) {
                     try {
                         Mailer::sendTemplate('Public reply sent', $fresh, $this->userById((int) $t['requester_id']) ?? [], $user, ['message' => $row['body']]);
                     } catch (\Throwable $e) {
@@ -1075,15 +1117,29 @@ class TicketIntake
             $body = $body !== '' ? $body : '(no body)';
             $body = 'Follow-up to ' . $followUpOf['code'] . ' (closed ' . th_rel($followUpOf['resolved_at'] ?: $followUpOf['updated_at']) . ").\n\n" . $body;
         }
+        // Cc list: a fresh mail copies its other To/Cc recipients; a follow-up
+        // to an old ticket (it is a reply) keeps that ticket's list rather than
+        // whoever this reply happened to copy.
+        if ($followUpOf) {
+            $cc = TicketCc::emails((int) $followUpOf['id']);
+        } else {
+            $headers = (array) ($meta['headers'] ?? []);
+            $cc = TicketCc::forIntake(
+                array_merge(TicketCc::parseList($meta['to'] ?? null), TicketCc::parseList($meta['cc'] ?? null)),
+                (string) $user['email'],
+                self::automatedReason($subject, $headers) !== null
+            );
+        }
         $t = $this->create([
             'subject' => $subject !== '' ? mb_substr($subject, 0, 250) : 'Email from ' . $user['name'],
             'body' => $body,
             'requester_id' => $followUpOf ? (int) $followUpOf['requester_id'] : (int) $user['id'],
             'type' => $followUpOf['type'] ?? 'Incident', 'source' => 'Email',
-            'category' => $followUpOf['category'] ?? 'Software',
+            'category' => $followUpOf['category'] ?? TicketValues::defaultCategory(),
             'group_id' => $followUpOf ? (int) $followUpOf['group_id'] : null,
             'attachments' => $atts,
             'message_id' => $messageId,
+            'cc' => $cc,
         ]);
         $noteRefused((int) $t['id']);
         if ($followUpOf) {
