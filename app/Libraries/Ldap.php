@@ -44,7 +44,7 @@ class Ldap
     /**
      * Open a connection and bind with the service account.
      *
-     * @return Connection|resource
+     * @return Connection
      */
     private static function connect()
     {

@@ -306,7 +306,7 @@ class Mailer
             $email->setFrom(Settings::get('mail_from_email'), (Settings::get('mail_from_name') ?: Branding::name()));
             $email->setTo($to);
             if ($cc) {
-                $email->setCC($cc);
+                $email->setCC(implode(', ', $cc));
             }
             $email->setSubject(self::headerText($subject));
             if ($html !== null) {

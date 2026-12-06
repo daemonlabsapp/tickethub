@@ -5,6 +5,7 @@ namespace App\Filters;
 use App\Libraries\Settings;
 use CodeIgniter\Database\Exceptions\DatabaseException;
 use CodeIgniter\Filters\FilterInterface;
+use CodeIgniter\HTTP\IncomingRequest;
 use CodeIgniter\HTTP\RequestInterface;
 use CodeIgniter\HTTP\ResponseInterface;
 
@@ -32,6 +33,9 @@ class Locale implements FilterInterface
 {
     public function before(RequestInterface $request, $arguments = null)
     {
+        if (! $request instanceof IncomingRequest) {
+            return null;
+        }
         $config    = config('App');
         $supported = $config->supportedLocales;
 
@@ -199,18 +203,16 @@ class Locale implements FilterInterface
     private static function siteDefault(): ?string
     {
         try {
-            $value = Settings::get('app_locale', '');
+            return Settings::get('app_locale', '');
         } catch (DatabaseException) {
             return null;
         }
-
-        return is_string($value) ? $value : null;
     }
 
     /**
      * Set the locale on the request and on the (possibly already instantiated) language service.
      */
-    private static function apply(RequestInterface $request, string $locale): void
+    private static function apply(IncomingRequest $request, string $locale): void
     {
         $request->setLocale($locale);
         service('language')->setLocale($request->getLocale());
@@ -218,5 +220,6 @@ class Locale implements FilterInterface
 
     public function after(RequestInterface $request, ResponseInterface $response, $arguments = null)
     {
+        return null;
     }
 }

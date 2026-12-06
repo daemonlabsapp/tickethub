@@ -326,7 +326,7 @@ class TicketHubSeeder extends Seeder
             $db->table('tickets')->insert([
                 'code'         => $code, 'subject' => $subject, 'requester_id' => $req, 'agent_id' => $agent,
                 'group_id'     => $group, 'status' => $status, 'priority' => $priority, 'type' => $type,
-                'category'     => $category, 'source' => $source, 'site' => $sites[$req] ?? '—',
+                'category'     => $category, 'source' => $source, 'site' => $sites[$req],
                 'tags'         => json_encode($tags), 'escalated' => $escalated,
                 'csat_score'   => $csat[0] ?? null, 'csat_comment' => $csat[1] ?? null,
                 'fr_due'       => $frAgo < 0 ? $this->ahead(-$frAgo) : $this->ago($frAgo),

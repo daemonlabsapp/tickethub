@@ -171,7 +171,7 @@ class Saml
      * peer is always verified (the toolkit's own fetcher defaults to not
      * verifying it) and every redirect hop is checked like the first URL.
      *
-     * @return array{entityId?: string, sso?: array, cert?: string}
+     * @return array<string, mixed> the toolkit's IdP settings: entityId, singleSignOnService['url'], x509cert
      */
     public static function fetchIdpMetadata(string $url): array
     {
@@ -220,7 +220,8 @@ class Saml
      */
     public static function processAcs(?string $cookieNonce = null, bool $secure = false): array
     {
-        if (empty($_POST['SAMLResponse'])) {
+        $post = service('request')->getPost();
+        if (empty($post['SAMLResponse'])) {
             throw new RuntimeException('no SAML response was posted — start from the sign-in page.');
         }
 
@@ -228,7 +229,7 @@ class Saml
         // use and maps to the AuthnRequest ID we issued; passing that ID makes
         // the toolkit enforce InResponseTo, so a response we never asked for
         // (or one issued to someone else's sign-in) is refused.
-        $relay     = (string) ($_POST['RelayState'] ?? '');
+        $relay     = (string) ($post['RelayState'] ?? '');
         $requestId = null;
         if (preg_match('/^[a-f0-9]{32}$/', $relay)) {
             $requestId = cache('saml_rs_' . $relay) ?: null;

@@ -16,6 +16,9 @@ final class PdqTest extends BaseCommand
     protected $name        = 'pdq:test';
     protected $description = 'Tests the PDQ Connect connection with the saved settings.';
 
+    /**
+     * @return int
+     */
     public function run(array $params)
     {
         helper('tickethub');

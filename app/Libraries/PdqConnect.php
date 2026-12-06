@@ -76,7 +76,7 @@ class PdqConnect
         }
         $list = self::deviceList($res['data']);
 
-        return ['ok' => true, 'message' => 'Connected — the API answered' . (is_array($list) ? ' (' . count($list) . ' device(s) on the first page)' : '')];
+        return ['ok' => true, 'message' => 'Connected — the API answered (' . count($list) . ' device(s) on the first page)'];
     }
 
     /**

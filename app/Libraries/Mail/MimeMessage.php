@@ -201,6 +201,7 @@ final class MimeMessage
 
     /**
      * @param list<array{0: list<array{0: string, 1: string}>, 1: string}> $children
+     * @param list<string>                                                 $texts
      */
     private function walkAlternative(array $children, int $depth, bool $inRelated, array &$texts): void
     {

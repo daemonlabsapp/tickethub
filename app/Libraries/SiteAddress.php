@@ -414,6 +414,7 @@ final class SiteAddress
         $err       = '';
         [$s, $ctx] = $open(false);
         if ($s === false) {
+            // @phpstan-ignore ternary.alwaysFalse ($err is set by reference in $open)
             return ['target' => $target, 'error' => $err ?: 'connection failed', 'checkedAt' => time()];
         }
         $pem = stream_context_get_params($s)['options']['ssl']['peer_certificate'] ?? null;

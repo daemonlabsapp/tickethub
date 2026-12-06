@@ -1,0 +1,35 @@
+includes:
+    - vendor/codeigniter/phpstan-codeigniter/extension.neon
+
+parameters:
+    level: 5
+    paths:
+        - app
+    excludePaths:
+        - app/Views/*
+        - app/Language/*
+    bootstrapFiles:
+        - system/Test/bootstrap.php
+    scanDirectories:
+        - system/Helpers
+        - app/Helpers
+    tmpDir: writable/cache/phpstan
+    reportUnmatchedIgnoredErrors: true
+    # Docblock types describe intent; keep the runtime checks on data that comes
+    # from outside (cache entries, JSON, CSV, IMAP) instead of trusting them.
+    treatPhpDocTypesAsCertain: false
+    codeigniter:
+        schemaCacheDirectory: %currentWorkingDirectory%/writable/cache/phpstan-schema
+    ignoreErrors:
+        # The extension infers the schema by replaying the migrations on SQLite;
+        # ours use MariaDB SQL (ENUM, ALTER ... MODIFY, foreign keys), so the
+        # replay fails. Queries are covered by the MariaDB feature tests instead.
+        -
+            identifier: codeigniter.migrationNotApplied
+        # Migration::$db is typed as ConnectionInterface, which lacks what every
+        # real connection (BaseConnection) has: fieldExists(), insertID(), $DBDriver.
+        -
+            identifiers:
+                - method.notFound
+                - property.notFound
+            path: app/Database/Migrations/*

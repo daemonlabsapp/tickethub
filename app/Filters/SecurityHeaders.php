@@ -55,6 +55,8 @@ class SecurityHeaders implements FilterInterface
     public function before(RequestInterface $request, $arguments = null)
     {
         Csp::reset();
+
+        return null;
     }
 
     public function after(RequestInterface $request, ResponseInterface $response, $arguments = null)

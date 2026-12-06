@@ -1663,6 +1663,7 @@ function th_markdown_render(string $md, int $depth): string
     $out   = '';
     $para  = [];
     $flush = static function () use (&$para, &$out, $inline): void {
+        // @phpstan-ignore if.alwaysFalse ($para is filled by reference below)
         if ($para) {
             $out .= '<p>' . implode('<br>', array_map($inline, $para)) . '</p>';
             $para = [];

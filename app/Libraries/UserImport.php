@@ -135,7 +135,7 @@ final class UserImport
                 }
                 if (! isset($map['email'])) {
                     fclose($fh);
-                    $found = array_values(array_filter(array_map(static fn ($h) => trim((string) $h), $cells), 'strlen'));
+                    $found = array_values(array_filter(array_map(static fn ($h) => trim((string) $h), $cells), static fn (string $h): bool => $h !== ''));
 
                     return $fail('The header row needs an "email" column'
                         . ($found ? ' (found: ' . mb_substr(implode(', ', $found), 0, 200) . ')' : '') . '.');

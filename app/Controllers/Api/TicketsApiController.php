@@ -113,7 +113,7 @@ class TicketsApiController extends ApiController
             return $this->fail('You can only raise tickets as yourself', 403);
         }
 
-        $groupId = isset($in['group_id']) && $in['group_id'] !== '' && $in['group_id'] !== null ? (int) $in['group_id'] : null;
+        $groupId = isset($in['group_id']) && $in['group_id'] !== '' ? (int) $in['group_id'] : null;
         if ($groupId !== null && ! $this->db->table('groups')->where('id', $groupId)->countAllResults()) {
             return $this->fail('group_id does not match a group', 422);
         }
