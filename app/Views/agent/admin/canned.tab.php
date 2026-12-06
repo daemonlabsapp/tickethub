@@ -5,7 +5,7 @@
  * by each agent from the ticket page and are listed here read-only.
  */
 return [
-    'label' => 'Canned responses',
+    'label' => lang('Admin.canned.label'),
     'icon'  => 'note',
     'order' => 85,
     'data'  => static function ($request, $me): array {

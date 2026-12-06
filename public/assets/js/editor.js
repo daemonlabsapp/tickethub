@@ -123,20 +123,22 @@
     let items = [];
     let loaded = false;
     let active = -1;
+    // Wording comes from data- attributes on the picker so it follows the locale.
+    const say = (key, fallback) => picker.dataset[key] || fallback;
 
     const load = () => fetch(ta.dataset.cannedUrl, { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
       .then((r) => r.json()).then((j) => { items = j.responses || []; loaded = true; ed.canned = items; render(''); })
-      .catch(() => toast('Could not load canned responses', 'warn'));
+      .catch(() => toast(say('loadFailed', 'Could not load canned responses'), 'warn'));
 
     const escapeHtml = (s) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-    const scopeTag = { personal: 'Mine', group: 'Team', global: 'Global' };
+    const scopeTag = { personal: say('scopeMine', 'Mine'), group: say('scopeTeam', 'Team'), global: say('scopeGlobal', 'Global') };
 
     function render(q) {
       q = (q || '').trim().toLowerCase().replace(/^\//, '');
       const rows = items.filter((c) => !q || (c.title + ' ' + (c.shortcut || '') + ' ' + c.body).toLowerCase().includes(q));
       active = rows.length ? 0 : -1;
       if (!rows.length) {
-        list.innerHTML = '<div class="px-3 py-4 text-[13px] text-faint text-center">' + (items.length ? 'No response matches' : 'No canned responses yet') + '</div>';
+        list.innerHTML = '<div class="px-3 py-4 text-[13px] text-faint text-center">' + escapeHtml(items.length ? say('noMatch', 'No response matches') : say('empty', 'No canned responses yet')) + '</div>';
         return;
       }
       list.innerHTML = rows.map((c, i) =>
@@ -144,9 +146,9 @@
         '<div class="min-w-0 flex-1"><div class="flex items-center gap-1.5">' +
         '<span class="text-[13px] font-medium text-ink truncate">' + escapeHtml(c.title) + '</span>' +
         (c.shortcut ? '<code class="font-mono text-[11px] text-brand bg-brand-50 rounded-sm px-1 truncate max-w-[140px]">/' + escapeHtml(c.shortcut) + '</code>' : '') +
-        '<span class="text-[11px] uppercase tracking-wide text-faint ml-auto shrink-0">' + (scopeTag[c.scope] || '') + '</span></div>' +
+        '<span class="text-[11px] uppercase tracking-wide text-faint ml-auto shrink-0">' + escapeHtml(scopeTag[c.scope] || '') + '</span></div>' +
         '<div class="text-[12px] text-muted truncate">' + escapeHtml(c.body.replace(/\s+/g, ' ').slice(0, 90)) + '</div></div>' +
-        (c.mine ? '<button type="button" data-canned-del="' + c.id + '" title="Remove this response" class="shrink-0 w-6 h-6 grid place-items-center rounded-md text-faint opacity-0 group-hover:opacity-100 hover:text-alert hover:bg-alert-50"><svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>' : '') +
+        (c.mine ? '<button type="button" data-canned-del="' + c.id + '" title="' + escapeHtml(say('removeTitle', 'Remove this response')) + '" class="shrink-0 w-6 h-6 grid place-items-center rounded-md text-faint opacity-0 group-hover:opacity-100 hover:text-alert hover:bg-alert-50"><svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>' : '') +
         '</div>').join('');
       list._rows = rows;
     }
@@ -189,7 +191,7 @@
       const del = e.target.closest('[data-canned-del]');
       if (del) {
         e.stopPropagation();
-        if (!confirm('Remove this response from your list?')) return;
+        if (!confirm(say('removeConfirm', 'Remove this response from your list?'))) return;
         const c = csrf();
         const f = document.createElement('form');
         f.method = 'post';
@@ -217,7 +219,7 @@
       if (!m) return;
       const go = () => {
         const c = items.find((x) => x.shortcut && x.shortcut.toLowerCase() === m[1].toLowerCase());
-        if (!c) { toast('No response with the shortcut /' + m[1], 'warn'); return; }
+        if (!c) { toast(say('noShortcut', 'No response with the shortcut {shortcut}').split('{shortcut}').join('/' + m[1]), 'warn'); return; }
         const body = fillVars(c.body, vars);
         replaceRange(ta, line.start, ta.selectionStart, body, line.start + body.length, line.start + body.length);
       };

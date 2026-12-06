@@ -9,7 +9,7 @@ return [
         'feature1'   => 'Unified queue with saved views and bulk triage',
         'feature2'   => 'SLA breach horizon across every open ticket',
         'feature3'   => 'Knowledge base that deflects repeat tickets',
-        'copyright'  => '© {year} TicketHub',
+        'copyright'  => '© {year} {name}',
         'heading'    => 'Sign in',
         'intro'      => 'Use your work email. Agents land in the workspace, everyone else in the help portal.',
         'email'      => 'Work email',
@@ -71,5 +71,17 @@ return [
         'working' => 'Signing you out…',
         'submit'  => 'Sign out',
         'hint'    => 'If nothing happens, press the button.',
+    ],
+
+    // Footers once Admin → Branding renames the service; the product name stays.
+    'brand' => [
+        'poweredBy' => 'Powered by TicketHub v{0}',
+    ],
+
+    // Flash messages after signing in or changing a password.
+    'toast' => [
+        'welcome'         => 'Welcome back, {0}',
+        'passwordChanged' => 'Password changed — sign in with the new one',
+        'recoveryLow'     => '{0, plural, =0 {No recovery codes left — generate new ones under Security} one {Only # recovery code left — generate new ones under Security} other {Only # recovery codes left — generate new ones under Security}}',
     ],
 ];

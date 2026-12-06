@@ -109,6 +109,18 @@ class TicketsApiController extends ApiController
             return $this->fail(\App\Libraries\TicketValues::message($badField), 422);
         }
 
+        // Cc list: agents only; every address checked, one bad one refuses the call.
+        $cc = [];
+        if (array_key_exists('cc', $in) && $in['cc'] !== null && $in['cc'] !== []) {
+            if (! $this->isAgent()) {
+                return $this->fail('Only agents can copy people on a ticket', 403);
+            }
+            [$ccError, $cc] = \App\Libraries\TicketCc::check(['requester_id' => $requesterId ?: (int) $this->me['id']], $in['cc']);
+            if ($ccError !== null) {
+                return $this->fail($ccError, 422);
+            }
+        }
+
         $t = $this->createTicket([
             'subject'      => mb_substr((string) $in['subject'], 0, 250),
             'body'         => (string) $in['body'],
@@ -120,6 +132,7 @@ class TicketsApiController extends ApiController
             'category'     => $values['category'],
             'source'       => 'API',
             'group_id'     => $groupId,
+            'cc'           => $cc,
         ]);
 
         \App\Libraries\Audit::log('api.ticket_created', $t['code']);
@@ -133,7 +146,8 @@ class TicketsApiController extends ApiController
 
     /**
      * PATCH api/tickets/{code} — status, priority, type, category, subject,
-     * agent_id, group_id, tags. Same authorisation as the ticket page:
+     * agent_id, group_id, tags, cc (replaces the whole Cc list; [] clears it).
+     * Same authorisation as the ticket page:
      * canAssignTo() / canUseGroup() decide who may hand work where.
      */
     public function update(string $code)
@@ -149,7 +163,7 @@ class TicketsApiController extends ApiController
         if ($in === null) {
             return $this->fail('Invalid JSON body', 400);
         }
-        $allowedKeys = ['status', 'priority', 'type', 'category', 'subject', 'agent_id', 'group_id', 'tags'];
+        $allowedKeys = ['status', 'priority', 'type', 'category', 'subject', 'agent_id', 'group_id', 'tags', 'cc'];
         $changes = array_intersect_key($in, array_flip($allowedKeys));
         if (! $changes) {
             return $this->fail('Nothing to change — send one of: ' . implode(', ', $allowedKeys), 422);
@@ -194,7 +208,7 @@ class TicketsApiController extends ApiController
                     $allowed = match ($field) {
                         'priority' => array_keys(TH_PRIORITY),
                         'type'     => ['Incident', 'Service request'],
-                        default    => TH_CATEGORIES,
+                        default    => array_merge(th_categories(), [(string) $t['category']]), // active ones, plus keeping the current (maybe deactivated) one
                     };
                     if (! in_array($value, $allowed, true)) {
                         return $this->fail($field . ' must be one of ' . implode(', ', $allowed), 422);
@@ -265,10 +279,28 @@ class TicketsApiController extends ApiController
                     $upd['tags'] = json_encode(array_slice($tags, 0, 20));
                     $notes[] = 'Tags set to ' . ($tags ? implode(', ', $tags) : 'none');
                     break;
+
+                case 'cc':
+                    // Checked here, written below with the rest: a bad address changes nothing.
+                    [$ccError, $ccWanted] = \App\Libraries\TicketCc::check($t, $value === null ? [] : $value);
+                    if ($ccError !== null) {
+                        return $this->fail($ccError, 422);
+                    }
+                    break;
             }
         }
 
-        if (count($upd) > 1) {
+        if (isset($ccWanted)) {
+            $r = \App\Libraries\TicketCc::replace($t, $ccWanted, (int) $this->me['id']);
+            if ($r['added']) {
+                $notes[] = implode(', ', $r['added']) . ' added to Cc by ' . $this->me['name'];
+            }
+            if ($r['removed']) {
+                $notes[] = implode(', ', $r['removed']) . ' removed from Cc by ' . $this->me['name'];
+            }
+        }
+
+        if (count($upd) > 1 || $notes) {
             $this->db->table('tickets')->where('id', $t['id'])->update(th_status_change($t, $upd));
             foreach ($notes as $n) {
                 $this->addSystemNote((int) $t['id'], $n);
@@ -315,7 +347,7 @@ class TicketsApiController extends ApiController
         $this->db->table('tickets')->where('id', $t['id'])->update(th_status_change($t, $upd));
         if ($kind === 'reply') {
             \App\Libraries\TicketIntake::notifyReply(array_merge($t, $upd), (int) $this->me['id'], (string) $this->me['name']);
-            $this->notify('Public reply sent', array_merge($t, $upd), ['message' => $body]);
+            $this->notifyRequesterOfReply(array_merge($t, $upd), $body);
         }
         $this->fireUpdated((int) $t['id']);
 
@@ -344,6 +376,7 @@ class TicketsApiController extends ApiController
             'agent_id'  => $t['agent_id'] ? (int) $t['agent_id'] : null,
             'group_id'  => (int) $t['group_id'],
             'tags'      => json_decode($t['tags'] ?? '[]', true) ?: [],
+            'cc'        => \App\Libraries\TicketCc::emails((int) $t['id']),
             'escalated' => (bool) $t['escalated'],
             'sla'       => ['state' => $sla['state'], 'percent_used' => round($sla['pct'], 1), 'due_at' => $t['res_due']],
             'created_at' => $t['created_at'],

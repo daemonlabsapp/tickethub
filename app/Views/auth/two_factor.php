@@ -1,14 +1,14 @@
 <!DOCTYPE html>
 <html lang="en" class="h-full">
 <head>
-<?= view('partials/head', ['title' => 'Two-factor code · TicketHub']) ?>
+<?= view('partials/head', ['title' => lang('Auth.twoFactor.title') . ' · ' . \App\Libraries\Branding::name()]) ?>
 </head>
 <body class="h-full bg-canvas">
 <div class="min-h-full flex items-center justify-center p-6">
   <div class="w-full max-w-[380px]">
     <div class="flex items-center gap-2.5 mb-8">
-      <span class="w-8 h-8 rounded-md bg-brand grid place-items-center font-display font-bold text-[14px] text-white" aria-hidden="true">TH</span>
-      <span class="font-display font-semibold text-[16px]">TicketHub</span>
+      <?= \App\Libraries\Branding::mark(32) ?>
+      <span class="font-display font-semibold text-[16px]"><?= esc(\App\Libraries\Branding::name()) ?></span>
     </div>
     <div class="bg-white border border-line rounded-xl shadow-card p-6">
       <div class="w-10 h-10 rounded-xl bg-brand-50 border border-brand-100 grid place-items-center text-brand mb-4"><?= th_icon('shield', 'w-5 h-5') ?></div>

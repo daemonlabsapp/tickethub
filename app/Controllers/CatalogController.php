@@ -9,7 +9,7 @@ class CatalogController extends BaseController
     public function index()
     {
         return view('agent/catalog', $this->agentShared() + [
-            'title' => 'Service catalog', 'nav' => 'catalog',
+            'title' => lang('Catalog.title'), 'nav' => 'catalog',
             'items' => $this->db->table('catalog_items')->orderBy('id')->get()->getResultArray(),
             'cat' => (string) ($this->request->getGet('cat') ?: 'All'),
             'canManage' => $this->canManageCatalog(),
@@ -24,7 +24,7 @@ class CatalogController extends BaseController
 
     private function denyManage()
     {
-        $this->toast('Only supervisors and administrators can change the catalog', 'warn');
+        $this->toast(lang('Catalog.toast.manageForbidden'), 'warn');
 
         return redirect()->to('/app/catalog');
     }
@@ -39,7 +39,7 @@ class CatalogController extends BaseController
         $requesterId = (int) $this->request->getPost('requester_id');
         $requester = $requesterId ? $this->db->table('users')->where('id', $requesterId)->where('active', 1)->get()->getRowArray() : null;
         if (! $requester) {
-            $this->toast('Choose an active person to request this for', 'warn');
+            $this->toast(lang('Catalog.toast.chooseRequester'), 'warn');
 
             return redirect()->to('/app/catalog');
         }
@@ -47,7 +47,7 @@ class CatalogController extends BaseController
         if (! $t) {
             return redirect()->to('/app/catalog');
         }
-        $this->toast($t['code'] . ' raised for ' . explode(' ', $requester['name'] ?? '?')[0]);
+        $this->toast(lang('Catalog.toast.raisedFor', ['code' => $t['code'], 'name' => explode(' ', $requester['name'] ?? '?')[0]]));
 
         return redirect()->to('/app/tickets/' . $t['code']);
     }
@@ -66,47 +66,47 @@ class CatalogController extends BaseController
         }
         $decoded = json_decode($json, true);
         if (! is_array($decoded)) {
-            return [[], ['not valid JSON (' . json_last_error_msg() . ')']];
+            return [[], [lang('Catalog.fields.invalidJson', [json_last_error_msg()])]];
         }
         if (! array_is_list($decoded)) {
-            return [[], ['must be a JSON array of field objects']];
+            return [[], [lang('Catalog.fields.notArray')]];
         }
         $out = [];
         $problems = [];
         $seen = [];
         foreach ($decoded as $i => $f) {
-            $n = 'field ' . ($i + 1);
+            $n = $i + 1;
             if (! is_array($f) || array_is_list($f)) {
-                $problems[] = $n . ': must be an object';
+                $problems[] = lang('Catalog.fields.notObject', [$n]);
 
                 continue;
             }
             $k = isset($f['k']) && is_scalar($f['k']) ? trim((string) $f['k']) : '';
             if ($k === '' || ! preg_match('/^[a-z][a-z0-9_-]{0,39}$/', $k)) {
-                $problems[] = $n . ': "k" must be a slug (a-z, 0-9, _ or -, starting with a letter)';
+                $problems[] = lang('Catalog.fields.badKey', [$n]);
             } elseif (isset($seen[$k]) || in_array($k, ['notes', 'requester_id', config('Security')->tokenName], true)) {
-                $problems[] = $n . ': "k" ' . $k . ' is already used';
+                $problems[] = lang('Catalog.fields.keyUsed', ['n' => $n, 'key' => $k]);
             }
             $seen[$k] = true;
             $label = isset($f['label']) && is_scalar($f['label']) ? trim((string) $f['label']) : '';
             if ($label === '') {
-                $problems[] = $n . ': "label" is required';
+                $problems[] = lang('Catalog.fields.noLabel', [$n]);
             }
             $type = isset($f['type']) && is_scalar($f['type']) ? strtolower(trim((string) $f['type'])) : 'text';
             if (! in_array($type, self::FIELD_TYPES, true)) {
-                $problems[] = $n . ': "type" must be one of ' . implode('|', self::FIELD_TYPES);
+                $problems[] = lang('Catalog.fields.badType', ['n' => $n, 'types' => implode('|', self::FIELD_TYPES)]);
             }
             $options = $f['options'] ?? $f['opts'] ?? [];
             if (! is_array($options) || ! array_is_list($options)) {
-                $problems[] = $n . ': "options" must be a list';
+                $problems[] = lang('Catalog.fields.badOptions', [$n]);
                 $options = [];
             }
             $options = array_values(array_filter(array_map(static fn ($o) => is_scalar($o) ? trim((string) $o) : '', $options), static fn ($o) => $o !== ''));
             if ($type === 'select' && ! $options) {
-                $problems[] = $n . ': a select needs at least one entry in "options"';
+                $problems[] = lang('Catalog.fields.noOptions', [$n]);
             }
             if (isset($f['required']) && ! is_bool($f['required']) && ! in_array($f['required'], [0, 1, '0', '1', 'true', 'false'], true)) {
-                $problems[] = $n . ': "required" must be true or false';
+                $problems[] = lang('Catalog.fields.badRequired', [$n]);
             }
             $row = ['k' => $k, 'label' => mb_substr($label, 0, 80), 'type' => $type, 'required' => filter_var($f['required'] ?? false, FILTER_VALIDATE_BOOLEAN)];
             if ($type === 'select') {
@@ -122,13 +122,13 @@ class CatalogController extends BaseController
     {
         $p = $this->request->getPost();
         if (empty($p['name'])) {
-            $this->toast('Name the catalog item', 'warn');
+            $this->toast(lang('Catalog.toast.nameIt'), 'warn');
 
             return null;
         }
         [$fields, $problems] = self::parseFields((string) ($p['fields'] ?? ''));
         if ($problems) {
-            $this->toast('Form fields not saved — ' . implode('; ', array_slice($problems, 0, 4)) . (count($problems) > 4 ? '; …' : ''), 'bad');
+            $this->toast(lang('Catalog.toast.fieldsNotSaved', [implode('; ', array_slice($problems, 0, 4)) . (count($problems) > 4 ? '; …' : '')]), 'bad');
 
             return null;
         }
@@ -149,7 +149,7 @@ class CatalogController extends BaseController
         }
         if ($data = $this->catalogPayload()) {
             $this->db->table('catalog_items')->insert($data);
-            $this->toast('Catalog item added');
+            $this->toast(lang('Catalog.toast.added'));
         }
 
         return redirect()->to('/app/catalog');
@@ -161,13 +161,13 @@ class CatalogController extends BaseController
             return $this->denyManage();
         }
         if (! $this->db->table('catalog_items')->where('id', $id)->countAllResults()) {
-            $this->toast('That catalog item no longer exists', 'warn');
+            $this->toast(lang('Catalog.toast.gone'), 'warn');
 
             return redirect()->to('/app/catalog');
         }
         if ($data = $this->catalogPayload()) {
             $this->db->table('catalog_items')->where('id', $id)->update($data);
-            $this->toast('Catalog item updated');
+            $this->toast(lang('Catalog.toast.updated'));
         }
 
         return redirect()->to('/app/catalog');
@@ -179,19 +179,19 @@ class CatalogController extends BaseController
         // deleting them affects every requester. Gate it the way changes and
         // announcements already are.
         if (! $this->canManageCatalog()) {
-            $this->toast('Only supervisors and administrators can delete this', 'warn');
+            $this->toast(lang('Catalog.toast.deleteForbidden'), 'warn');
 
             return redirect()->to('/app/catalog');
         }
         $item = $this->db->table('catalog_items')->where('id', $id)->get()->getRowArray();
         if (! $item) {
-            $this->toast('That catalog item no longer exists', 'warn');
+            $this->toast(lang('Catalog.toast.gone'), 'warn');
 
             return redirect()->to('/app/catalog');
         }
         $this->db->table('catalog_items')->where('id', $id)->delete();
         \App\Libraries\Audit::log('catalog.deleted', $item['name']);
-        $this->toast($item['name'] . ' deleted', 'bad');
+        $this->toast(lang('Catalog.toast.deleted', [$item['name']]), 'bad');
 
         return redirect()->to('/app/catalog');
     }
@@ -210,12 +210,12 @@ class CatalogController extends BaseController
         foreach ($fields as $f) {
             $value = trim((string) ($p[$f['k']] ?? ''));
             if ($value === '' && $f['required']) {
-                $this->toast('"' . $f['label'] . '" is required', 'warn');
+                $this->toast(lang('Portal.toast.fieldRequired', [$f['label']]), 'warn');
 
                 return null;
             }
             if ($f['type'] === 'select' && $value !== '' && ! in_array($value, $f['options'], true)) {
-                $this->toast('"' . $f['label'] . '" must be one of the listed options', 'warn');
+                $this->toast(lang('Catalog.toast.notAnOption', [$f['label']]), 'warn');
 
                 return null;
             }
@@ -229,6 +229,11 @@ class CatalogController extends BaseController
             'Accounts & access', 'Onboarding' => 'Access',
             default => $item['category'],
         };
+        // Catalog sections are their own list: a name that isn't an active
+        // ticket category (or was renamed in Admin -> Categories) gets the default.
+        if (! in_array($category, th_categories(), true)) {
+            $category = \App\Libraries\TicketValues::defaultCategory();
+        }
 
         $t = $this->createTicket([
             'subject' => $item['name'],

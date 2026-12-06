@@ -2,13 +2,15 @@
 
 namespace App\Controllers;
 
+use App\Libraries\ReportRange;
+
 class ReportsController extends BaseController
 {
     public function index()
     {
         $m = $this->metrics();
 
-        return view('agent/reports', $this->agentShared() + $m + ['title' => 'Reports', 'nav' => 'reports']);
+        return view('agent/reports', $this->agentShared() + $m + ['title' => lang('Reports.title'), 'nav' => 'reports']);
     }
 
     /**
@@ -26,47 +28,59 @@ class ReportsController extends BaseController
         $put = static function (array $cells) use ($out): void {
             fputcsv($out, self::csvRow($cells));
         };
-        $put(["Metric", "Value", "Detail"]);
-        $put(["Window", $m["range"] . " days", $m["ticketsInRange"] . " ticket(s) raised in window"]);
-        $put(["Median first response", $m["medianFr"] ? th_dur($m["medianFr"]) : "-", "Tickets raised in window that were answered"]);
-        $put(["Median resolution", $m["medianRes"] ? th_dur($m["medianRes"]) : "-", "Tickets resolved in window"]);
-        $put(["SLA attainment", $m["slaPct"] === null ? "-" : $m["slaPct"] . "%", "Tickets resolved in window, all priorities"]);
-        $put(["Resolved total", $m["resolvedN"], "Resolved in window (regardless of when raised)"]);
-        $put(["Reopen rate", $m["reopenPct"] === null ? "-" : $m["reopenPct"] . "%", $m["reopenedN"] . " of " . $m["resolvedN"] . " resolved in window"]);
-        $put(["Time logged", $m["timeTotal"] ? th_minutes($m["timeTotal"]) : "-", "On tickets raised in window"]);
-        $put(["Effort per ticket", $m["timePerTicket"] ? th_minutes($m["timePerTicket"]) : "-", "Mean across tickets raised in window"]);
+        // Labels follow the reader's language; figures and dates stay machine-readable.
+        $L = static fn (string $key, array $args = []): string => lang('Reports.csv.' . $key, $args);
+        $put([$L("metric"), $L("value"), $L("detail")]);
+        $rr = $m["rr"];
+        $put([$L("window"), $rr->isCustom() ? $L("windowCustom", ["from" => $rr->from, "to" => $rr->to]) : $L("windowPreset", [$rr->preset]), $L("raisedInWindow", [$m["ticketsInRange"]])]);
+        $put([$L("medianFr"), $m["medianFr"] ? th_dur($m["medianFr"]) : "-", $L("medianFrDetail")]);
+        $put([$L("medianRes"), $m["medianRes"] ? th_dur($m["medianRes"]) : "-", $L("medianResDetail")]);
+        $put([$L("sla"), $m["slaPct"] === null ? "-" : $m["slaPct"] . "%", $L("slaDetail")]);
+        $put([$L("resolvedTotal"), $m["resolvedN"], $L("resolvedDetail")]);
+        $put([$L("reopen"), $m["reopenPct"] === null ? "-" : $m["reopenPct"] . "%", $L("reopenDetail", ["reopened" => $m["reopenedN"], "resolved" => $m["resolvedN"]])]);
+        $put([$L("time"), $m["timeTotal"] ? th_minutes($m["timeTotal"]) : "-", $L("timeDetail")]);
+        $put([$L("effort"), $m["timePerTicket"] ? th_minutes($m["timePerTicket"]) : "-", $L("effortDetail")]);
 
         $put([]);
-        $put(["Agent", "Time logged"]);
+        $put([$L("agent"), $L("time")]);
         foreach ($m["timeByAgent"] as $k => $v) {
             $put([$k, th_minutes((int) $v)]);
         }
 
         $put([]);
-        $put(["Group", "Tickets raised", "Resolved in window", "Avg resolution", "SLA attainment"]);
+        $put([$L("group"), $L("ticketsRaised"), $L("resolvedIn"), $L("avgRes"), $L("sla")]);
         foreach ($m["groupPerf"] as $row) {
             $put([$row["g"]["name"], $row["n"], $row["resolved"], $row["avg"] ? th_dur($row["avg"]) : "-", $row["pct"] === null ? "-" : $row["pct"] . "%"]);
         }
 
         $put([]);
-        $put(["Category", "Tickets raised"]);
+        $put([$L("category"), $L("ticketsRaised")]);
         foreach ($m["cats"] as $k => $v) {
             $put([$k, $v]);
         }
 
         $put([]);
-        $put(["Source", "Tickets raised"]);
+        $put([$L("source"), $L("ticketsRaised")]);
         foreach ($m["srcs"] as $k => $v) {
             $put([$k, $v]);
+        }
+
+        $put([]);
+        $put([$L("bucket." . $m["bucket"]), $L("raised"), $L("resolved")]);
+        foreach ($m["series"] as $b) {
+            $put([th_local($b["start"])->format("Y-m-d"), $b["raised"], $b["resolved"]]);
         }
 
         rewind($out);
         $csv = stream_get_contents($out);
         fclose($out);
 
+        // from/to were validated as Y-m-d by ReportRange, so they are safe in a filename.
+        $window = $rr->isCustom() ? $rr->from . "_" . $rr->to : $rr->preset . "d";
+
         return $this->response
             ->setHeader("Content-Type", "text/csv")
-            ->setHeader("Content-Disposition", "attachment; filename=\"tickethub-reports-" . $m["range"] . "d-" . date("Ymd-His") . ".csv\"")
+            ->setHeader("Content-Disposition", "attachment; filename=\"tickethub-reports-" . $window . "-" . date("Ymd-His") . ".csv\"")
             ->setBody($csv);
     }
     /** Neutralise spreadsheet formula injection: cells starting with = + - @ get a leading quote. */
@@ -87,18 +101,36 @@ class ReportsController extends BaseController
     /** Every figure the reports page shows, for the selected window. */
     private function metrics(): array
     {
-        $range   = (int) ($this->request->getGet('range') ?: 30);
-        // 180 and 365 are the 6- and 12-month windows; every figure below is
-        // derived from $cutoff, so a longer window needs nothing else.
-        $range   = in_array($range, [7, 30, 90, 180, 365], true) ? $range : 30;
-        $cutoff  = time() - $range * 86400;
+        // A preset (7/30/90/180/365 days back from now, open-ended) or a custom
+        // From–To in the display timezone, To inclusive. Every figure below is
+        // filtered through $rr, so all cards share one window.
+        $rr = ReportRange::fromQuery((array) $this->request->getGet(), th_tz());
         // Respect the same group visibility scope as the ticket list, then apply
         // the selected window to EVERY metric on the page (no silent fallback).
         $all     = $this->scopeTickets($this->db->table('tickets')->get()->getResultArray());
-        $tickets = array_values(array_filter($all, static fn ($t) => strtotime($t['created_at']) >= $cutoff));
+        $tickets = array_values(array_filter($all, static fn ($t) => $rr->containsTs((int) strtotime($t['created_at']))));
         // Resolution metrics are about what got closed in the window, whenever it
         // was raised — a 60-day-old ticket resolved yesterday belongs in this week's numbers.
-        $resolvedIn = array_values(array_filter($all, static fn ($t) => $t['resolved_at'] && strtotime($t['resolved_at']) >= $cutoff));
+        $resolvedIn = array_values(array_filter($all, static fn ($t) => $t['resolved_at'] && $rr->containsTs((int) strtotime($t['resolved_at']))));
+
+        // Raised and resolved per day/week/month (by the window's length), in
+        // the display timezone, from the same two populations as the tiles.
+        $series = [];
+        foreach ($rr->buckets() as $b) {
+            $series[] = $b + ['raised' => 0, 'resolved' => 0];
+        }
+        foreach ($tickets as $t) {
+            $i = $rr->bucketIndex((int) strtotime($t['created_at']));
+            if ($i !== null) {
+                $series[$i]['raised']++;
+            }
+        }
+        foreach ($resolvedIn as $t) {
+            $i = $rr->bucketIndex((int) strtotime($t['resolved_at']));
+            if ($i !== null) {
+                $series[$i]['resolved']++;
+            }
+        }
 
         $cats = [];
         $srcs = [];
@@ -193,7 +225,9 @@ class ReportsController extends BaseController
         }
 
         return [
-            'range' => $range, 'cats' => $cats, 'srcs' => $srcs,
+            'rr' => $rr, 'range' => $rr->key(), 'rangeLabel' => $rr->label(),
+            'series' => $series, 'bucket' => $rr->bucket(),
+            'cats' => $cats, 'srcs' => $srcs,
             'medianFr' => $median($frTimes), 'medianRes' => $median($resTimes),
             'slaPct' => $resolvedN ? (int) round($met / $resolvedN * 100) : null,
             'resolvedN' => $resolvedN, 'groupPerf' => $groupPerf,

@@ -191,7 +191,7 @@ class SearchController extends BaseController
         if ($this->request->isAJAX()) {
             return $this->response->setJSON(['ok' => true]);
         }
-        $this->toast('All notifications marked read');
+        $this->toast(lang('Notifications.toast.allRead'));
 
         return redirect()->back();
     }

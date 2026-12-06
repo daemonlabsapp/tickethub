@@ -2,7 +2,7 @@
 
 /** Admin → Webhooks tab. */
 return [
-    'label' => 'Webhooks',
+    'label' => lang('Admin.webhooks.label'),
     'icon'  => 'send',
     'order' => 125,
     'data'  => static function ($request, $me): array {

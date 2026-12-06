@@ -17,7 +17,7 @@ class AddressController extends BaseController
     {
         $pem = is_file(SiteAddress::ROOT_CA_PATH) ? (string) file_get_contents(SiteAddress::ROOT_CA_PATH) : '';
         if (! str_contains($pem, 'BEGIN CERTIFICATE')) {
-            $this->toast('The internal root certificate is not available — is TICKETHUB_TLS=internal and has Caddy started?', 'warn');
+            $this->toast(lang('Admin.msg.address.rootCaMissing'), 'warn');
 
             return redirect()->to('/app/admin/address');
         }

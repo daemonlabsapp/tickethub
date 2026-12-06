@@ -4,7 +4,7 @@ use App\Libraries\SiteAddress;
 
 /** Admin → Address & HTTPS tab. */
 return [
-    'label' => 'Address & HTTPS',
+    'label' => lang('Admin.address.label'),
     'icon'  => 'lock',
     'order' => 105,
     'data'  => static function ($request, $me): array {

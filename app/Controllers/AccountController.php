@@ -36,11 +36,11 @@ class AccountController extends BaseController
             $this->toast(self::passwordPausedMessage(), 'warn');
         } elseif (! password_verify($current, $this->me['password_hash'])) {
             PasswordFailures::record($this->me['email']);
-            $this->toast('Your current password is not right', 'warn');
+            $this->toast(lang('Account.toast.wrongCurrent'), 'warn');
         } elseif ($problem = self::passwordProblem($new, $this->me['email'])) {
             $this->toast($problem, 'warn');
         } elseif ($new !== $confirm) {
-            $this->toast('The two new passwords do not match', 'warn');
+            $this->toast(lang('Account.toast.mismatch'), 'warn');
         } else {
             PasswordFailures::clear($this->me['email']);
             $this->db->table('users')->where('id', $this->me['id'])->update([
@@ -53,7 +53,7 @@ class AccountController extends BaseController
             $this->bumpSessionEpoch();
             $this->db->table('password_resets')->where('email', $this->me['email'])->delete();
             Audit::log('password.changed', $this->me['email']);
-            $this->toast('Password changed — other devices have been signed out');
+            $this->toast(lang('Account.toast.passwordChanged'));
 
             return redirect()->to($this->isAgentRole() ? '/app/dashboard' : '/portal');
         }
@@ -64,8 +64,7 @@ class AccountController extends BaseController
     /** Shown when the account's password-failure cap (see PasswordFailures) is reached. */
     public static function passwordPausedMessage(): string
     {
-        return 'Too many wrong passwords for this account. For your security, password checks are paused for '
-            . PasswordFailures::lockMinutes() . ' minutes — try again after that.';
+        return lang('Account.toast.paused', [PasswordFailures::lockMinutes()]);
     }
 
     /* ---------- shared bits for the account pages ---------- */
@@ -106,7 +105,7 @@ class AccountController extends BaseController
         $pending  = $enabled ? null : (string) $this->session->get('totp_pending_secret');
         $recovery = json_decode((string) ($this->me['totp_recovery'] ?? '[]'), true) ?: [];
 
-        return view('account/security', $this->accountShared('Security') + [
+        return view('account/security', $this->accountShared(lang('Account.security.title')) + [
             'totpEnabled'   => $enabled,
             'totpEnabledAt' => $this->me['totp_enabled_at'] ?? null,
             'pendingSecret' => $pending,
@@ -129,7 +128,7 @@ class AccountController extends BaseController
     public function securityEnrol()
     {
         if (! empty($this->me['totp_enabled_at'])) {
-            $this->toast('Two-factor authentication is already on', 'warn');
+            $this->toast(lang('Account.toast.alreadyOn'), 'warn');
 
             return redirect()->to('/account/security');
         }
@@ -146,12 +145,12 @@ class AccountController extends BaseController
             return redirect()->to('/account/security');
         }
         if (service('throttler')->check('totp_enable_' . $this->me['id'], 10, MINUTE) === false) {
-            $this->toast('Too many attempts — wait a minute', 'warn');
+            $this->toast(lang('Account.toast.waitMinute'), 'warn');
 
             return redirect()->to('/account/security');
         }
         if (! Totp::verify($secret, (string) $this->request->getPost('code'))) {
-            $this->toast('That code did not match. Check the time on your phone and try the current code.', 'warn');
+            $this->toast(lang('Account.toast.codeMismatch'), 'warn');
 
             return redirect()->to('/account/security');
         }
@@ -169,7 +168,7 @@ class AccountController extends BaseController
         $this->bumpSessionEpoch();
         $this->session->setFlashdata('recovery_codes', $codes);
         Audit::log('2fa.enabled', $this->me['email']);
-        $this->toast('Two-factor authentication is on');
+        $this->toast(lang('Account.toast.mfaOn'));
 
         return redirect()->to('/account/security');
     }
@@ -186,7 +185,7 @@ class AccountController extends BaseController
         $this->db->table('users')->where('id', $this->me['id'])->update(['totp_recovery' => json_encode(Totp::hashRecovery($codes))]);
         $this->session->setFlashdata('recovery_codes', $codes);
         Audit::log('2fa.recovery_regenerated', $this->me['email']);
-        $this->toast('New recovery codes generated — the old ones no longer work');
+        $this->toast(lang('Account.toast.codesRegenerated'));
 
         return redirect()->to('/account/security');
     }
@@ -204,8 +203,8 @@ class AccountController extends BaseController
         ]);
         Audit::log('2fa.disabled', $this->me['email']);
         $this->toast(self::mfaRequiredFor($this->me)
-            ? 'Two-factor authentication is off — your role requires it, so set it up again before continuing'
-            : 'Two-factor authentication is off', self::mfaRequiredFor($this->me) ? 'warn' : 'ok');
+            ? lang('Account.toast.mfaOffRequired')
+            : lang('Account.toast.mfaOff'), self::mfaRequiredFor($this->me) ? 'warn' : 'ok');
 
         return redirect()->to('/account/security');
     }
@@ -217,7 +216,7 @@ class AccountController extends BaseController
     private function confirmIdentity(): bool
     {
         if (service('throttler')->check('2fa_confirm_' . $this->me['id'], 5, MINUTE) === false) {
-            $this->toast('Too many attempts — wait a minute', 'warn');
+            $this->toast(lang('Account.toast.waitMinute'), 'warn');
 
             return false;
         }
@@ -234,14 +233,14 @@ class AccountController extends BaseController
                 return true;
             }
             PasswordFailures::record($this->me['email']);
-            $this->toast('Your password is not right', 'warn');
+            $this->toast(lang('Account.toast.wrongPassword'), 'warn');
 
             return false;
         }
         if (Totp::verify(Totp::decryptSecret($this->me['totp_secret']), (string) $this->request->getPost('code'))) {
             return true;
         }
-        $this->toast('Enter the current code from your authenticator app to confirm', 'warn');
+        $this->toast(lang('Account.toast.enterCode'), 'warn');
 
         return false;
     }
@@ -250,7 +249,7 @@ class AccountController extends BaseController
 
     public function notifications()
     {
-        return view('account/notifications', $this->accountShared('Notifications') + [
+        return view('account/notifications', $this->accountShared(lang('Account.notif.title')) + [
             'triggers' => NotificationPrefs::triggers(),
             'prefs'    => NotificationPrefs::load((int) $this->me['id']),
             'digest'   => (bool) ($this->me['notify_digest'] ?? 0),
@@ -270,7 +269,7 @@ class AccountController extends BaseController
         }
         NotificationPrefs::save((int) $this->me['id'], $prefs, (bool) $this->request->getPost('digest'));
         Audit::log('notifications.prefs_saved', $this->me['email']);
-        $this->toast('Notification preferences saved');
+        $this->toast(lang('Account.toast.prefsSaved'));
 
         return redirect()->to('/account/notifications');
     }

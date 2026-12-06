@@ -9,7 +9,7 @@ return [
         'feature1'   => 'File unifiée avec vues enregistrées et triage en masse',
         'feature2'   => 'Horizon de dépassement SLA sur chaque ticket ouvert',
         'feature3'   => 'Base de connaissances qui évite les tickets répétitifs',
-        'copyright'  => '© {year} TicketHub',
+        'copyright'  => '© {year} {name}',
         'heading'    => 'Connexion',
         'intro'      => 'Utilisez votre courriel professionnel. Les agents arrivent dans l’espace de travail, tous les autres dans le portail d’aide.',
         'email'      => 'Courriel professionnel',
@@ -71,5 +71,17 @@ return [
         'working' => 'Déconnexion en cours…',
         'submit'  => 'Se déconnecter',
         'hint'    => 'Si rien ne se passe, appuyez sur le bouton.',
+    ],
+
+    // Footers once Admin → Branding renames the service; the product name stays.
+    'brand' => [
+        'poweredBy' => 'Propulsé par TicketHub v{0}',
+    ],
+
+    // Messages après la connexion ou un changement de mot de passe.
+    'toast' => [
+        'welcome'         => 'Bon retour, {0}',
+        'passwordChanged' => 'Mot de passe modifié — connectez-vous avec le nouveau',
+        'recoveryLow'     => '{0, plural, =0 {Plus aucun code de récupération — générez-en de nouveaux dans Sécurité} one {Plus que # code de récupération — générez-en de nouveaux dans Sécurité} other {Plus que # codes de récupération — générez-en de nouveaux dans Sécurité}}',
     ],
 ];

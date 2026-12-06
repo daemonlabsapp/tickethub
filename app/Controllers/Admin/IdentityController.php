@@ -22,7 +22,7 @@ class IdentityController extends BaseController
         }
         Settings::set('mfa_required_roles', $policy);
         Audit::log('settings.mfa_policy', $policy);
-        $this->toast('Two-factor policy saved');
+        $this->toast(lang('Admin.msg.identity.mfaSaved'));
 
         return redirect()->to(self::TAB);
     }
@@ -42,7 +42,7 @@ class IdentityController extends BaseController
         }
         Settings::set('sso_required_roles', $policy);
         Audit::log('settings.sso_required_policy', $policy);
-        $this->toast('Single sign-on policy saved');
+        $this->toast(lang('Admin.msg.identity.ssoPolicySaved'));
 
         return redirect()->to(self::TAB);
     }
@@ -51,7 +51,7 @@ class IdentityController extends BaseController
     {
         $u = $this->db->table('users')->where('id', $id)->get()->getRowArray();
         if (! $u) {
-            $this->toast('That user no longer exists', 'warn');
+            $this->toast(lang('Admin.msg.identity.userGone'), 'warn');
 
             return redirect()->to(self::TAB);
         }
@@ -62,7 +62,7 @@ class IdentityController extends BaseController
         // means a lost or stolen phone, so every one of them signs in fresh.
         \App\Libraries\Users::signOutEverywhere($id);
         Audit::log('2fa.reset_by_admin', $u['email'] . ' by ' . $this->me['email'], $id);
-        $this->toast('Two-factor reset for ' . $u['name'] . ' — they can enrol again at next sign-in');
+        $this->toast(lang('Admin.msg.identity.mfaReset', [$u['name']]));
 
         return redirect()->to(self::TAB);
     }
@@ -72,7 +72,7 @@ class IdentityController extends BaseController
         $p = $this->request->getPost();
         $issuer = rtrim(trim((string) ($p['oidc_issuer'] ?? '')), '/');
         if ($issuer !== '' && ! preg_match('#^https://[^\s/]+#i', $issuer)) {
-            $this->toast('The issuer must be an https:// URL (e.g. https://accounts.google.com)', 'warn');
+            $this->toast(lang('Admin.msg.identity.issuerHttps'), 'warn');
 
             return redirect()->to(self::TAB);
         }
@@ -95,7 +95,7 @@ class IdentityController extends BaseController
             cache()->delete('oidc_disc_' . md5($issuer));
         }
         Audit::log('settings.oidc', $issuer !== '' ? $issuer : '(cleared)');
-        $this->toast('Single sign-on settings saved');
+        $this->toast(lang('Admin.msg.sso.saved'));
 
         return redirect()->to(self::TAB);
     }
@@ -107,12 +107,14 @@ class IdentityController extends BaseController
             $doc = Oidc::discovery(null, true);
             $bits = [];
             foreach (['authorization_endpoint', 'token_endpoint', 'userinfo_endpoint', 'jwks_uri'] as $k) {
-                $bits[] = $k . ': ' . (! empty($doc[$k]) ? 'yes' : 'missing');
+                $bits[] = lang('Admin.msg.identity.discoveryItem', ['key' => $k, 'state' => ! empty($doc[$k]) ? lang('Admin.msg.identity.discoveryYes') : lang('Admin.msg.identity.discoveryMissing')]);
             }
             $algs = implode(', ', (array) ($doc['id_token_signing_alg_values_supported'] ?? []));
-            $this->toast('Discovery OK — ' . implode(' · ', $bits) . ($algs ? ' · signs with ' . $algs : ''));
+            $this->toast($algs
+                ? lang('Admin.msg.identity.discoveryOkAlgs', ['list' => implode(' · ', $bits), 'algs' => $algs])
+                : lang('Admin.msg.identity.discoveryOk', ['list' => implode(' · ', $bits)]));
         } catch (\Throwable $e) {
-            $this->toast('Discovery failed: ' . $e->getMessage(), 'warn');
+            $this->toast(lang('Admin.msg.identity.discoveryFailed', [$e->getMessage()]), 'warn');
         }
 
         return redirect()->to(self::TAB);
@@ -128,7 +130,7 @@ class IdentityController extends BaseController
         $port = (int) ($p['ldap_port'] ?? 0);
         $filter = trim((string) ($p['ldap_user_filter'] ?? ''));
         if ($filter !== '' && ! str_contains($filter, '{login}')) {
-            $this->toast('The user filter must contain {login}', 'warn');
+            $this->toast(lang('Admin.msg.identity.ldapFilter'), 'warn');
 
             return redirect()->to(self::TAB);
         }
@@ -152,7 +154,7 @@ class IdentityController extends BaseController
             'ldap_create_users'   => isset($p['ldap_create_users']) ? '1' : '0',
         ], ['ldap_bind_password']);
         Audit::log('settings.ldap', trim((string) ($p['ldap_host'] ?? '')) ?: '(cleared)');
-        $this->toast(Ldap::available() ? 'Directory settings saved' : 'Directory settings saved — but php-ldap is not installed, so sign-in stays off', Ldap::available() ? 'ok' : 'warn');
+        $this->toast(Ldap::available() ? lang('Admin.msg.identity.ldapSaved') : lang('Admin.msg.identity.ldapSavedNoExt'), Ldap::available() ? 'ok' : 'warn');
 
         return redirect()->to(self::TAB);
     }
@@ -160,7 +162,7 @@ class IdentityController extends BaseController
     public function testLdap()
     {
         $r = Ldap::test();
-        $this->toast(($r['ok'] ? 'LDAP OK — ' : 'LDAP test failed — ') . $r['message'], $r['ok'] ? 'ok' : 'warn');
+        $this->toast($r['ok'] ? lang('Admin.msg.identity.ldapOk', [$r['message']]) : lang('Admin.msg.identity.ldapFailed', [$r['message']]), $r['ok'] ? 'ok' : 'warn');
 
         return redirect()->to(self::TAB);
     }
@@ -168,7 +170,7 @@ class IdentityController extends BaseController
     public function saveSaml()
     {
         if (! Saml::available()) {
-            $this->toast('SAML settings saved — but the onelogin/php-saml package is not installed, so sign-in stays off. Run composer install.', 'warn');
+            $this->toast(lang('Admin.msg.identity.samlNoPackage'), 'warn');
         }
         $p = $this->request->getPost();
         Settings::saveMany([
@@ -190,7 +192,7 @@ class IdentityController extends BaseController
         ]);
         Audit::log('settings.saml', trim((string) ($p['saml_idp_entity_id'] ?? '')) ?: '(cleared)');
         if (Saml::available()) {
-            $this->toast('SAML settings saved');
+            $this->toast(lang('Admin.msg.identity.samlSaved'));
         }
 
         return redirect()->to(self::TAB);
@@ -201,7 +203,7 @@ class IdentityController extends BaseController
     {
         $url = trim((string) $this->request->getPost('saml_metadata_url'));
         if ($url === '') {
-            $this->toast('Paste the identity provider\'s metadata URL first', 'warn');
+            $this->toast(lang('Admin.msg.identity.metadataUrlFirst'), 'warn');
 
             return redirect()->to(self::TAB);
         }
@@ -214,9 +216,9 @@ class IdentityController extends BaseController
                 'saml_idp_x509cert'  => (string) $idp['x509cert'],
             ]);
             Audit::log('settings.saml_metadata_fetched', $url);
-            $this->toast('Imported entity ID, SSO URL and signing certificate from the metadata document');
+            $this->toast(lang('Admin.msg.identity.metadataImported'));
         } catch (\Throwable $e) {
-            $this->toast('Could not read that metadata document: ' . $e->getMessage(), 'warn');
+            $this->toast(lang('Admin.msg.identity.metadataFailed', [$e->getMessage()]), 'warn');
         }
 
         return redirect()->to(self::TAB);
