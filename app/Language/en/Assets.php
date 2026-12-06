@@ -176,5 +176,20 @@ return [
         'stopped'  => 'stopped at 5000 rows',
         'noName'   => 'line {0}: no name',
         'noUser'   => 'line {line}: no active user {email} (left unassigned)',
+        'refused'  => 'line {line}: not saved — {error}',
+    ],
+
+    // Refusals from App\Models\AssetModel, the last check before an asset row is written.
+    'validation' => [
+        'label' => [
+            'tag' => 'Asset tag',
+        ],
+        'tag'          => 'The asset tag is missing or too long',
+        'nameRequired' => 'Name the asset',
+        'tooLong'      => '{field} can be at most {param} characters',
+        'type'         => 'That is not a valid asset type',
+        'status'       => 'That is not a valid asset status',
+        'holder'       => 'That person does not exist',
+        'warranty'     => 'The warranty date is not a valid date',
     ],
 ];

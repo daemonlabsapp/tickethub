@@ -714,7 +714,6 @@ return [
         'removeNamed'   => 'Supprimer {0}',
         'removeTitle'   => "Supprimer cette réponse\u{a0}?",
         'removeConfirm' => "Supprimer «\u{a0}{0}\u{a0}»\u{a0}? Les agents ne la verront plus.",
-        'migrate'       => 'Lancez {0} pour activer les portées et les raccourcis — d’ici là, toutes les réponses sont globales.',
         'intro'         => "Les réponses globales sont proposées à tous les agents, celles d’un groupe à cette équipe uniquement. Les réponses personnelles sont créées par les agents depuis la zone de réponse («\u{a0}Enregistrer comme réponse\u{a0}») et sont listées ici pour information.",
         'col'           => [
             'response' => 'Réponse',
@@ -747,7 +746,6 @@ return [
         'label'       => 'Catégories',
         'new'         => 'Nouvelle catégorie',
         'add'         => 'Ajouter',
-        'migrate'     => 'Lancez {0} pour créer la table des catégories de tickets. D’ici là, la liste intégrée est utilisée.',
         'introActive' => "Les nouveaux tickets peuvent utiliser les catégories actives\u{a0}; une catégorie désactivée reste sur les tickets qui l’ont et dans les filtres de tickets.",
         'introFixed'  => "Les types (Incident, Demande de service) et les statuts sont fixes\u{a0}: les types déterminent les codes INC/SR, le catalogue et les approbations, et les statuts déterminent l’horloge SLA, les règles de réouverture et les automatisations.",
         'col'         => [
@@ -1058,7 +1056,6 @@ return [
         'delete'        => 'Supprimer',
         'deleteTitle'   => "Supprimer cette organisation\u{a0}?",
         'deleteConfirm' => "Supprimer «\u{a0}{0}\u{a0}»\u{a0}? Ses membres sont conservés et simplement détachés.",
-        'migrate'       => 'Lancez {0} pour créer la table des organisations.',
         'col'           => [
             'org'     => 'Organisation',
             'domain'  => 'Domaine',
@@ -1089,7 +1086,6 @@ return [
         'removeNamed'   => 'Supprimer {0}',
         'removeTitle'   => "Supprimer ce modèle\u{a0}?",
         'removeConfirm' => "Supprimer «\u{a0}{0}\u{a0}»\u{a0}? Toute planification récurrente qui l’utilise est aussi supprimée.",
-        'migrate'       => 'Lancez {0} pour créer les tables ticket_templates et recurring_tickets.',
         'intro'         => "Les agents en choisissent un en haut du formulaire Nouveau ticket\u{a0}; il remplit le ticket et ajoute la liste de tâches. Les superviseurs peuvent aussi enregistrer n’importe quel ticket comme modèle depuis sa page.",
         'col'           => [
             'template'      => 'Modèle',
@@ -1185,7 +1181,6 @@ return [
         'delete'        => 'Supprimer',
         'deleteTitle'   => "Supprimer ce webhook\u{a0}?",
         'deleteConfirm' => "Supprimer «\u{a0}{0}\u{a0}» et son journal de livraison\u{a0}?",
-        'migrate'       => 'Lancez {0} pour créer les tables des webhooks.',
         'field'         => [
             'namePlaceholder' => 'p. ex. Passerelle Slack',
             'events'          => 'Événements',

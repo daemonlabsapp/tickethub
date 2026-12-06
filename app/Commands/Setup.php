@@ -5,6 +5,7 @@ namespace App\Commands;
 use App\Libraries\PasswordPolicy;
 use App\Libraries\SiteAddress;
 use App\Libraries\Users;
+use App\Models\UserModel;
 use CodeIgniter\CLI\BaseCommand;
 use CodeIgniter\CLI\CLI;
 
@@ -34,6 +35,7 @@ class Setup extends BaseCommand
     {
         $db = db_connect();
 
+        // Not a guard for an optional migration: setup run before any migration at all.
         if (! $db->tableExists('users')) {
             CLI::error('The users table does not exist. Run "php spark migrate --all" first.');
 
@@ -102,28 +104,32 @@ class Setup extends BaseCommand
             }
         }
 
-        $now  = date('Y-m-d H:i:s');
-        $hash = password_hash($password, PASSWORD_DEFAULT);
+        $hash  = password_hash($password, PASSWORD_DEFAULT);
+        $model = new UserModel();
 
         $existing = Users::byEmail($email);
         if ($existing) {
-            $db->table('users')->where('id', $existing['id'])->update([
+            $ok = $model->update((int) $existing['id'], UserModel::fit([
                 'name'                 => $name, 'password_hash' => $hash, 'role' => 'Administrator', 'active' => 1,
                 'must_change_password' => 1,
-                'remember_selector'    => null, 'remember_validator' => null, 'remember_expires' => null,
-                'updated_at'           => $now,
-            ]);
-            // Kick out any session that was using the old credentials.
-            $db->table('users')->where('id', $existing['id'])->set('session_epoch', 'session_epoch + 1', false)->update();
+            ]));
+            if ($ok) {
+                // Kick out any session or remembered device that was using the old credentials.
+                Users::signOutEverywhere((int) $existing['id']);
+            }
             $verb = 'Updated';
         } else {
-            $db->table('users')->insert([
-                'name'       => $name, 'email' => $email, 'password_hash' => $hash,
-                'role'       => 'Administrator', 'title' => 'Administrator', 'group_id' => null,
-                'color'      => 'brand', 'active' => 1, 'must_change_password' => 1,
-                'created_at' => $now, 'updated_at' => $now,
-            ]);
+            $ok = $model->insert(UserModel::fit([
+                'name'  => $name, 'email' => $email, 'password_hash' => $hash,
+                'role'  => 'Administrator', 'title' => 'Administrator', 'group_id' => null,
+                'color' => 'brand', 'active' => 1, 'must_change_password' => 1,
+            ])) !== false;
             $verb = 'Created';
+        }
+        if (! $ok) {
+            CLI::error('Account rejected: ' . $model->firstError());
+
+            return EXIT_USER_INPUT;
         }
 
         CLI::newLine();

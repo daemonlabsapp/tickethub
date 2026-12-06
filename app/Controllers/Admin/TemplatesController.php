@@ -6,8 +6,8 @@ use App\Libraries\Audit;
 use App\Libraries\TicketIntake;
 use App\Libraries\TicketValues;
 use CodeIgniter\HTTP\IncomingRequest;
+use DateInvalidTimeZoneException;
 use DateTimeZone;
-use Throwable;
 
 /**
  * Admin → Ticket templates: templates and the recurring schedules built on them.
@@ -19,10 +19,7 @@ class TemplatesController extends AdminBaseController
      */
     public static function tabData(IncomingRequest $request, ?array $me): array
     {
-        $db = db_connect();
-        if (! $db->tableExists('ticket_templates')) {
-            return ['tplRows' => [], 'recurringRows' => [], 'tplReady' => false, 'tplRequesters' => []];
-        }
+        $db   = db_connect();
         $rows = $db->table('ticket_templates')->orderBy('name')->get()->getResultArray();
         $rec  = $db->query(
             'SELECT r.*, t.name AS template_name, u.name AS requester_name FROM recurring_tickets r
@@ -31,7 +28,7 @@ class TemplatesController extends AdminBaseController
         )->getResultArray();
 
         return [
-            'tplRows'       => $rows, 'recurringRows' => $rec, 'tplReady' => true,
+            'tplRows'       => $rows, 'recurringRows' => $rec,
             'tplRequesters' => $db->table('users')->select('id, name, dept')->where('active', 1)->orderBy('name')->get()->getResultArray(),
         ];
     }
@@ -66,8 +63,8 @@ class TemplatesController extends AdminBaseController
 
         return [
             'name'       => mb_substr($name, 0, 100), 'subject' => mb_substr($subject, 0, 250), 'body' => $body,
-            'type'       => in_array($p['type'] ?? '', ['Incident', 'Service request'], true) ? $p['type'] : 'Incident',
-            'priority'   => isset(TH_PRIORITY[$p['priority'] ?? '']) ? $p['priority'] : 'Medium',
+            'type'       => in_array($p['type'] ?? '', TicketValues::allowed('type'), true) ? $p['type'] : TicketValues::DEFAULTS['type'],
+            'priority'   => in_array($p['priority'] ?? '', TicketValues::allowed('priority'), true) ? $p['priority'] : TicketValues::DEFAULTS['priority'],
             'category'   => in_array($p['category'] ?? '', th_categories(), true) ? $p['category'] : TicketValues::defaultCategory(),
             'group_id'   => $groupId, 'agent_id' => $agentId,
             'tasks'      => json_encode(array_map(static fn ($t) => mb_substr($t, 0, 255), $tasks)),
@@ -136,7 +133,7 @@ class TemplatesController extends AdminBaseController
 
         try {
             new DateTimeZone($tz);
-        } catch (Throwable $e) {
+        } catch (DateInvalidTimeZoneException) {
             $this->toast(lang('Admin.msg.templates.badTz', [$tz]), 'warn');
 
             return null;

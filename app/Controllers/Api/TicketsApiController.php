@@ -200,8 +200,8 @@ class TicketsApiController extends ApiController
         foreach ($changes as $field => $value) {
             switch ($field) {
                 case 'status':
-                    if (! isset(TH_STATUS[$value])) {
-                        return $this->fail('status must be one of ' . implode(', ', array_keys(TH_STATUS)), 422);
+                    if (! is_string($value) || ! in_array($value, TicketValues::allowed('status'), true)) {
+                        return $this->fail(TicketValues::message('status'), 422);
                     }
                     if ($value !== $t['status']) {
                         $why = TicketTransitions::refusal($t, $value);
@@ -224,11 +224,8 @@ class TicketsApiController extends ApiController
                 case 'priority':
                 case 'type':
                 case 'category':
-                    $allowed = match ($field) {
-                        'priority' => array_keys(TH_PRIORITY),
-                        'type'     => ['Incident', 'Service request'],
-                        default    => array_merge(th_categories(), [(string) $t['category']]), // active ones, plus keeping the current (maybe deactivated) one
-                    };
+                    // A category may also stay what it is (perhaps since deactivated).
+                    $allowed = TicketValues::allowedFor($field, $t);
                     if (! in_array($value, $allowed, true)) {
                         return $this->fail($field . ' must be one of ' . implode(', ', $allowed), 422);
                     }

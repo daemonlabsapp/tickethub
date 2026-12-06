@@ -14,9 +14,6 @@ class SlaController extends AdminBaseController
      */
     private function priority(array $p): array
     {
-        if (! $this->db->fieldExists('priority', 'slas')) {
-            return [];
-        }
         $priority = (string) ($p['priority'] ?? '');
 
         return ['priority' => array_key_exists($priority, TH_PRIORITY) ? $priority : null];

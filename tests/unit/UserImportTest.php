@@ -27,7 +27,7 @@ final class UserImportTest extends CIUnitTestCase
         return $out;
     }
 
-    private static function plan(array $parsed, array $existing = [], ?array $orgs = [], array $options = [], array $taken = []): array
+    private static function plan(array $parsed, array $existing = [], array $orgs = [], array $options = [], array $taken = []): array
     {
         return UserImport::plan(
             $parsed['rows'],
@@ -323,15 +323,6 @@ final class UserImportTest extends CIUnitTestCase
 
         $this->assertSame('error', $plan['rows'][0]['action'], 'no name for a new person');
         $this->assertSame([], $plan['new_orgs']);
-    }
-
-    public function testOrganizationsTableMissing(): void
-    {
-        $rows = self::byRow(self::plan(UserImport::parse("email,name,organization\na@example.com,A,Acme\nb@example.com,B,\n"), [], null));
-
-        $this->assertSame('error', $rows[2]['action']);
-        $this->assertStringContainsString('not set up', $rows[2]['reason']);
-        $this->assertSame('create', $rows[3]['action']);
     }
 
     public function testLookAlikeAddressIsAnError(): void

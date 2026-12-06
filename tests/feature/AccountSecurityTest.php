@@ -38,6 +38,37 @@ final class AccountSecurityTest extends FeatureTestCase
         return $this->db->table('users')->select('remember_selector')->where('id', $userId)->get()->getRow()->remember_selector;
     }
 
+    public function testPasswordChangeChecksTheStoredPassword(): void
+    {
+        $id     = (int) $this->userByEmail(self::AGENT_EMAIL)['id'];
+        $before = $this->db->table('users')->where('id', $id)->get()->getRow()->password_hash;
+
+        $this->postForm('account/password', ['current' => 'password', 'password' => 'Quiet-Lantern-Orbit-84', 'confirm' => 'Quiet-Lantern-Orbit-84'], $this->sessionFor($id))
+            ->assertRedirectTo('/app/dashboard');
+
+        $after = $this->db->table('users')->where('id', $id)->get()->getRow()->password_hash;
+        $this->assertNotSame($before, $after);
+        $this->assertTrue(password_verify('Quiet-Lantern-Orbit-84', $after));
+    }
+
+    public function testTwoFactorTurnsOffWithThePasswordOrACode(): void
+    {
+        $agent  = (int) $this->userByEmail(self::AGENT_EMAIL)['id'];
+        $secret = Totp::generateSecret();
+        $on     = ['totp_secret' => Totp::encryptSecret($secret), 'totp_enabled_at' => date('Y-m-d H:i:s'), 'totp_recovery' => '[]'];
+        $this->db->table('users')->where('id', $agent)->update($on);
+
+        $this->withSession($this->sessionFor($agent))->get('account/security')->assertOK();
+        $this->postForm('account/security/disable', ['password' => 'password'], $this->sessionFor($agent))->assertRedirectTo('/account/security');
+        $this->assertNull($this->db->table('users')->where('id', $agent)->get()->getRow()->totp_enabled_at, 'local account: the password confirms');
+
+        // An SSO account has no password anyone knows: a current code confirms.
+        $requester = (int) $this->userByEmail(self::REQUESTER_EMAIL)['id'];
+        $this->db->table('users')->where('id', $requester)->update($on + ['auth_provider' => 'oidc']);
+        $this->postForm('account/security/disable', ['code' => Totp::code($secret)], $this->sessionFor($requester))->assertRedirectTo('/account/security');
+        $this->assertNull($this->db->table('users')->where('id', $requester)->get()->getRow()->totp_enabled_at, 'SSO account: the code confirms');
+    }
+
     public function testEnablingTwoFactorEndsOtherSessions(): void
     {
         $agent   = $this->userByEmail(self::AGENT_EMAIL);

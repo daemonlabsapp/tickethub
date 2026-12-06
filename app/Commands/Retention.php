@@ -125,13 +125,13 @@ class Retention extends BaseCommand
                 }
             }
         }
-        if ($s['audit_days'] > 0 && $db->tableExists('audit_log')) {
+        if ($s['audit_days'] > 0) {
             $plan['audit_rows'] = (int) $db->table('audit_log')->where('created_at <', $cutoff($s['audit_days']))->countAllResults();
         }
-        if ($s['webhook_days'] > 0 && $db->tableExists('webhook_deliveries')) {
+        if ($s['webhook_days'] > 0) {
             $plan['webhook_deliveries'] = (int) $db->table('webhook_deliveries')->where('created_at <', $cutoff($s['webhook_days']))->countAllResults();
         }
-        if ($s['notification_days'] > 0 && $db->tableExists('notifications')) {
+        if ($s['notification_days'] > 0) {
             $plan['notifications'] = (int) $db->table('notifications')->where('read_at IS NOT NULL', null, false)
                 ->where('created_at <', $cutoff($s['notification_days']))->countAllResults();
         }
@@ -229,14 +229,10 @@ class Retention extends BaseCommand
             if (! $dry) {
                 foreach (array_chunk($ids, 500) as $chunk) {
                     foreach (self::DEPENDENTS as $table => $col) {
-                        if ($db->tableExists($table)) {
-                            $db->table($table)->whereIn($col, $chunk)->delete();
-                        }
+                        $db->table($table)->whereIn($col, $chunk)->delete();
                     }
-                    if ($db->tableExists('ticket_links')) {
-                        $db->table('ticket_links')->whereIn('from_id', $chunk)->delete();
-                        $db->table('ticket_links')->whereIn('to_id', $chunk)->delete();
-                    }
+                    $db->table('ticket_links')->whereIn('from_id', $chunk)->delete();
+                    $db->table('ticket_links')->whereIn('to_id', $chunk)->delete();
                     $db->table('tickets')->whereIn('id', $chunk)->delete();
                 }
                 $removed = 0;

@@ -10,6 +10,8 @@ use App\Libraries\TicketCc;
 use App\Libraries\TicketIntake;
 use App\Libraries\TicketTransitions;
 use App\Libraries\TicketValues;
+use App\Models\TicketModel;
+use CodeIgniter\Database\Exceptions\DatabaseException;
 use DateTimeImmutable;
 use Throwable;
 
@@ -27,14 +29,14 @@ class TicketsController extends BaseController
      */
     private const FILTER_KEYS = ['q', 'status', 'priority', 'type', 'category', 'source', 'group', 'agent', 'org', 'sort'];
 
-    /**
-     * Organizations exist once another module's migration has added users.org_id.
-     */
-    private function orgFilterAvailable(): bool
-    {
-        static $ok = null;
+    private ?TicketModel $ticketModel = null;
 
-        return $ok ??= $this->db->fieldExists('org_id', 'users') && $this->db->tableExists('organizations');
+    /**
+     * Ticket writes go through the model (App\Models\TicketModel), which checks the values last.
+     */
+    private function tickets(): TicketModel
+    {
+        return $this->ticketModel ??= new TicketModel();
     }
 
     /**
@@ -179,7 +181,7 @@ class TicketsController extends BaseController
         }
         // Organization: a property of the requester, so it is applied through
         // the users row rather than a column on tickets.
-        if (($org = (int) $r->getGet('org')) && $this->orgFilterAvailable()) {
+        if ($org = (int) $r->getGet('org')) {
             $b->where('requester_id IN (SELECT id FROM users WHERE org_id = ' . $org . ')', null, false);
         }
         if ($q = trim((string) $r->getGet('q'))) {
@@ -258,7 +260,7 @@ class TicketsController extends BaseController
             'page'       => $page, 'perPage' => $perPage, 'total' => $total,
             'users'      => $this->users(), 'lastMsgs' => $lastMsgs,
             'filters'    => $filters,
-            'orgs'       => $this->orgFilterAvailable() ? $this->db->table('organizations')->orderBy('name')->get()->getResultArray() : [],
+            'orgs'       => $this->db->table('organizations')->orderBy('name')->get()->getResultArray(),
         ]);
     }
 
@@ -424,13 +426,9 @@ class TicketsController extends BaseController
             $fieldValueMap[(int) $fv['field_id']] = (string) $fv['value'];
         }
 
-        // Change linkage is another migration's column; the sidebar only offers
-        // it once that has run.
-        $hasChanges = $this->db->fieldExists('change_id', 'tickets');
-        $changes    = $hasChanges
-            ? $this->db->table('changes')->whereNotIn('state', ['Completed', 'Rejected', 'Cancelled'])->orderBy('code')->get()->getResultArray()
-            : [];
-        if ($hasChanges && ! empty($t['change_id'])) {
+        // Changes still in flight, for the sidebar's Change picker.
+        $changes = $this->db->table('changes')->whereNotIn('state', ['Completed', 'Rejected', 'Cancelled'])->orderBy('code')->get()->getResultArray();
+        if (! empty($t['change_id'])) {
             // Keep the linked change selectable even when it has since closed.
             $found = false;
 
@@ -456,14 +454,13 @@ class TicketsController extends BaseController
             'canDecide' => $approval
                 ? Approvals::decisionProblem($this->me, $t, $approval) === null
                 : in_array($this->me['role'] ?? '', Approvals::DECIDER_ROLES, true),
-            'canTemplate'   => in_array($this->me['role'] ?? '', ['Administrator', 'Supervisor'], true) && $this->db->tableExists('ticket_templates'),
-            'cannedScoped'  => $this->db->fieldExists('scope', 'canned_responses'),
+            'canTemplate'   => in_array($this->me['role'] ?? '', ['Administrator', 'Supervisor'], true),
             't'             => $t, 'messages' => $messages, 'tasks' => $tasks,
             'linkedAssets'  => $linkedAssets, 'allAssets' => $allAssets,
             'users'         => $this->users(), 'requesterCount' => $requesterCount,
             'slaName'       => $slaName,
             'problems'      => $this->db->table('problems')->orderBy('code')->get()->getResultArray(),
-            'hasChanges'    => $hasChanges, 'changes' => $changes,
+            'changes'       => $changes,
             'fieldValueMap' => $fieldValueMap,
             // A reply held back by the send-time check (holdReply()): its text
             // goes back into the composer.
@@ -516,10 +513,8 @@ class TicketsController extends BaseController
         $row = [
             'ticket_id' => $t['id'], 'kind' => $kind, 'user_id' => $this->me['id'],
             'body'      => $body, 'attachments' => json_encode($atts), 'created_at' => $now,
+            'format'    => 'markdown',
         ];
-        if (TicketIntake::hasMessageFormat()) {
-            $row['format'] = 'markdown';
-        }
         $this->db->table('ticket_messages')->insert($row);
         $set = ['updated_at' => $now];
 
@@ -548,7 +543,7 @@ class TicketsController extends BaseController
 
         $fresh = $move['ticket'];
         if ($kind === 'reply') {
-            $this->notify('Public reply sent', $fresh, ['message' => $body, 'format' => $row['format'] ?? 'text']);
+            $this->notify('Public reply sent', $fresh, ['message' => $body, 'format' => $row['format']]);
             TicketIntake::notifyReply($fresh, (int) $this->me['id'], $this->me['name']);
         }
         TicketTransitions::finish($move); // "Status → Resolved", when it was
@@ -720,13 +715,9 @@ class TicketsController extends BaseController
             case 'priority':
             case 'type':
             case 'category':
-                // Whitelist: these values are rendered into class names and attributes.
-                $allowed = match ($field) {
-                    'priority' => array_keys(TH_PRIORITY),
-                    'type'     => ['Incident', 'Service request'],
-                    default    => array_merge(th_categories(), [(string) $t['category']]), // active ones, plus keeping the current (maybe deactivated) one
-                };
-                if (! in_array($value, $allowed, true)) {
+                // Closed lists: these values are rendered into class names and
+                // attributes. A category may also stay what it is (perhaps since deactivated).
+                if (! in_array($value, TicketValues::allowedFor($field, $t), true)) {
                     return $fail(lang('Tickets.toast.invalid.' . $field));
                 }
                 $upd[$field] = $value;
@@ -755,9 +746,6 @@ class TicketsController extends BaseController
                 break;
 
             case 'change':
-                if (! $this->db->fieldExists('change_id', 'tickets')) {
-                    return $fail(lang('Tickets.toast.changeUnavailable'));
-                }
                 $upd['change_id'] = $value !== '' ? (int) $value : null;
                 if ($value !== '') {
                     $c = $this->db->table('changes')->where('id', (int) $value)->get()->getRowArray();
@@ -776,8 +764,9 @@ class TicketsController extends BaseController
                 return $back;
         }
 
-        if ($upd !== []) {
-            $this->db->table('tickets')->where('id', $t['id'])->update($upd);
+        // Refused (nothing written) only if a value slipped past the checks above.
+        if ($upd !== [] && ! $this->tickets()->update((int) $t['id'], $upd)) {
+            return $fail($this->tickets()->firstError());
         }
 
         foreach ($notes as $n) {
@@ -857,7 +846,7 @@ class TicketsController extends BaseController
         if ($t) {
             $priority = $t['priority'] === 'Urgent' ? 'Urgent' : 'High';
             $upd      = ['escalated' => 1, 'priority' => $priority, 'updated_at' => date('Y-m-d H:i:s')];
-            $this->db->table('tickets')->where('id', $t['id'])->update($upd);
+            $this->tickets()->updateChecked((int) $t['id'], $upd);
             $this->addSystemNote((int) $t['id'], 'Escalated to ' . $priority . ' priority by ' . $this->me['name']);
             // Email + bell for the group's supervisors and the assignee, then the
             // "updated" automation event.
@@ -889,7 +878,7 @@ class TicketsController extends BaseController
         // All or nothing: a failure part-way rolls everything back rather than
         // leaving a ticket without its conversation (or the reverse). The
         // foreign keys cascade these too; deleting them explicitly keeps the
-        // order obvious and works on a database not yet migrated.
+        // order obvious.
         $this->db->transException(true)->transBegin();
 
         try {
@@ -901,6 +890,7 @@ class TicketsController extends BaseController
             $this->db->table('tickets')->whereIn('id', $ids)->delete();
             $this->db->transCommit();
         } catch (Throwable $e) {
+            // Whatever failed is rolled back and rethrown.
             $this->db->transRollback();
             $this->db->resetTransStatus();
 
@@ -980,11 +970,7 @@ class TicketsController extends BaseController
         $this->db->query('UPDATE IGNORE ticket_links SET to_id = ? WHERE to_id = ?', [$tgtId, $srcId]);
         $this->db->table('ticket_links')->where('from_id', $srcId)->orWhere('to_id', $srcId)->delete();
 
-        try {
-            $this->db->table('notifications')->where('ticket_id', $srcId)->update(['ticket_id' => $tgtId, 'url' => site_url('app/tickets/' . $tgt['code'])]);
-        } catch (Throwable $e) {
-            // notifications table missing — nothing to re-point
-        }
+        $this->db->table('notifications')->where('ticket_id', $srcId)->update(['ticket_id' => $tgtId, 'url' => site_url('app/tickets/' . $tgt['code'])]);
         $this->db->table('tickets')->where('id', $srcId)->delete();
 
         return $crossRequester;
@@ -1199,11 +1185,7 @@ class TicketsController extends BaseController
         TicketTransitions::finish($move); // "Request approved" / "Request rejected"
 
         // Mark read any "needs approval" bell entries for this ticket.
-        try {
-            $this->db->table('notifications')->where('ticket_id', $t['id'])->where('kind', 'approval')->where('read_at', null)->update(['read_at' => $now]);
-        } catch (Throwable $e) {
-            // optional
-        }
+        $this->db->table('notifications')->where('ticket_id', $t['id'])->where('kind', 'approval')->where('read_at', null)->update(['read_at' => $now]);
         if ($t['agent_id']) {
             $this->notifyUsers([(int) $t['agent_id']], 'approval', $t['code'] . ' ' . strtolower($decision) . ' by ' . $this->me['name'], site_url('app/tickets/' . $t['code']), (int) $t['id'], $t['subject']);
         }
@@ -1217,7 +1199,7 @@ class TicketsController extends BaseController
     {
         $t = $this->ticketScoped($code);
         if ($t) {
-            $this->db->table('tickets')->where('id', $t['id'])->update(['agent_id' => $this->me['id'], 'updated_at' => date('Y-m-d H:i:s')]);
+            $this->tickets()->updateChecked((int) $t['id'], ['agent_id' => (int) $this->me['id'], 'updated_at' => date('Y-m-d H:i:s')]);
             $this->addSystemNote((int) $t['id'], 'Assigned to ' . $this->me['name']);
             $this->fireUpdated((int) $t['id']);
             $this->toast(lang('Tickets.toast.claimed', ['code' => $t['code']]));
@@ -1253,7 +1235,7 @@ class TicketsController extends BaseController
             ]);
             $this->addSystemNote((int) $t['id'], $u['name'] . ' added as a watcher by ' . $this->me['name']);
             $this->toast(lang('Tickets.toast.watcherAdded', ['name' => $u['name']]));
-        } catch (Throwable $e) {
+        } catch (DatabaseException) {
             $this->toast(lang('Tickets.toast.watcherExists', ['name' => $u['name']]), 'warn');
         }
 
@@ -1561,7 +1543,7 @@ class TicketsController extends BaseController
             $tags = json_decode($t['tags'] ?? '[]', true) ?: [];
             if (! in_array($tag, $tags, true)) {
                 $tags[] = $tag;
-                $this->db->table('tickets')->where('id', $t['id'])->update(['tags' => json_encode($tags), 'updated_at' => date('Y-m-d H:i:s')]);
+                $this->tickets()->updateChecked((int) $t['id'], ['tags' => json_encode($tags), 'updated_at' => date('Y-m-d H:i:s')]);
                 $this->addSystemNote((int) $t['id'], 'Tag "' . $tag . '" added by ' . $this->me['name']);
                 $this->fireUpdated((int) $t['id']);
             }
@@ -1579,7 +1561,7 @@ class TicketsController extends BaseController
             $tags = json_decode($t['tags'] ?? '[]', true) ?: [];
             $kept = array_values(array_filter($tags, static fn ($x) => $x !== $tag));
             if (count($kept) !== count($tags)) {
-                $this->db->table('tickets')->where('id', $t['id'])->update(['tags' => json_encode($kept), 'updated_at' => date('Y-m-d H:i:s')]);
+                $this->tickets()->updateChecked((int) $t['id'], ['tags' => json_encode($kept), 'updated_at' => date('Y-m-d H:i:s')]);
                 $this->addSystemNote((int) $t['id'], 'Tag "' . $tag . '" removed by ' . $this->me['name']);
                 $this->fireUpdated((int) $t['id']);
                 $this->toast(lang('Tickets.toast.tagRemoved'));
@@ -1632,9 +1614,11 @@ class TicketsController extends BaseController
                     $this->toast(lang('Tickets.toast.cannotAssignTickets'), 'warn');
                     break;
                 }
+                $set = ['agent_id' => $agentId, 'updated_at' => $now];
+                $this->tickets()->assertValid($set);
                 $this->db->transStart();
                 $assignRows = $this->db->query('SELECT * FROM tickets WHERE id IN ?  FOR UPDATE', [$ids])->getResultArray();
-                $this->db->table('tickets')->whereIn('id', $ids)->update(['agent_id' => $agentId, 'updated_at' => $now]);
+                $this->tickets()->update($ids, $set);
                 $name = $agentId ? ($this->userById($agentId)['name'] ?? '?') : null;
 
                 foreach ($assignRows as $row) {
@@ -1658,9 +1642,11 @@ class TicketsController extends BaseController
                     $this->toast(lang('Tickets.toast.cannotMoveTickets'), 'warn');
                     break;
                 }
-                $g = $this->db->table('groups')->where('id', $groupId)->get()->getRowArray();
+                $g   = $this->db->table('groups')->where('id', $groupId)->get()->getRowArray();
+                $set = ['group_id' => $groupId, 'updated_at' => $now];
+                $this->tickets()->assertValid($set);
                 $this->db->transStart();
-                $this->db->table('tickets')->whereIn('id', $ids)->update(['group_id' => $groupId, 'updated_at' => $now]);
+                $this->tickets()->update($ids, $set);
 
                 foreach ($ids as $id) {
                     $this->addSystemNote($id, 'Moved to ' . ($g['name'] ?? '?'));
@@ -1709,8 +1695,10 @@ class TicketsController extends BaseController
                     $this->toast(lang('Tickets.toast.invalid.priority'), 'warn');
                     break;
                 }
+                $set = ['priority' => $value, 'updated_at' => $now];
+                $this->tickets()->assertValid($set);
                 $this->db->transStart();
-                $this->db->table('tickets')->whereIn('id', $ids)->update(['priority' => $value, 'updated_at' => $now]);
+                $this->tickets()->update($ids, $set);
 
                 foreach ($ids as $id) {
                     $this->addSystemNote($id, 'Priority set to ' . $value);
@@ -1812,11 +1800,6 @@ class TicketsController extends BaseController
 
             return redirect()->back();
         }
-        if (! $this->db->fieldExists('scope', 'canned_responses')) {
-            $this->toast(lang('Tickets.toast.cannedMigration'), 'warn');
-
-            return redirect()->back();
-        }
         $shortcut = strtolower(trim((string) $this->request->getPost('shortcut'), " /\t"));
         $shortcut = preg_replace('/[^a-z0-9_-]+/', '-', $shortcut) ?: null;
         $now      = date('Y-m-d H:i:s');
@@ -1836,11 +1819,9 @@ class TicketsController extends BaseController
      */
     public function cannedDelete(int $id)
     {
-        if ($this->db->fieldExists('scope', 'canned_responses')) {
-            $this->db->table('canned_responses')->where('id', $id)->where('scope', 'personal')->where('owner_id', (int) $this->me['id'])->delete();
-            $ok = $this->db->affectedRows() > 0;
-            $this->toast(lang($ok ? 'Tickets.toast.cannedRemoved' : 'Tickets.toast.cannedNotYours'), $ok ? 'ok' : 'warn');
-        }
+        $this->db->table('canned_responses')->where('id', $id)->where('scope', 'personal')->where('owner_id', (int) $this->me['id'])->delete();
+        $ok = $this->db->affectedRows() > 0;
+        $this->toast(lang($ok ? 'Tickets.toast.cannedRemoved' : 'Tickets.toast.cannedNotYours'), $ok ? 'ok' : 'warn');
 
         return redirect()->back();
     }
@@ -1856,11 +1837,6 @@ class TicketsController extends BaseController
         }
         if (! in_array($this->me['role'] ?? '', ['Administrator', 'Supervisor'], true)) {
             $this->toast(lang('Tickets.toast.templateRole'), 'warn');
-
-            return redirect()->to('/app/tickets/' . $code);
-        }
-        if (! $this->db->tableExists('ticket_templates')) {
-            $this->toast(lang('Tickets.toast.templateMigration'), 'warn');
 
             return redirect()->to('/app/tickets/' . $code);
         }

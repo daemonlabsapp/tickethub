@@ -399,9 +399,7 @@ $sysEvent = static function (string $body): ?array {
           . th_prop_row(esc(lang('Tickets.field.assignee')), $propForm('agent', (string) ($t['agent_id'] ?? ''), array_merge([['', lang('Tickets.unassigned')]], array_map(static fn ($a) => [$a['id'], $a['name']], $assignableAgents)), lang('Tickets.field.assignee'), $agentCurLabel))
           . th_prop_row(esc(lang('Tickets.field.category')), $propForm('category', (string) $t['category'], th_categories(), lang('Tickets.field.category'), lang('Tickets.ticket.notOffered', [$t['category']])))
           . th_prop_row(esc(lang('Tickets.field.problem')), $propForm('problem', (string) ($t['problem_id'] ?? ''), array_merge([['', lang('Tickets.none')]], array_map(static fn ($p) => [$p['id'], $p['code'] . ' — ' . mb_substr($p['title'], 0, 34)], $problems)), lang('Tickets.field.problem'), lang('Tickets.ticket.deletedProblem', [(string) (int) ($t['problem_id'] ?? 0)])))
-          . (! empty($hasChanges)
-              ? th_prop_row(esc(lang('Tickets.field.change')), $propForm('change', (string) ($t['change_id'] ?? ''), array_merge([['', lang('Tickets.none')]], array_map(static fn ($c) => [$c['id'], $c['code'] . ' — ' . mb_substr($c['title'], 0, 34)], $changes ?? [])), lang('Tickets.field.change'), lang('Tickets.ticket.deletedChange', [(string) (int) ($t['change_id'] ?? 0)])))
-              : '')) ?>
+          . th_prop_row(esc(lang('Tickets.field.change')), $propForm('change', (string) ($t['change_id'] ?? ''), array_merge([['', lang('Tickets.none')]], array_map(static fn ($c) => [$c['id'], $c['code'] . ' — ' . mb_substr($c['title'], 0, 34)], $changes)), lang('Tickets.field.change'), lang('Tickets.ticket.deletedChange', [(string) (int) ($t['change_id'] ?? 0)])))) ?>
 
       <?= $detailsCard ?>
 

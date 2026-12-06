@@ -3,6 +3,7 @@
 namespace App\Controllers\Admin;
 
 use App\Libraries\Audit;
+use App\Models\OrganizationModel;
 use CodeIgniter\HTTP\IncomingRequest;
 
 /**
@@ -15,10 +16,7 @@ class OrgsController extends AdminBaseController
      */
     public static function tabData(IncomingRequest $request, ?array $me): array
     {
-        $db = db_connect();
-        if (! $db->tableExists('organizations')) {
-            return ['orgs' => [], 'orgMembers' => [], 'orgsReady' => false];
-        }
+        $db      = db_connect();
         $members = [];
 
         foreach ($db->query('SELECT org_id, COUNT(*) AS n FROM users WHERE org_id IS NOT NULL GROUP BY org_id')->getResultArray() as $r) {
@@ -28,7 +26,6 @@ class OrgsController extends AdminBaseController
         return [
             'orgs'       => $db->table('organizations')->orderBy('name')->get()->getResultArray(),
             'orgMembers' => $members,
-            'orgsReady'  => true,
         ];
     }
 
@@ -46,7 +43,7 @@ class OrgsController extends AdminBaseController
 
             return null;
         }
-        if ($domain !== '' && ! preg_match('/^[a-z0-9.-]+\.[a-z]{2,}$/', $domain)) {
+        if ($domain !== '' && ! preg_match(OrganizationModel::DOMAIN_PATTERN, $domain)) {
             $this->toast(lang('Admin.msg.orgs.badDomain'), 'warn');
 
             return null;
@@ -59,7 +56,6 @@ class OrgsController extends AdminBaseController
             // Opt-in: members see (and reply to) each other's tickets. Enforced
             // by App\Libraries\TicketAccess on every request.
             'share_tickets' => empty($p['share_tickets']) ? 0 : 1,
-            'updated_at'    => date('Y-m-d H:i:s'),
         ];
     }
 
@@ -87,9 +83,14 @@ class OrgsController extends AdminBaseController
 
             return redirect()->to('/app/admin/orgs');
         }
-        $data['created_at'] = $data['updated_at'];
-        $this->db->table('organizations')->insert($data);
-        $id = (int) $this->db->insertID();
+        $model = new OrganizationModel();
+        $id    = $model->insert($data);
+        if ($id === false) {
+            $this->toast($model->firstError(), 'warn');
+
+            return redirect()->to('/app/admin/orgs');
+        }
+        $id = (int) $id;
         $n  = $this->request->getPost('auto_assign') ? self::autoAssign($id, $data['domain']) : 0;
         Audit::log('admin.org_added', $data['name'] . ($n ? ' (+' . $n . ' members by domain)' : '')
             . ($data['share_tickets'] ? ' — members can see each other\'s tickets' : ''));
@@ -114,7 +115,12 @@ class OrgsController extends AdminBaseController
 
             return redirect()->to('/app/admin/orgs');
         }
-        $this->db->table('organizations')->where('id', $id)->update($data);
+        $model = new OrganizationModel();
+        if (! $model->update($id, $data)) {
+            $this->toast($model->firstError(), 'warn');
+
+            return redirect()->to('/app/admin/orgs');
+        }
         $n = $this->request->getPost('auto_assign') ? self::autoAssign($id, $data['domain']) : 0;
         Audit::log('admin.org_updated', $data['name'] . ($n ? ' (+' . $n . ' members by domain)' : ''));
         if ((int) ($org['share_tickets'] ?? 0) !== $data['share_tickets']) {

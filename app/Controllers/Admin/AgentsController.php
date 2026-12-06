@@ -4,6 +4,8 @@ namespace App\Controllers\Admin;
 
 use App\Libraries\Audit;
 use App\Libraries\Groups;
+use App\Libraries\Users;
+use App\Models\UserModel;
 use CodeIgniter\HTTP\IncomingRequest;
 
 /**
@@ -33,16 +35,20 @@ class AgentsController extends AdminBaseController
         if (! $this->newUserAcceptable($p)) {
             return redirect()->back();
         }
-        $now  = date('Y-m-d H:i:s');
-        $temp = $this->randomPassword();
-        $this->db->table('users')->insert([
-            'name'          => $p['name'], 'email' => strtolower(trim($p['email'])),
+        $temp  = $this->randomPassword();
+        $model = new UserModel();
+        $ok    = $model->insert(UserModel::fit([
+            'name'          => $p['name'], 'email' => Users::normalize($p['email']),
             'password_hash' => password_hash($temp, PASSWORD_DEFAULT),
             'role'          => in_array($p['role'] ?? '', ['Agent', 'Supervisor', 'Administrator'], true) ? $p['role'] : 'Agent',
             'title'         => ($p['title'] ?? '') ?: 'Support Analyst', 'group_id' => Groups::existing((int) ($p['group_id'] ?? 0)) ?? Groups::defaultId(),
             'color'         => 'violet', 'active' => 1, 'must_change_password' => 1,
-            'created_at'    => $now, 'updated_at' => $now,
-        ]);
+        ]));
+        if ($ok === false) {
+            $this->toast($model->firstError(), 'warn');
+
+            return redirect()->back();
+        }
         Audit::log('admin.agent_invited', $p['email']);
         $this->toast($this->inviteMessage($p['name'], $p['email'], $temp));
 
@@ -63,12 +69,16 @@ class AgentsController extends AdminBaseController
 
             return redirect()->to('/app/admin/agents');
         }
-        $this->db->table('users')->where('id', $id)->update([
-            'name'       => $p['name'], 'title' => ($p['title'] ?? '') ?: $u['title'],
-            'role'       => in_array($p['role'] ?? '', ['Agent', 'Supervisor', 'Administrator'], true) ? $p['role'] : $u['role'],
-            'group_id'   => Groups::existing((int) ($p['group_id'] ?? 0)) ?? $u['group_id'],
-            'updated_at' => date('Y-m-d H:i:s'),
-        ]);
+        $model = new UserModel();
+        if (! $model->update($id, UserModel::fit([
+            'name'     => $p['name'], 'title' => ($p['title'] ?? '') ?: $u['title'],
+            'role'     => in_array($p['role'] ?? '', ['Agent', 'Supervisor', 'Administrator'], true) ? $p['role'] : $u['role'],
+            'group_id' => Groups::existing((int) ($p['group_id'] ?? 0)) ?? $u['group_id'],
+        ]))) {
+            $this->toast($model->firstError(), 'warn');
+
+            return redirect()->to('/app/admin/agents');
+        }
         Audit::log('admin.agent_updated', $u['email'] . ' → role ' . ($p['role'] ?? $u['role']));
         $this->toast(lang('Admin.msg.users.updated', [$p['name']]));
 

@@ -1,5 +1,5 @@
 <?php
-/** @var array $endpoints @var array $deliveries @var bool $webhooksReady @var ?string $freshSecret @var bool $allowPrivate @var string $inputCls */
+/** @var array $endpoints @var array $deliveries @var ?string $freshSecret @var bool $allowPrivate @var string $inputCls */
 use App\Libraries\Webhooks;
 
 $epFields = static function (array $ep = []) use ($inputCls) {
@@ -26,9 +26,6 @@ $epFields = static function (array $ep = []) use ($inputCls) {
     return $html . '</div>';
 };
 ?>
-<?php if (! $webhooksReady): ?>
-<?= th_card('<div class="p-4 text-[13px] text-muted">' . lang('Admin.webhooks.migrate', ['<code class="font-mono">php spark migrate</code>']) . '</div>') ?>
-<?php else: ?>
 <?php
 $rows = '';
 foreach ($endpoints as $ep) {
@@ -120,4 +117,3 @@ echo '<form method="post" action="' . site_url('app/admin/webhooks/outbound-poli
   </div>
 </template>
 <?php endforeach ?>
-<?php endif ?>

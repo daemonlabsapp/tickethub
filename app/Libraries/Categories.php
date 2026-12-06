@@ -2,13 +2,13 @@
 
 namespace App\Libraries;
 
-use Throwable;
+use CodeIgniter\Database\Exceptions\DatabaseException;
 
 /**
  * Ticket categories, managed in Admin → Ticket setup → Categories and stored
  * in `ticket_categories`. Read through th_categories(); cached for the
- * request. Before the table exists (a fresh install that has not migrated
- * yet) the built-in TH_CATEGORIES list is used instead.
+ * request. When there is no database to read (the unit tests run without
+ * one) or the table is empty, the built-in TH_CATEGORIES list is used.
  */
 final class Categories
 {
@@ -28,19 +28,7 @@ final class Categories
     }
 
     /**
-     * True once the migration has created the table.
-     */
-    public static function ready(): bool
-    {
-        try {
-            return db_connect()->tableExists('ticket_categories');
-        } catch (Throwable) {
-            return false;
-        }
-    }
-
-    /**
-     * Every row ordered by position, or [] when the table is missing/unreadable.
+     * Every row ordered by position, or [] when the database cannot be read.
      *
      * @return list<array{id:int,name:string,position:int,active:bool}>
      */
@@ -52,12 +40,10 @@ final class Categories
         $rows = [];
 
         try {
-            if (self::ready()) {
-                foreach (db_connect()->table('ticket_categories')->orderBy('position')->orderBy('id')->get()->getResultArray() as $r) {
-                    $rows[] = ['id' => (int) $r['id'], 'name' => (string) $r['name'], 'position' => (int) $r['position'], 'active' => (bool) $r['active']];
-                }
+            foreach (db_connect()->table('ticket_categories')->orderBy('position')->orderBy('id')->get()->getResultArray() as $r) {
+                $rows[] = ['id' => (int) $r['id'], 'name' => (string) $r['name'], 'position' => (int) $r['position'], 'active' => (bool) $r['active']];
             }
-        } catch (Throwable $e) {
+        } catch (DatabaseException $e) {
             log_message('error', 'Ticket categories could not be read: {msg}', ['msg' => $e->getMessage()]);
             $rows = [];
         }

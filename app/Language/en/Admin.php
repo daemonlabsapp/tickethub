@@ -714,7 +714,6 @@ return [
         'removeNamed'   => 'Remove {0}',
         'removeTitle'   => 'Remove this response?',
         'removeConfirm' => 'Remove "{0}"? Agents will no longer see it.',
-        'migrate'       => 'Run {0} to enable scopes and shortcuts — until then every response is global.',
         'intro'         => 'Global responses are offered to every agent, group ones to that team only. Personal responses are created by agents from the reply box ("Save as response") and are listed here for reference.',
         'col'           => [
             'response' => 'Response',
@@ -747,7 +746,6 @@ return [
         'label'       => 'Categories',
         'new'         => 'New category',
         'add'         => 'Add',
-        'migrate'     => 'Run {0} to create the ticket categories table. Until then the built-in list is used.',
         'introActive' => 'New tickets can use active categories; a deactivated one stays on the tickets that have it and in the ticket filters.',
         'introFixed'  => 'Types (Incident, Service request) and statuses are fixed: types drive the INC/SR codes, the catalog and approvals, and statuses drive the SLA clock, reopen rules and automations.',
         'col'         => [
@@ -1058,7 +1056,6 @@ return [
         'delete'        => 'Delete',
         'deleteTitle'   => 'Delete this organization?',
         'deleteConfirm' => 'Delete “{0}”? Its members are kept and simply detached.',
-        'migrate'       => 'Run {0} to create the organizations table.',
         'col'           => [
             'org'     => 'Organization',
             'domain'  => 'Domain',
@@ -1089,7 +1086,6 @@ return [
         'removeNamed'   => 'Remove {0}',
         'removeTitle'   => 'Remove this template?',
         'removeConfirm' => 'Remove "{0}"? Any recurring schedule using it is removed too.',
-        'migrate'       => 'Run {0} to create the ticket_templates and recurring_tickets tables.',
         'intro'         => 'Agents pick one at the top of the New ticket form; it fills the ticket and adds the task list. Supervisors can also save any ticket as a template from its page.',
         'col'           => [
             'template'      => 'Template',
@@ -1185,7 +1181,6 @@ return [
         'delete'        => 'Delete',
         'deleteTitle'   => 'Delete this webhook?',
         'deleteConfirm' => 'Delete “{0}” and its delivery log?',
-        'migrate'       => 'Run {0} to create the webhook tables.',
         'field'         => [
             'namePlaceholder' => 'e.g. Slack bridge',
             'events'          => 'Events',

@@ -21,6 +21,7 @@ class DataController extends AdminBaseController
         try {
             $plan = Retention::plan();
         } catch (Throwable $e) {
+            // Deliberately broad: a preview that cannot be worked out (database or disk) is shown as such, not as a broken page.
             $plan = ['error' => $e->getMessage()];
         }
         $db = db_connect();
@@ -30,9 +31,9 @@ class DataController extends AdminBaseController
             'retentionSettings' => Retention::settings(),
             'retentionTotals'   => [
                 'closed'  => (int) $db->table('tickets')->where('status', 'Closed')->countAllResults(),
-                'audit'   => $db->tableExists('audit_log') ? (int) $db->table('audit_log')->countAllResults() : 0,
-                'webhook' => $db->tableExists('webhook_deliveries') ? (int) $db->table('webhook_deliveries')->countAllResults() : 0,
-                'notif'   => $db->tableExists('notifications') ? (int) $db->table('notifications')->where('read_at IS NOT NULL', null, false)->countAllResults() : 0,
+                'audit'   => (int) $db->table('audit_log')->countAllResults(),
+                'webhook' => (int) $db->table('webhook_deliveries')->countAllResults(),
+                'notif'   => (int) $db->table('notifications')->where('read_at IS NOT NULL', null, false)->countAllResults(),
             ],
         ];
     }

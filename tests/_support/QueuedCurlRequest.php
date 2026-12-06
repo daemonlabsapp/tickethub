@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Support;
 
+use CodeIgniter\HTTP\Exceptions\HTTPException;
 use CodeIgniter\HTTP\Response;
 use CodeIgniter\HTTP\URI;
 use CodeIgniter\Test\Mock\MockCURLRequest;
@@ -29,7 +30,7 @@ use LogicException;
 final class QueuedCurlRequest extends MockCURLRequest
 {
     /**
-     * @var list<array{status: int, body: string}>
+     * @var list<array{status: int, body: string, error?: string}>
      */
     private array $queue = [];
 
@@ -65,6 +66,17 @@ final class QueuedCurlRequest extends MockCURLRequest
         return $this;
     }
 
+    /**
+     * The next request fails the way an unreachable host does in CURLRequest
+     * (an HTTPException carrying curl's error text).
+     */
+    public function queueFailure(string $curlError = 'Could not resolve host: idp.internal.example'): self
+    {
+        $this->queue[] = ['status' => 0, 'body' => '', 'error' => $curlError];
+
+        return $this;
+    }
+
     public function pending(): int
     {
         return count($this->queue);
@@ -85,6 +97,9 @@ final class QueuedCurlRequest extends MockCURLRequest
         $next = array_shift($this->queue);
         if ($next === null) {
             throw new LogicException('Unexpected outbound HTTP request to ' . $url);
+        }
+        if (isset($next['error'])) {
+            throw HTTPException::forCurlError('6', $next['error']);
         }
 
         return 'HTTP/1.1 ' . $next['status'] . " Test\r\nContent-Type: application/json\r\n\r\n" . $next['body'];

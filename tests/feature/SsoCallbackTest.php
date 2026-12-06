@@ -467,6 +467,91 @@ final class SsoCallbackTest extends FeatureTestCase
         $this->assertNull($this->user('riley@tickethub.co'));
     }
 
+    public function testEntraBindingIsAudited(): void
+    {
+        $this->enableEntra();
+
+        $this->entraReturn('oid-jordan', ['mail' => 'jordan.whitfield@tickethub.co'])->assertSessionHas('user_id', 7);
+
+        $this->assertSame(1, $this->audits('sso.linked'), 'binding an account to a directory object is recorded, as for OIDC and SAML');
+    }
+
+    public function testEntraLongDisplayNameIsCutToFit(): void
+    {
+        $this->enableEntra();
+
+        $this->entraReturn('oid-new', ['mail' => 'riley@tickethub.co', 'displayName' => str_repeat('Riley ', 30)]);
+
+        $user = $this->user('riley@tickethub.co');
+        $this->assertNotNull($user);
+        $this->assertSame(100, mb_strlen($user['name']));
+        $this->assertSame('azure', $user['auth_provider']);
+    }
+
+    public function testEntraAddressThatIsNotAnEmailCreatesNothing(): void
+    {
+        $this->enableEntra();
+        $before = $this->db->table('users')->countAllResults();
+
+        $result = $this->entraReturn('oid-new', ['userPrincipalName' => 'not-an-address']);
+
+        $this->assertRefused($result, 'Microsoft sign-in failed: your account has no email address we can match.');
+        $this->assertSame($before, $this->db->table('users')->countAllResults());
+    }
+
+    // ================================================== rules shared by every provider
+
+    public function testOidcBoundAccountIsFoundByItsSubjectAfterTheEmailChanges(): void
+    {
+        $this->enableOidc();
+        $this->db->table('users')->where('id', 7)->update(['sso_subject' => 'oidc|' . self::ISSUER . '|sub-jordan', 'auth_provider' => 'oidc']);
+        $before = $this->db->table('users')->countAllResults();
+
+        // Renamed at the provider: the stable subject still names Jordan.
+        $result = $this->oidcReturn($this->claims('jordan.w@tickethub.co', 'sub-jordan'));
+
+        $result->assertSessionHas('user_id', 7);
+        $this->assertSame($before, $this->db->table('users')->countAllResults(), 'no second account for the same identity');
+    }
+
+    public function testOidcSubjectIsMatchedExactly(): void
+    {
+        $this->enableOidc();
+        $this->db->table('users')->where('id', 7)->update(['sso_subject' => 'oidc|' . self::ISSUER . '|sub-jordan', 'auth_provider' => 'oidc']);
+
+        // The column's collation would call these equal; the subject is case-sensitive.
+        $result = $this->oidcReturn($this->claims('someone.else@tickethub.co', 'SUB-JORDAN'));
+
+        $other = $this->user('someone.else@tickethub.co');
+        $this->assertNotNull($other, 'a new account, not Jordan');
+        $this->assertSame('oidc|' . self::ISSUER . '|SUB-JORDAN', $other['sso_subject']);
+        $result->assertSessionHas('user_id', (int) $other['id']);
+    }
+
+    public function testAdministratorLinkedToAnotherProviderIsNotLinkedByEmail(): void
+    {
+        $this->enableOidc();
+        $this->bindOid('maya.ortiz@tickethub.co', 'oid-maya');
+
+        $result = $this->oidcReturn($this->claims('maya.ortiz@tickethub.co', 'sub-maya'));
+
+        $this->assertRefused($result, 'That email belongs to a local administrator account. Sign in with its email and password instead.');
+        $this->assertNull($this->user('maya.ortiz@tickethub.co')['sso_subject']);
+        $this->assertSame(1, $this->audits('oidc.admin_link_refused'));
+    }
+
+    public function testOidcUnreachableProviderShowsAFixedMessage(): void
+    {
+        $this->enableOidc();
+        $this->http->queueFailure('Could not resolve host: idp.internal.example');
+
+        $result = $this->withSession(['oidc_state' => self::STATE, 'oidc_nonce' => self::NONCE, 'oidc_verifier' => 'verifier-xyz'])
+            ->get('auth/oidc/callback', ['code' => 'auth-code-1', 'state' => self::STATE]);
+
+        // The curl error (internal host names) stays in the log.
+        $this->assertRefused($result, self::LABEL . ' failed: could not reach the identity provider.');
+    }
+
     /**
      * @param list<string> $lines "Name: value" header lines as cURL receives them
      */

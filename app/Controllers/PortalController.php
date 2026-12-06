@@ -7,7 +7,7 @@ use App\Libraries\TicketCc;
 use App\Libraries\TicketIntake;
 use App\Libraries\TicketTransitions;
 use App\Libraries\TicketValues;
-use Throwable;
+use CodeIgniter\Database\Exceptions\DatabaseException;
 
 class PortalController extends CatalogController
 {
@@ -163,8 +163,8 @@ class PortalController extends CatalogController
             'subject'      => $p['subject'], 'body' => $p['body'],
             'requester_id' => (int) $this->me['id'],
             // Optional selects: a request without them must not error, just default.
-            'priority'    => in_array($p['priority'] ?? '', ['Urgent', 'High', 'Medium', 'Low'], true) ? $p['priority'] : 'Medium',
-            'category'    => in_array($p['category'] ?? '', th_categories(), true) ? $p['category'] : TicketValues::defaultCategory(),
+            'priority'    => in_array($p['priority'] ?? '', TicketValues::allowed('priority'), true) ? $p['priority'] : TicketValues::DEFAULTS['priority'],
+            'category'    => in_array($p['category'] ?? '', TicketValues::allowed('category'), true) ? $p['category'] : TicketValues::defaultCategory(),
             'type'        => 'Incident', 'source' => 'Portal',
             'attachments' => $this->storeUploads(),
         ]);
@@ -247,10 +247,8 @@ class PortalController extends CatalogController
         $row = [
             'ticket_id' => $t['id'], 'kind' => 'reply', 'user_id' => $this->me['id'],
             'body'      => $body, 'attachments' => json_encode($atts), 'created_at' => $now,
+            'format'    => 'markdown',
         ];
-        if (TicketIntake::hasMessageFormat()) {
-            $row['format'] = 'markdown';
-        }
         $this->db->table('ticket_messages')->insert($row);
         // A reply answers what we were waiting on (Pending), or reopens a
         // finished ticket (allowed above); either way it is Open again.
@@ -373,7 +371,7 @@ class PortalController extends CatalogController
      */
     private function ticketByCsatToken(string $token): ?array
     {
-        if (! preg_match('/^[a-f0-9]{48}$/', $token) || ! $this->db->fieldExists('csat_token', 'tickets')) {
+        if (! preg_match('/^[a-f0-9]{48}$/', $token)) {
             return null;
         }
 
@@ -450,8 +448,8 @@ class PortalController extends CatalogController
                 'ticket_id' => $t['id'], 'kind' => 'system', 'user_id' => null,
                 'body'      => 'Rated ' . $score . '/5 by email', 'attachments' => '[]', 'created_at' => date('Y-m-d H:i:s'),
             ]);
-        } catch (Throwable $e) {
-            // cosmetic
+        } catch (DatabaseException) {
+            // cosmetic: the rating itself is stored
         }
 
         return $this->ratePage(['state' => 'thanks', 't' => $t, 'token' => $token, 'canComment' => true]);

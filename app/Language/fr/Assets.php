@@ -171,5 +171,20 @@ return [
         'stopped'  => 'arrêt à 5000 lignes',
         'noName'   => 'ligne {0} : aucun nom',
         'noUser'   => 'ligne {line} : aucun utilisateur actif {email} (laissé non attribué)',
+        'refused'  => 'ligne {line} : non enregistrée — {error}',
+    ],
+
+    // Refus de App\Models\AssetModel, dernier contrôle avant l’écriture d’un actif.
+    'validation' => [
+        'label' => [
+            'tag' => 'Étiquette de l’actif',
+        ],
+        'tag'          => 'L’étiquette de l’actif est absente ou trop longue',
+        'nameRequired' => 'Donnez un nom à l’actif',
+        'tooLong'      => '{field} ne peut pas dépasser {param} caractères',
+        'type'         => 'Ce type d’actif n’est pas valide',
+        'status'       => 'Ce statut d’actif n’est pas valide',
+        'holder'       => 'Cette personne n’existe pas',
+        'warranty'     => 'La date de garantie n’est pas une date valide',
     ],
 ];

@@ -5,6 +5,8 @@ namespace App\Controllers;
 use App\Libraries\Audit;
 use App\Libraries\PdqConnect;
 use App\Libraries\Settings;
+use App\Libraries\TicketValues;
+use App\Models\AssetModel;
 
 class AssetsController extends BaseController
 {
@@ -138,20 +140,36 @@ class AssetsController extends BaseController
             return redirect()->back();
         }
 
-        do {
-            $tag = 'AST-' . random_int(1000, 9999);
-        } while ($this->db->table('assets')->where('tag', $tag)->countAllResults());
-
-        $this->db->table('assets')->insert([
-            'tag'            => $tag, 'name' => $p['name'], 'type' => $p['type'] ?? 'Laptop',
-            'model'          => $p['model'] ?: '—', 'serial' => $p['serial'] ?: '—',
+        $assets = new AssetModel();
+        $ok     = $assets->insert([
+            'tag'            => self::freeTag(), 'name' => AssetModel::fit('name', (string) $p['name']), 'type' => (string) ($p['type'] ?? 'Laptop'),
+            'model'          => AssetModel::fit('model', (string) ($p['model'] ?? '')) ?: '—', 'serial' => AssetModel::fit('serial', (string) ($p['serial'] ?? '')) ?: '—',
             'user_id'        => ! empty($p['user_id']) ? (int) $p['user_id'] : null,
-            'site'           => $p['site'] ?? '—', 'status' => ! empty($p['user_id']) ? 'In use' : 'In stock',
+            'site'           => AssetModel::fit('site', (string) ($p['site'] ?? '—')), 'status' => ! empty($p['user_id']) ? 'In use' : 'In stock',
             'warranty_until' => date('Y-m-d H:i:s', time() + 365 * 86400), 'os' => '—',
         ]);
+        if ($ok === false) {
+            $this->toast($assets->firstError(), 'warn');
+
+            return redirect()->back()->withInput();
+        }
         $this->toast(lang('Assets.toast.added'));
 
         return redirect()->to('/app/assets');
+    }
+
+    /**
+     * An unused AST-#### tag.
+     */
+    public static function freeTag(): string
+    {
+        $db = db_connect();
+
+        do {
+            $tag = 'AST-' . random_int(1000, 9999);
+        } while ($db->table('assets')->where('tag', $tag)->countAllResults());
+
+        return $tag;
     }
 
     /**
@@ -233,15 +251,21 @@ class AssetsController extends BaseController
                 $warranty = date('Y-m-d H:i:s', $ts);
             }
         }
-        $this->db->table('assets')->where('id', $id)->update([
-            'name'           => $p['name'], 'type' => $p['type'] ?? $a['type'],
-            'model'          => ($p['model'] ?? '') ?: '—', 'serial' => ($p['serial'] ?? '') ?: '—',
+        $assets = new AssetModel();
+        $ok     = $assets->update($id, [
+            'name'           => AssetModel::fit('name', (string) $p['name']), 'type' => (string) ($p['type'] ?? $a['type']),
+            'model'          => AssetModel::fit('model', (string) ($p['model'] ?? '')) ?: '—', 'serial' => AssetModel::fit('serial', (string) ($p['serial'] ?? '')) ?: '—',
             'user_id'        => ! empty($p['user_id']) ? (int) $p['user_id'] : null,
-            'site'           => $p['site'] ?? $a['site'],
+            'site'           => AssetModel::fit('site', (string) ($p['site'] ?? $a['site'])),
             'status'         => in_array($p['status'] ?? '', array_keys(TH_ASSET_STATUS), true) ? $p['status'] : $a['status'],
-            'os'             => ($p['os'] ?? '') ?: '—',
+            'os'             => AssetModel::fit('os', (string) ($p['os'] ?? '')) ?: '—',
             'warranty_until' => $warranty,
         ]);
+        if (! $ok) {
+            $this->toast($assets->firstError(), 'warn');
+
+            return redirect()->back();
+        }
         $this->toast(lang('Assets.toast.updated', [$a['tag']]));
 
         // Edit is reachable from the list, a ticket sidebar and the asset page,
@@ -351,7 +375,7 @@ class AssetsController extends BaseController
         } elseif ($userId === null && $a['status'] === 'In use') {
             $upd['status'] = 'In stock';
         }
-        $this->db->table('assets')->where('id', $id)->update($upd);
+        (new AssetModel())->update($id, $upd); // the holder was checked above
 
         helper('i18n');
         $this->toast($userId === null
@@ -372,12 +396,15 @@ class AssetsController extends BaseController
         if (! $a) {
             return redirect()->to('/app/assets');
         }
-        $t = $this->createTicket([
+        // Filed under Hardware while that is an active category; otherwise
+        // (renamed, switched off) the default one, as a catalog request is.
+        $category = in_array('Hardware', TicketValues::allowed('category'), true) ? 'Hardware' : TicketValues::defaultCategory();
+        $t        = $this->createTicket([
             'subject' => 'Issue with ' . $a['name'],
             'body'    => 'Raised from asset record ' . $a['tag'] . ' (' . $a['model'] . ', serial ' . $a['serial'] . ').',
             // The holder is the requester; for unassigned kit the agent raising it is.
             'requester_id' => $a['user_id'] ?: (int) $this->me['id'],
-            'type'         => 'Incident', 'category' => 'Hardware', 'priority' => 'Medium', 'source' => 'Walk-up',
+            'type'         => 'Incident', 'category' => $category, 'priority' => 'Medium', 'source' => 'Walk-up',
             // group_id omitted on purpose so the routing rules decide.
         ]);
         $this->db->table('ticket_assets')->insert(['ticket_id' => $t['id'], 'asset_id' => $id]);
@@ -398,6 +425,7 @@ class AssetsController extends BaseController
     public static function importCsv($fh): array
     {
         $db     = db_connect();
+        $assets = new AssetModel();
         $out    = ['created' => 0, 'updated' => 0, 'skipped' => 0, 'problems' => [], 'error' => null];
         $header = fgetcsv($fh);
         if (! is_array($header)) {
@@ -436,10 +464,10 @@ class AssetsController extends BaseController
                 $out['problems'][] = lang('Assets.csv.stopped');
                 break;
             }
-            $name   = mb_substr($cell($row, 'name'), 0, 100);
-            $serial = mb_substr($cell($row, 'serial'), 0, 80);
-            $model  = mb_substr($cell($row, 'model'), 0, 100);
-            $site   = mb_substr($cell($row, 'site'), 0, 60);
+            $name   = AssetModel::fit('name', $cell($row, 'name'));
+            $serial = AssetModel::fit('serial', $cell($row, 'serial'));
+            $model  = AssetModel::fit('model', $cell($row, 'model'));
+            $site   = AssetModel::fit('site', $cell($row, 'site'));
             $type   = $cell($row, 'type');
             $status = $cell($row, 'status');
             $email  = strtolower($cell($row, 'holder_email'));
@@ -489,20 +517,20 @@ class AssetsController extends BaseController
                 $fields['user_id'] = $userId;
             }
 
-            if ($existing) {
-                $db->table('assets')->where('id', $existing['id'])->update($fields);
-                $out['updated']++;
-            } else {
-                do {
-                    $tag = 'AST-' . random_int(1000, 9999);
-                } while ($db->table('assets')->where('tag', $tag)->countAllResults());
-                $db->table('assets')->insert($fields + [
-                    'tag'     => $tag, 'type' => 'Laptop', 'model' => '—', 'serial' => '—', 'site' => '—', 'os' => '—',
+            $saved = $existing
+                ? $assets->update((int) $existing['id'], $fields)
+                : $assets->insert($fields + [
+                    'tag'     => self::freeTag(), 'type' => 'Laptop', 'model' => '—', 'serial' => '—', 'site' => '—', 'os' => '—',
                     'user_id' => null,
                     'status'  => $userId !== null ? 'In use' : 'In stock',
-                ]);
-                $out['created']++;
+                ]) !== false;
+            if (! $saved) {
+                $out['skipped']++;
+                $out['problems'][] = lang('Assets.csv.refused', ['line' => (string) $line, 'error' => $assets->firstError()]);
+
+                continue;
             }
+            $out[$existing ? 'updated' : 'created']++;
         }
 
         return $out;

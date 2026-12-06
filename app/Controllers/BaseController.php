@@ -25,7 +25,8 @@ use Throwable;
 
 /**
  * What every controller starts from: the signed-in user ($this->me, read
- * fresh each request, remembered-device sign-in included), the ticket
+ * fresh each request, remembered-device sign-in included; profile columns
+ * only, UserDirectory::SELF_COLUMNS), the ticket
  * visibility rules (TicketAccess) and the helpers that several controllers
  * share. The work itself lives in libraries — RememberMe, Attachments,
  * MarkdownPreview, UserDirectory, ArticleVotes, PasswordPolicy, TicketIntake —
@@ -66,7 +67,9 @@ abstract class BaseController extends Controller
             $this->rememberMe()->signIn($this->session);
         }
         if ($uid = $this->session->get('user_id')) {
-            $this->me = $this->db->table('users')->where('id', $uid)->get()->getRowArray();
+            // Profile columns only: $me is handed to every view. Code that needs
+            // the password hash or 2FA secrets reads them itself (AccountController).
+            $this->me = UserDirectory::self($this->db, (int) $uid);
 
             // Deactivation and role changes must bite immediately, not at next login.
             if (! $this->me || ! (int) $this->me['active']) {

@@ -2,6 +2,8 @@
 
 namespace App\Libraries;
 
+use App\Models\TicketModel;
+use InvalidArgumentException;
 use Throwable;
 
 /**
@@ -158,14 +160,17 @@ final class TicketTransitions
      *  - set (array)          other columns to write in the same UPDATE (an
      *                         assignee, responded_at, recomputed targets…);
      *                         they win over the status columns. updated_at is
-     *                         always written.
+     *                         always written. The row goes through
+     *                         App\Models\TicketModel's rules first: values
+     *                         they refuse throw InvalidArgumentException
+     *                         before anything is written.
      *  - note (string|false)  the system note to write; default "Status
      *                         changed to {status}" when the status changed,
      *                         false for none. An explicit text is written
      *                         whenever anything was written.
      *  - note_by (?int)       user on the note; default $actorId.
      *  - note_columns (array) extra ticket_messages columns for the note
-     *                         (approval_id), written when the column exists.
+     *                         (approval_id).
      *  - guard (bool)         check refusal() first; default true.
      *  - notify (bool|array)  true (default): "Status → Resolved" when the
      *                         ticket is resolved; [trigger, extra]: that
@@ -182,6 +187,8 @@ final class TicketTransitions
      * written) and after (deferred work, see finish()).
      *
      * @return array{result: string, changed: bool, ticket: array, update: array, after: list<callable>}
+     *
+     * @throws InvalidArgumentException when TicketModel refuses the values (nothing is written)
      */
     public function change(array $ticket, string $to, ?int $actorId, array $context = []): array
     {
@@ -204,8 +211,12 @@ final class TicketTransitions
         $upd += ['updated_at' => $now];
         $changed = $status !== [];
 
+        // Checked before the transaction opens, so a refusal leaves nothing half-done.
+        $tickets = new TicketModel();
+        $tickets->assertValid($upd);
+
         $this->db->transStart();
-        $this->db->table('tickets')->where('id', (int) $ticket['id'])->update($upd);
+        $tickets->update((int) $ticket['id'], $upd);
 
         $note = $context['note'] ?? null;
         if ($note === null && $changed) {
@@ -264,27 +275,13 @@ final class TicketTransitions
         try {
             (new AutomationEngine())->event('Ticket is updated', $ticketId);
         } catch (Throwable $e) {
+            // Deliberately broad: automations and webhooks must not break the action that fired them.
             log_message('error', 'Automation event failed: {msg}', ['msg' => $e->getMessage()]);
-        }
-    }
-
-    /**
-     * Does ticket_messages have the approval_id link yet (ApprovalNoteLink)?
-     */
-    public static function messagesLinkApprovals(): bool
-    {
-        try {
-            return db_connect()->fieldExists('approval_id', 'ticket_messages');
-        } catch (Throwable $e) {
-            return false;
         }
     }
 
     private function writeNote(int $ticketId, string $body, ?int $userId, string $now, array $columns): void
     {
-        if (isset($columns['approval_id']) && ! self::messagesLinkApprovals()) {
-            unset($columns['approval_id']);
-        }
         $this->db->table('ticket_messages')->insert([
             'ticket_id' => $ticketId, 'kind' => 'system', 'user_id' => $userId,
             'body'      => $body, 'attachments' => '[]', 'created_at' => $now,
@@ -303,8 +300,9 @@ final class TicketTransitions
             $agent     = ! empty($ticket['agent_id'])
                 ? $this->db->table('users')->where('id', (int) $ticket['agent_id'])->get()->getRowArray()
                 : null;
-            Mailer::sendTemplate($trigger, $ticket, $requester, $agent, $extra);
+            service('mailer')->sendTemplate($trigger, $ticket, $requester, $agent, $extra);
         } catch (Throwable $e) {
+            // Deliberately broad: a mail failure must never undo the change it reports.
             log_message('error', 'notify({trigger}) failed: {msg}', ['trigger' => $trigger, 'msg' => $e->getMessage()]);
         }
     }

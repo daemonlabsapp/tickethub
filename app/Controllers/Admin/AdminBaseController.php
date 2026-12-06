@@ -4,6 +4,7 @@ namespace App\Controllers\Admin;
 
 use App\Controllers\BaseController;
 use App\Libraries\Mailer;
+use App\Libraries\Users;
 
 /**
  * Helpers several Admin tab controllers share. The routes put every Admin
@@ -27,7 +28,8 @@ abstract class AdminBaseController extends BaseController
 
             return false;
         }
-        if ($this->db->table('users')->where('email', $p['email'])->countAllResults()) {
+        // Look-alikes count as taken (Users::emailTaken): never a second account for one mailbox.
+        if (Users::emailTaken((string) $p['email'])) {
             $this->toast(lang('Admin.msg.users.emailTaken'), 'warn');
 
             return false;

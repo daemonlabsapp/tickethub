@@ -19,7 +19,7 @@ class MeApiController extends ApiController
             'email'    => $this->me['email'],
             'role'     => $this->me['role'],
             'group'    => $group ? ['id' => (int) $group['id'], 'name' => $group['name']] : null,
-            'org_id'   => isset($this->me['org_id']) && $this->me['org_id'] ? (int) $this->me['org_id'] : null,
+            'org_id'   => $this->me['org_id'] ? (int) $this->me['org_id'] : null,
             'is_agent' => $this->isAgent(),
             'is_admin' => $this->isAdmin(),
             'token'    => $token ? ['id' => (int) $token['id'], 'name' => $token['name'], 'created_at' => $token['created_at'], 'expires_at' => $token['expires_at']] : null,

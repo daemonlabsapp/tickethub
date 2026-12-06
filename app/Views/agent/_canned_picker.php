@@ -9,10 +9,8 @@
   data-no-shortcut="<?= esc(lang('Modals.canned.noShortcut'), 'attr') ?>">
   <button type="button" data-canned-toggle aria-haspopup="true" class="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg border border-line bg-white text-[12px] font-medium text-ink-500 hover:bg-canvas" title="<?= esc(lang('Modals.canned.insertTitle'), 'attr') ?>">
     <?= th_icon('note', 'w-3.5 h-3.5 text-faint') ?><?= lang('Modals.canned.insert') ?><?= th_icon('down', 'w-3 h-3 text-faint') ?></button>
-  <?php if (! empty($cannedScoped)): ?>
   <button type="button" data-modal="saveCanned" aria-label="<?= esc(lang('Modals.canned.save'), 'attr') ?>" class="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg border border-line bg-white text-[12px] font-medium text-ink-500 hover:bg-canvas" title="<?= esc(lang('Modals.canned.saveTitle'), 'attr') ?>">
     <?= th_icon('plus', 'w-3.5 h-3.5 text-faint') ?><span class="hidden sm:inline"><?= lang('Modals.canned.save') ?></span></button>
-  <?php endif ?>
   <div data-canned-pop class="hidden absolute right-0 top-9 z-30 w-[360px] max-w-[92vw] bg-white border border-line rounded-xl shadow-pop overflow-hidden">
     <div class="p-2 border-b border-line">
       <input data-canned-search placeholder="<?= esc(lang('Modals.canned.search'), 'attr') ?>" autocomplete="off" aria-label="<?= esc(lang('Modals.canned.searchLabel'), 'attr') ?>"
@@ -25,7 +23,6 @@
   </div>
 </div>
 
-<?php if (! empty($cannedScoped)): ?>
 <template id="tpl-saveCanned">
   <form method="post" action="<?= site_url('app/canned') ?>" data-modal-title="<?= esc(lang('Modals.canned.modalTitle'), 'attr') ?>" data-modal-sub="<?= esc(lang('Modals.canned.modalSub', ['placeholders' => '{{requester_first_name}} {{requester_name}} {{agent_name}} {{ticket_code}} {{ticket_subject}}']), 'attr') ?>" data-submit="<?= esc(lang('Modals.canned.modalSubmit'), 'attr') ?>">
     <?= csrf_field() ?>
@@ -40,4 +37,3 @@
     </div>
   </form>
 </template>
-<?php endif ?>

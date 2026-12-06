@@ -23,9 +23,6 @@ class CategoriesController extends AdminBaseController
      */
     public static function tabData(IncomingRequest $request, ?array $me): array
     {
-        if (! Categories::ready()) {
-            return ['catRows' => [], 'catReady' => false, 'catDefault' => '', 'catTickets' => [], 'catRoutes' => [], 'catTemplates' => []];
-        }
         $db = db_connect();
         Categories::flush();
 
@@ -43,11 +40,10 @@ class CategoriesController extends AdminBaseController
 
         return [
             'catRows'      => Categories::rows(),
-            'catReady'     => true,
             'catDefault'   => TicketValues::defaultCategory(),
             'catTickets'   => $count('SELECT category AS k, COUNT(*) AS n FROM tickets GROUP BY category'),
             'catRoutes'    => $count("SELECT match_value AS k, COUNT(*) AS n FROM routing_rules WHERE match_type = 'Category' GROUP BY match_value"),
-            'catTemplates' => $db->tableExists('ticket_templates') ? $count('SELECT category AS k, COUNT(*) AS n FROM ticket_templates GROUP BY category') : [],
+            'catTemplates' => $count('SELECT category AS k, COUNT(*) AS n FROM ticket_templates GROUP BY category'),
         ];
     }
 
@@ -142,12 +138,9 @@ class CategoriesController extends AdminBaseController
         $this->db->table('ticket_categories')->where('id', $id)->update(['name' => $name, 'updated_at' => $now]);
         // `category = old` matches case-insensitively, so old spellings like "software" follow too.
         $this->db->table('tickets')->where('category', $old)->update(['category' => $name]);
-        $tickets   = $this->db->affectedRows();
-        $templates = 0;
-        if ($this->db->tableExists('ticket_templates')) {
-            $this->db->table('ticket_templates')->where('category', $old)->update(['category' => $name]);
-            $templates = $this->db->affectedRows();
-        }
+        $tickets = $this->db->affectedRows();
+        $this->db->table('ticket_templates')->where('category', $old)->update(['category' => $name]);
+        $templates = $this->db->affectedRows();
         $this->db->table('routing_rules')->where('match_type', 'Category')->where('match_value', $old)->update(['match_value' => $name]);
         $routes = $this->db->affectedRows();
 
@@ -287,7 +280,7 @@ class CategoriesController extends AdminBaseController
         $name    = (string) $cat['name'];
         $tickets = $this->db->table('tickets')->where('category', $name)->countAllResults();
         $routes  = $this->db->table('routing_rules')->where('match_type', 'Category')->where('match_value', $name)->countAllResults();
-        $tpls    = $this->db->tableExists('ticket_templates') ? $this->db->table('ticket_templates')->where('category', $name)->countAllResults() : 0;
+        $tpls    = $this->db->table('ticket_templates')->where('category', $name)->countAllResults();
         $uses    = array_filter([
             $tickets ? lang('Admin.msg.categories.countTickets', [$tickets]) : '',
             $routes ? lang('Admin.msg.categories.countRoutes', [$routes]) : '',

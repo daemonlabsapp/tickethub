@@ -1,5 +1,5 @@
 <?php
-/* Admin → Canned responses. Vars from CannedController::tabData(): cannedRows, cannedScoped, cannedOwners; plus groups, me. */
+/* Admin → Canned responses. Vars from CannedController::tabData(): cannedRows, cannedOwners; plus groups, me. */
 $groupsById = [];
 foreach ($groups as $g) {
     $groupsById[(int) $g['id']] = $g['name'];
@@ -43,15 +43,11 @@ $formFields = static function (array $c = []) use ($groups, $inputCls): string {
     return $html;
 };
 ?>
-<?php if (! $cannedScoped): ?>
-<div class="mb-3 rounded-xl border border-signal-100 bg-signal-50 p-3.5 text-[13px] text-signal-text"><?= lang('Admin.canned.migrate', ['<code class="font-mono">php spark migrate</code>']) ?></div>
-<?php endif ?>
-
 <?= th_card(
     th_card_head(esc(lang('Admin.canned.label')), th_btn(esc(lang('Admin.canned.add')), 'data-modal="addCanned"', 'brand', 'plus'))
     . '<div class="px-4 py-2.5 bg-canvas border-b border-line text-[12px] text-muted">' . lang('Admin.canned.intro') . '</div>'
     . th_table(th_table_head([[lang('Admin.canned.col.response'), 'flex-1'], [lang('Admin.canned.col.scope'), 'w-[150px]'], [lang('Admin.canned.field.shortcut'), 'w-[120px]'], ['', 'w-[150px] text-right']]),
-    implode('', array_map(static function ($c) use ($scopeChip, $cannedScoped) {
+    implode('', array_map(static function ($c) use ($scopeChip) {
         $personal = ($c['scope'] ?? 'global') === 'personal';
 
         return '<div role="row" class="flex flex-wrap md:flex-nowrap items-center gap-3 px-4 py-2.5 border-b border-line last:border-0">'

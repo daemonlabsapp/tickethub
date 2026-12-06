@@ -1,5 +1,5 @@
 <?php
-/* Admin → Ticket templates. Vars from TemplatesController::tabData(): tplRows, recurringRows, tplReady, tplRequesters;
+/* Admin → Ticket templates. Vars from TemplatesController::tabData(): tplRows, recurringRows, tplRequesters;
    plus groups, agents, settings, me from admin.php. */
 helper('i18n'); // th_ui() translates stored type/priority values
 $inputCls = 'w-full h-9 px-2.5 rounded-lg border border-line bg-white text-[13px] placeholder:text-faint focus:border-brand';
@@ -75,9 +75,6 @@ $recFields = static function (array $r = []) use ($tplRows, $tplRequesters, $inp
     return $html;
 };
 ?>
-<?php if (! $tplReady): ?>
-<div class="mb-3 rounded-xl border border-signal-100 bg-signal-50 p-3.5 text-[13px] text-signal-text"><?= lang('Admin.templates.migrate', ['<code class="font-mono">php spark migrate</code>']) ?></div>
-<?php else: ?>
 
 <?= th_card(
     th_card_head(esc(lang('Admin.templates.label')), th_btn(esc(lang('Admin.templates.add')), 'data-modal="addTemplate"', 'brand', 'plus'))
@@ -156,4 +153,3 @@ $recFields = static function (array $r = []) use ($tplRows, $tplRequesters, $inp
   </form>
 </template>
 <?php endforeach ?>
-<?php endif ?>

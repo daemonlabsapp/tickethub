@@ -2,15 +2,16 @@
 
 namespace App\Controllers\Api;
 
+use App\Controllers\AssetsController;
 use App\Libraries\Audit;
+use App\Models\AssetModel;
 
 /**
  * Assets. Agents see and edit everything; a requester token sees only assets assigned to it.
+ * Writes go through App\Models\AssetModel.
  */
 class AssetsApiController extends ApiController
 {
-    private const TYPES = ['Laptop', 'Mobile', 'Printer', 'Server', 'Switch', 'Dock', 'License', 'Desktop', 'Monitor', 'Other'];
-
     public function index()
     {
         $b = $this->db->table('assets');
@@ -62,19 +63,20 @@ class AssetsApiController extends ApiController
             return $row;
         }
 
-        do {
-            $tag = 'AST-' . random_int(1000, 9999);
-        } while ($this->db->table('assets')->where('tag', $tag)->countAllResults());
+        $tag = AssetsController::freeTag();
         $row += [
             'tag'            => $tag, 'type' => 'Laptop', 'model' => '—', 'serial' => '—', 'site' => '—', 'os' => '—',
             'status'         => ! empty($row['user_id']) ? 'In use' : 'In stock',
             'warranty_until' => date('Y-m-d H:i:s', time() + 365 * 86400),
         ];
-        $this->db->table('assets')->insert($row);
-        $id = (int) $this->db->insertID();
+        $assets = new AssetModel();
+        $id     = $assets->insert($row);
+        if ($id === false) {
+            return $this->fail($assets->firstError(), 422);
+        }
         Audit::log('api.asset_created', $tag . ' ' . $name);
 
-        return $this->ok($this->shape($this->db->table('assets')->where('id', $id)->get()->getRowArray()), 201);
+        return $this->ok($this->shape($this->db->table('assets')->where('id', (int) $id)->get()->getRowArray()), 201);
     }
 
     public function update(int $id)
@@ -97,7 +99,10 @@ class AssetsApiController extends ApiController
         if (! $upd) {
             return $this->fail('Nothing to change', 422);
         }
-        $this->db->table('assets')->where('id', $id)->update($upd);
+        $assets = new AssetModel();
+        if (! $assets->update($id, $upd)) {
+            return $this->fail($assets->firstError(), 422);
+        }
         Audit::log('api.asset_updated', $a['tag']);
 
         return $this->ok($this->shape($this->db->table('assets')->where('id', $id)->get()->getRowArray()));
@@ -110,9 +115,9 @@ class AssetsApiController extends ApiController
     {
         $out = [];
 
-        foreach (['name' => 100, 'model' => 100, 'serial' => 80, 'site' => 60, 'os' => 60, 'status' => 30] as $k => $max) {
+        foreach (['name', 'model', 'serial', 'site', 'os', 'status'] as $k) {
             if (array_key_exists($k, $in)) {
-                $v = mb_substr(trim((string) $in[$k]), 0, $max);
+                $v = AssetModel::fit($k, (string) $in[$k]);
                 if ($k === 'name' && $v === '') {
                     return $this->fail('name cannot be empty', 422);
                 }
@@ -124,8 +129,8 @@ class AssetsApiController extends ApiController
         }
         if (array_key_exists('type', $in)) {
             $t = trim((string) $in['type']);
-            if (! in_array($t, self::TYPES, true)) {
-                return $this->fail('type must be one of ' . implode(', ', self::TYPES), 422);
+            if (! in_array($t, AssetModel::TYPES, true)) {
+                return $this->fail('type must be one of ' . implode(', ', AssetModel::TYPES), 422);
             }
             $out['type'] = $t;
         }
