@@ -416,12 +416,12 @@ class TicketIntake
         $allowed = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'pdf', 'txt', 'log', 'csv', 'doc', 'docx', 'xls', 'xlsx', 'zip', 'json', 'eml', 'msg'];
         $ext = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
         if (! in_array($ext, $allowed, true)) {
-            log_message('info', 'Inbound attachment "{f}" skipped — type not allowed.', ['f' => $filename]);
+            self::refuseAttachment($filename, 'file type not allowed');
 
             return null;
         }
         if (strlen($bytes) > 10 * 1024 * 1024) {
-            log_message('info', 'Inbound attachment "{f}" skipped — larger than 10 MB.', ['f' => $filename]);
+            self::refuseAttachment($filename, 'larger than 10 MB');
 
             return null;
         }
@@ -431,10 +431,68 @@ class TicketIntake
         }
         $stored = bin2hex(random_bytes(16)) . '.' . $ext;
         if (file_put_contents($dir . DIRECTORY_SEPARATOR . $stored, $bytes) === false) {
+            log_message('error', 'Inbound attachment "{f}" could not be written to {dir}.', ['f' => $filename, 'dir' => $dir]);
+            self::refuseAttachment($filename, 'could not be saved');
+
             return null;
         }
 
         return ['n' => mb_substr($filename, 0, 150), 'f' => $stored, 's' => strlen($bytes)];
+    }
+
+    /** Inbound attachments refused since the last takeRefusedAttachments(): [['name' => ..., 'reason' => ...]]. */
+    private static array $refused = [];
+
+    /**
+     * Record an inbound attachment that was not kept (wrong type, too big,
+     * unreadable…). inboundEmail() turns the list into a system note on the
+     * ticket, so the drop is visible rather than silent.
+     */
+    public static function refuseAttachment(string $filename, string $reason): void
+    {
+        self::$refused[] = ['name' => $filename, 'reason' => $reason];
+        log_message('warning', 'Inbound attachment "{f}" not kept — {why}.', ['f' => self::cleanAttachmentName($filename), 'why' => $reason]);
+    }
+
+    /** The refusals recorded so far, clearing the list. */
+    public static function takeRefusedAttachments(): array
+    {
+        $out = self::$refused;
+        self::$refused = [];
+
+        return $out;
+    }
+
+    /**
+     * Pure: the system-note text for refused attachments, or '' when none.
+     * Names are flattened to one printable line and shortened; at most $max
+     * are listed. The note is plain text and escaped where it is shown.
+     */
+    public static function refusedAttachmentsNote(array $refused, int $max = 5): string
+    {
+        $n = count($refused);
+        if ($n === 0) {
+            return '';
+        }
+        $items = [];
+        foreach (array_slice($refused, 0, $max) as $r) {
+            $items[] = self::cleanAttachmentName((string) ($r['name'] ?? '')) . ' (' . ($r['reason'] ?? 'not kept') . ')';
+        }
+        $more = $n > $max ? ' and ' . ($n - $max) . ' more' : '';
+
+        return $n . ($n === 1 ? ' attachment wasn\'t kept: ' : ' attachments weren\'t kept: ') . implode(', ', $items) . $more;
+    }
+
+    /** One printable line, at most 80 characters; "(unnamed)" when nothing is left. */
+    private static function cleanAttachmentName(string $name): string
+    {
+        // Not valid UTF-8: keep the printable ASCII only.
+        $name = trim(preg_replace('/[\p{C}\s]+/u', ' ', $name) ?? (string) preg_replace('/[^\x21-\x7E]+/', ' ', $name));
+        if ($name === '') {
+            return '(unnamed)';
+        }
+
+        return mb_strlen($name) > 80 ? mb_substr($name, 0, 79) . '…' : $name;
     }
 
     /* ---------- message format / email hygiene ---------- */
@@ -891,6 +949,16 @@ class TicketIntake
 
         // Sender accepted and destination known: only now touch the disk.
         $atts = is_callable($attachments) ? (array) $attachments() : $attachments;
+        // Files the callable (or the caller, before us) refused: said on the ticket below.
+        $refusedNote = self::refusedAttachmentsNote(self::takeRefusedAttachments());
+        $noteRefused = function (int $ticketId) use ($refusedNote, $now): void {
+            if ($refusedNote !== '') {
+                $this->db->table('ticket_messages')->insert([
+                    'ticket_id' => $ticketId, 'kind' => 'system', 'user_id' => null,
+                    'body' => $refusedNote, 'attachments' => '[]', 'created_at' => $now,
+                ]);
+            }
+        };
 
         if ($t) {
             // An agent answering from their mail client: the quoted history is
@@ -920,6 +988,7 @@ class TicketIntake
                 $row['message_id'] = $messageId;
             }
             $this->db->table('ticket_messages')->insert($row);
+            $noteRefused((int) $t['id']);
             $upd = ['updated_at' => $now];
             if ($kind === 'reply') {
                 if ($t['status'] === 'Pending' && ! $isAgent) {
@@ -985,6 +1054,7 @@ class TicketIntake
             'attachments' => $atts,
             'message_id' => $messageId,
         ]);
+        $noteRefused((int) $t['id']);
         if ($followUpOf) {
             try {
                 $this->db->table('ticket_links')->insert([
