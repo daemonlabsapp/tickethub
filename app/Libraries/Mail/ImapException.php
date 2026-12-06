@@ -1,0 +1,8 @@
+<?php
+
+namespace App\Libraries\Mail;
+
+/** A connection or protocol failure. Messages are safe to show an administrator: they never contain the password. */
+final class ImapException extends \RuntimeException
+{
+}
