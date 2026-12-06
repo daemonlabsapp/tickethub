@@ -175,7 +175,6 @@ $raisedBy = $users[(int) $t['requester_id']] ?? null;
   </div>
   <?php endif ?>
 </div>
-<?= th_markdown_css() ?>
 <?= $this->endSection() ?>
 
 <?= $this->section('modals') ?>

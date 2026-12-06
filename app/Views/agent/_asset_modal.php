@@ -67,7 +67,7 @@ $footer = (! empty($canManage)
     <?php if ($related): ?>
       <?php foreach ($related as $t): ?>
       <a href="<?= site_url('app/tickets/' . $t['code']) ?>" class="w-full flex items-center gap-2 py-1.5 text-left hover:text-brand">
-        <i class="led <?= TH_PRIORITY[$t['priority']]['dot'] ?? 'bg-dot-low' ?>"></i>
+        <?= th_priority_dot($t['priority']) ?>
         <span class="font-mono text-[12px] text-faint shrink-0"><?= esc($t['code']) ?></span>
         <span class="text-[13px] truncate flex-1"><?= esc($t['subject']) ?></span>
         <?= th_status_chip($t['status']) ?>

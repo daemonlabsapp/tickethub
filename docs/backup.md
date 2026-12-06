@@ -81,7 +81,7 @@ itself, because it also holds `DB_PASSWORD`.
    `php spark key:generate` on a restored install: it writes a new key.
 3. Load the database dump, then unpack the attachments into `writable/uploads/`
    (owned by the PHP user).
-4. Run `php spark migrate` and `php spark cache:clear` (Docker runs both on
+4. Run `php spark migrate --all` and `php spark cache:clear` (Docker runs both on
    start).
 5. Check Admin → Email settings with *Send test*, and sign in once with SSO and
    with 2FA if you use them. All three only work if the key is the right one.

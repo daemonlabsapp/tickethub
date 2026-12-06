@@ -235,7 +235,24 @@ function th_priority_tag(string $p): string
 {
     $c = TH_PRIORITY[$p] ?? TH_PRIORITY['Low'];
 
-    return '<span class="inline-flex items-center gap-1.5 text-[12px] font-medium ' . $c['text'] . '"><i class="led ' . $c['dot'] . '"></i>' . esc(th_ui('Common.priority.' . $p, $p)) . '</span>';
+    return '<span class="inline-flex items-center gap-1.5 text-[12px] font-medium ' . $c['text'] . '"><i class="led ' . $c['dot'] . '" aria-hidden="true"></i>' . esc(th_ui('Common.priority.' . $p, $p)) . '</span>';
+}
+
+/**
+ * Priority dot for compact lists. Colour alone does not carry meaning (WCAG
+ * 1.4.1), so the dot is decorative and the priority is also given as sr-only
+ * text ("High priority"); sighted mouse users get it as a tooltip. Inside a
+ * link the text becomes part of the link's name. The sr-only span is
+ * absolutely positioned, so it does not change gaps in a flex row.
+ */
+function th_priority_dot(?string $p, string $cls = ''): string
+{
+    $p     = (string) $p;
+    $dot   = TH_PRIORITY[$p]['dot'] ?? TH_PRIORITY['Low']['dot'];
+    $label = th_ui('Common.priorityLabel', '{0} priority', [th_ui('Common.priority.' . $p, $p)]);
+
+    return '<i class="led ' . $dot . ($cls !== '' ? ' ' . $cls : '') . '" title="' . esc($label, 'attr') . '" aria-hidden="true"></i>'
+        . '<span class="sr-only">' . esc($label) . '</span>';
 }
 
 function th_tag_pill(string $t): string
@@ -913,10 +930,10 @@ function th_outbound_url_error(string $url): ?string
     }
     $parts = parse_url($url);
     if (! $parts || empty($parts['scheme']) || empty($parts['host'])) {
-        return 'That does not look like a valid URL.';
+        return th_ui('Common.outbound.invalid', 'That does not look like a valid URL.');
     }
     if (! in_array(strtolower($parts['scheme']), ['http', 'https'], true)) {
-        return 'Only http and https URLs are allowed.';
+        return th_ui('Common.outbound.scheme', 'Only http and https URLs are allowed.');
     }
 
     $error = null;
@@ -944,20 +961,20 @@ function th_outbound_resolve(string $url, ?string &$error = null): ?array
     $error = null;
     $parts = parse_url(trim($url));
     if (! $parts || empty($parts['scheme']) || empty($parts['host'])) {
-        $error = 'That does not look like a valid URL.';
+        $error = th_ui('Common.outbound.invalid', 'That does not look like a valid URL.');
 
         return null;
     }
     $scheme = strtolower($parts['scheme']);
     if (! in_array($scheme, ['http', 'https'], true)) {
-        $error = 'Only http and https URLs are allowed.';
+        $error = th_ui('Common.outbound.scheme', 'Only http and https URLs are allowed.');
 
         return null;
     }
     $host = strtolower(trim($parts['host'], '[]'));
     $port = (int) ($parts['port'] ?? ($scheme === 'https' ? 443 : 80));
     if (in_array($host, ['localhost', 'metadata', 'metadata.google.internal'], true) || str_ends_with($host, '.localhost')) {
-        $error = 'That host is not allowed.';
+        $error = th_ui('Common.outbound.host', 'That host is not allowed.');
 
         return null;
     }
@@ -979,7 +996,7 @@ function th_outbound_resolve(string $url, ?string &$error = null): ?array
         }
     }
     if (! $ips) {
-        $error = 'That host name does not resolve.';
+        $error = th_ui('Common.outbound.noResolve', 'That host name does not resolve.');
 
         return null;
     }
@@ -992,13 +1009,13 @@ function th_outbound_resolve(string $url, ?string &$error = null): ?array
         // carry an IPv4 address inside them.
         $check = th_outbound_canonical_ip($ip);
         if ($check === null || th_outbound_always_blocked($check)) {
-            $error = 'That address (loopback, link-local or cloud metadata) is not allowed.';
+            $error = th_ui('Common.outbound.blocked', 'That address (loopback, link-local or cloud metadata) is not allowed.');
 
             return null;
         }
         $public = filter_var($check, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE | FILTER_FLAG_GLOBAL_RANGE);
         if ($public === false && ! $allowPrivate) {
-            $error = 'That address is on a private or reserved network. Internal targets are blocked unless an administrator allows them.';
+            $error = th_ui('Common.outbound.private', 'That address is on a private or reserved network. Internal targets are blocked unless an administrator allows them.');
 
             return null;
         }
@@ -1122,7 +1139,9 @@ function th_outbound_get(string $url, bool $httpsOnly = false, int $maxBytes = 2
 {
     for ($hop = 0; $hop <= $maxRedirects; $hop++) {
         if ($httpsOnly && ! preg_match('#^https://#i', $url)) {
-            return ['status' => null, 'body' => '', 'error' => 'Only https:// addresses are allowed' . ($hop ? ' (a redirect pointed elsewhere).' : '.')];
+            return ['status' => null, 'body' => '', 'error' => $hop
+                ? th_ui('Common.outbound.httpsHop', 'Only https:// addresses are allowed (a redirect pointed elsewhere).')
+                : th_ui('Common.outbound.httpsOnly', 'Only https:// addresses are allowed.')];
         }
         $error  = null;
         $target = th_outbound_resolve($url, $error);
@@ -1284,11 +1303,21 @@ function th_pager(int $total, int $page, int $perPage, string $baseUrl, array $q
 
 // ---------- small layout builders ----------
 
+/**
+ * Card wrapper. $inner is HTML and is output as-is: escape any user data
+ * (names, subjects) before passing it in.
+ */
 function th_card(string $inner, string $cls = ''): string
 {
     return '<section class="bg-white border border-line rounded-xl shadow-card ' . $cls . '">' . $inner . '</section>';
 }
 
+/**
+ * Card header row. Both arguments are HTML and are output as-is, so a title
+ * can carry markup (a count badge, an icon). Callers must esc() any user or
+ * admin-entered text in $title and $right themselves; th_btn(), th_icon() and
+ * lang() strings written by us are safe to pass.
+ */
 function th_card_head(string $title, string $right = ''): string
 {
     return '<div class="flex items-center justify-between gap-3 px-4 h-12 border-b border-line">'
@@ -1301,6 +1330,10 @@ function th_card_head(string $title, string $right = ''): string
  * 'data-modal="newTicket"'). Brand is the one primary action colour; 'solid'
  * (emphasis) is for selected or inverse controls, not for primary actions.
  * $size: 'sm' (h-8, toolbars and cards) or 'md' (h-9, forms and dialogs).
+ *
+ * Escaping contract: $label is HTML and $attrs is raw attribute markup, both
+ * output as-is (labels may include an icon or an sr-only span). Callers esc()
+ * the label text and esc(..., 'attr') every attribute value they build.
  */
 function th_btn(string $label, string $attrs = '', string $kind = 'ghost', string $ic = '', string $size = 'sm'): string
 {
@@ -1317,6 +1350,12 @@ function th_btn(string $label, string $attrs = '', string $kind = 'ghost', strin
         . ($ic ? th_icon($ic, 'w-3.5 h-3.5') : '') . $label . '</button>';
 }
 
+/**
+ * Dashboard figure tile. $label, $value and $sub are HTML and are output
+ * as-is ($sub often carries a coloured span), so callers esc() any text that
+ * did not come from our own language files; $href is a URL we built
+ * (site_url()), not user input.
+ */
 function th_kpi(string $label, int|string $value, string $sub, string $tone = 'ink', string $href = ''): string
 {
     $tones    = ['ink' => 'text-ink', 'alert' => 'text-alert', 'signal' => 'text-signal-text', 'brand' => 'text-brand'];
@@ -1329,6 +1368,10 @@ function th_kpi(string $label, int|string $value, string $sub, string $tone = 'i
         . '<div class="text-[12px] text-muted mt-2">' . $sub . '</div></' . $tag . '>';
 }
 
+/**
+ * Empty state. Unlike the builders above, $title and $body are plain text and
+ * are escaped here; $action is HTML (a button or link) and is output as-is.
+ */
 function th_empty(string $ic, string $title, string $body, string $action = ''): string
 {
     return '<div class="py-16 px-6 text-center">'
@@ -1338,15 +1381,39 @@ function th_empty(string $ic, string $title, string $body, string $action = ''):
         . ($action ? '<div class="mt-4 flex justify-center">' . $action . '</div>' : '') . '</div>';
 }
 
+/**
+ * Column headings for a flex-based list: $cols = [[html, classes], ...].
+ * Headings are HTML (esc() admin-entered text); an empty one (a column of
+ * buttons) is named "Actions" for screen readers. The row is role="row" with
+ * role="columnheader" cells; wrap it and the rows in th_table(). Below md the
+ * headings are visually hidden but stay in the accessibility tree, so screen
+ * readers still get column names while the rows wrap.
+ */
 function th_table_head(array $cols): string
 {
     $cells = '';
 
     foreach ($cols as $c) {
-        $cells .= '<span class="' . $c[1] . '">' . $c[0] . '</span>';
+        $text = $c[0] !== '' ? $c[0] : '<span class="sr-only">' . esc(th_ui('Common.label.actions', 'Actions')) . '</span>';
+        $cells .= '<span role="columnheader" class="' . $c[1] . '">' . $text . '</span>';
     }
 
-    return '<div class="hidden md:flex items-center gap-3 px-4 h-9 bg-canvas border-b border-line text-[11px] font-semibold uppercase tracking-[.09em] text-faint">' . $cells . '</div>';
+    return '<div role="row" class="flex max-md:sr-only items-center gap-3 px-4 h-9 bg-canvas border-b border-line text-[11px] font-semibold uppercase tracking-[.09em] text-faint">' . $cells . '</div>';
+}
+
+/**
+ * Table semantics for a flex-based list (WCAG 1.3.1): role="table" around
+ * th_table_head() and the rows. Each row must be role="row" and each of its
+ * cells role="cell", in the same order as the headings, and a cell must not
+ * be display:none where its heading is shown (use max-md:sr-only, not hidden).
+ * $label (plain text, escaped here) names the table, usually the card title.
+ * $empty (HTML, e.g. th_empty()) is shown after the table when $rows is ''.
+ */
+function th_table(string $head, string $rows, string $label = '', string $empty = ''): string
+{
+    return '<div role="table"' . ($label !== '' ? ' aria-label="' . esc($label, 'attr') . '"' : '') . '>'
+        . $head . '<div role="rowgroup">' . $rows . '</div></div>'
+        . ($rows === '' ? $empty : '');
 }
 
 /**
@@ -1358,7 +1425,7 @@ function th_table_head(array $cols): string
 function th_toggle(bool $on, string $action, string $label = '', string $confirmOff = '', bool $disabled = false, string $disabledWhy = ''): string
 {
     $confirm = ($on && $confirmOff !== '' && ! $disabled)
-        ? ' data-confirm="' . esc($confirmOff, 'attr') . '" data-confirm-label="Deactivate"' : '';
+        ? ' data-confirm="' . esc($confirmOff, 'attr') . '" data-confirm-label="' . esc(th_ui('Common.deactivate', 'Deactivate'), 'attr') . '"' : '';
     $aria = $label !== '' ? ' aria-label="' . esc($label, 'attr') . '"' : '';
     $dis  = $disabled ? ' disabled title="' . esc($disabledWhy, 'attr') . '"' : '';
 
@@ -1401,7 +1468,7 @@ function th_select(string $name, string $value, array $opts, string $extra = '',
         $items .= '<option value="' . esc($v, 'attr') . '"' . ($sel ? ' selected' : '') . '>' . esc($l) . '</option>';
     }
     if (! $found && $value !== '') {
-        $items = '<option value="' . esc($value, 'attr') . '" selected>' . esc($currentLabel ?? ($value . ' (unavailable)')) . '</option>' . $items;
+        $items = '<option value="' . esc($value, 'attr') . '" selected>' . esc($currentLabel ?? th_ui('Common.unavailable', '{0} (unavailable)', [$value])) . '</option>' . $items;
     }
 
     return '<select name="' . $name . '" ' . $extra . $aria . ' class="h-8 rounded-lg border border-line bg-white text-[13px] text-ink-500 pl-2.5">' . $items . '</select>';
@@ -1687,7 +1754,8 @@ function th_markdown_render(string $md, int $depth): string
 /**
  * Render a stored ticket message body according to its format column:
  * legacy 'text' rows are escaped with line breaks kept, 'markdown' rows go
- * through th_markdown(). Both come back wrapped for the .prose-md styles.
+ * through th_markdown(). Both come back wrapped for the .prose-md styles
+ * (resources/css/app.css).
  */
 function th_message_html(array $m): string
 {
@@ -1696,25 +1764,6 @@ function th_message_html(array $m): string
     }
 
     return '<div class="whitespace-pre-line">' . esc((string) $m['body']) . '</div>';
-}
-
-/**
- * Minimal styling for rendered Markdown, shared by the agent and portal ticket pages.
- */
-function th_markdown_css(): string
-{
-    return '<style>
-.prose-md p{margin:0 0 .6em}.prose-md p:last-child{margin-bottom:0}
-.prose-md h2{font-size:1.05em;font-weight:600;margin:.8em 0 .3em}.prose-md h3{font-size:1em;font-weight:600;margin:.7em 0 .25em}
-.prose-md ul{list-style:disc;margin:.3em 0 .6em 1.25em}.prose-md ol{list-style:decimal;margin:.3em 0 .6em 1.25em}.prose-md li{margin:.15em 0}
-.prose-md blockquote{border-left:3px solid #E3E6EC;padding-left:.75em;color:#5B6577;margin:.4em 0 .6em}
-.prose-md code{font-family:"IBM Plex Mono",monospace;font-size:.86em;background:#EEF0F4;padding:1px 5px;border-radius:4px}
-.prose-md pre{background:#10141C;color:#E3E6EC;border-radius:8px;padding:.7em .9em;overflow:auto;margin:.4em 0 .7em;font-size:.86em;line-height:1.55}
-.prose-md pre code{background:none;padding:0;color:inherit;font-size:inherit}
-.prose-md a{color:#0E7C6B;text-decoration:underline}
-.prose-md img{max-width:100%;height:auto;border:1px solid #E3E6EC;border-radius:8px;margin:.3em 0;display:block}
-.prose-md hr{border:0;border-top:1px solid #E3E6EC;margin:.8em 0}
-</style>';
 }
 
 /**

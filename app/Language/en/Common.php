@@ -96,6 +96,7 @@ return [
         'name'     => 'Name',
         'language' => 'Language',
         'theme'    => 'Theme',
+        'actions'  => 'Actions',
     ],
 
     'theme' => [
@@ -165,4 +166,21 @@ return [
         'down'    => 'Thanks — we will rework this one',
     ],
     'previewEmpty' => 'Nothing to preview yet.',
+
+    // Shared helper output (app/Helpers/tickethub_helper.php).
+    'priorityLabel' => '{0} priority',
+    'deactivate'    => 'Deactivate',
+    'unavailable'   => '{0} (unavailable)',
+
+    // Refusals from the outbound-URL guard (webhooks, integrations); shown in toasts and delivery logs.
+    'outbound' => [
+        'invalid'   => 'That does not look like a valid URL.',
+        'scheme'    => 'Only http and https URLs are allowed.',
+        'host'      => 'That host is not allowed.',
+        'noResolve' => 'That host name does not resolve.',
+        'blocked'   => 'That address (loopback, link-local or cloud metadata) is not allowed.',
+        'private'   => 'That address is on a private or reserved network. Internal targets are blocked unless an administrator allows them.',
+        'httpsOnly' => 'Only https:// addresses are allowed.',
+        'httpsHop'  => 'Only https:// addresses are allowed (a redirect pointed elsewhere).',
+    ],
 ];

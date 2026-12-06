@@ -5,6 +5,7 @@
 <?= view('partials/head', ['title' => ($title ?? $brandName) . ' · ' . $brandName]) ?>
 </head>
 <body class="h-full">
+<?= th_skip_link() ?>
 <div class="h-full flex">
 
   <?php
@@ -23,23 +24,25 @@
     }
     $cur = $nav ?? 'dashboard';
   ?>
-  <aside id="sidebar" class="sidebar fixed lg:static z-40 inset-y-0 left-0 w-[218px] bg-ink flex flex-col shrink-0 -translate-x-full lg:translate-x-0 transition-transform">
+  <?php /* Below lg the sidebar is an off-canvas drawer: invisible (so not focusable or read) until
+           the menu button opens it; app.js toggles -translate-x-full and max-lg:invisible together. */ ?>
+  <aside id="sidebar" class="sidebar fixed lg:static z-40 inset-y-0 left-0 w-[218px] bg-ink flex flex-col shrink-0 -translate-x-full max-lg:invisible lg:translate-x-0 transition-[transform,visibility]">
     <div class="h-14 flex items-center gap-2.5 px-4 border-b border-white/[.07]">
       <?= \App\Libraries\Branding::mark(28) ?>
       <div class="leading-none min-w-0">
         <div class="font-display font-semibold text-[13px] text-white truncate"><?= esc($brandName) ?></div>
         <?php if (($brandSub = \App\Libraries\Branding::subtitle()) !== ''): ?><div class="text-[11px] tracking-[.14em] text-inverse-faint uppercase mt-[3px] truncate"><?= esc($brandSub) ?></div><?php endif ?>
       </div>
-      <button data-action="closeNav" class="lg:hidden ml-auto text-inverse-faint hover:text-white" aria-label="<?= esc(lang('Nav.closeMenu'), 'attr') ?>"><?= th_icon('x') ?></button>
+      <button type="button" data-action="closeNav" class="lg:hidden ml-auto text-inverse-faint hover:text-white" aria-label="<?= esc(lang('Nav.closeMenu'), 'attr') ?>"><?= th_icon('x') ?></button>
     </div>
-    <nav class="flex-1 overflow-y-auto p-2.5 space-y-0.5 relative">
+    <nav aria-label="<?= esc(lang('Nav.mainMenu'), 'attr') ?>" class="flex-1 overflow-y-auto p-2.5 space-y-0.5 relative">
       <?php foreach ($navItems as [$view, $label, $ic, $count]): $on = $cur === $view; ?>
-      <a href="<?= site_url('app/' . $view) ?>" class="group relative w-full flex items-center gap-2.5 h-9 px-2.5 rounded-lg text-[13px] font-medium transition
+      <a href="<?= site_url('app/' . $view) ?>"<?= $on ? ' aria-current="page"' : '' ?> class="group relative w-full flex items-center gap-2.5 h-9 px-2.5 rounded-lg text-[13px] font-medium transition
         <?= $on ? 'bg-white/9 text-white' : 'text-inverse-muted hover:text-white hover:bg-white/5' ?>">
-        <span class="<?= $on ? 'text-brand-100' : 'text-inverse-faint group-hover:text-inverse-muted' ?>"><?= th_icon($ic, 'w-[17px] h-[17px]') ?></span>
+        <span class="<?= $on ? 'text-brand-100' : 'text-inverse-faint group-hover:text-inverse-muted' ?>" aria-hidden="true"><?= th_icon($ic, 'w-[17px] h-[17px]') ?></span>
         <span class="flex-1 text-left"><?= esc($label) ?></span>
         <?php if ($count): ?><span class="font-mono text-[11px] <?= $on ? 'text-white' : 'text-inverse-faint' ?>"><?= $count ?></span><?php endif ?>
-        <?php if ($on): ?><i class="absolute -left-2.5 top-1/2 -translate-y-1/2 w-[3px] h-5 rounded-r bg-brand-100"></i><?php endif ?>
+        <?php if ($on): ?><i class="absolute -left-2.5 top-1/2 -translate-y-1/2 w-[3px] h-5 rounded-r bg-brand-100" aria-hidden="true"></i><?php endif ?>
       </a>
       <?php endforeach ?>
     </nav>
@@ -60,7 +63,7 @@
 
   <div class="flex-1 flex flex-col min-w-0">
     <header class="h-14 bg-white border-b border-line flex items-center gap-3 px-4 shrink-0">
-      <button data-action="openNav" class="lg:hidden text-muted" aria-label="<?= esc(lang('Nav.openMenu'), 'attr') ?>"><?= th_icon('grid', 'w-5 h-5') ?></button>
+      <button type="button" data-action="openNav" aria-controls="sidebar" aria-expanded="false" class="lg:hidden text-muted" aria-label="<?= esc(lang('Nav.openMenu'), 'attr') ?>"><?= th_icon('grid', 'w-5 h-5') ?></button>
       <button type="button" data-modal="palette" aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K" class="group flex items-center gap-2 h-9 w-full min-w-0 max-w-[340px] px-3 rounded-lg border border-line bg-canvas hover:bg-white hover:border-[#CBD1DC] transition text-left">
         <span class="text-faint"><?= th_icon('search', 'w-4 h-4') ?></span>
         <span class="text-[13px] text-faint flex-1 min-w-0 truncate"><?= lang('Nav.searchPlaceholder') ?></span>
@@ -92,7 +95,7 @@
         <?php elseif (! empty($notifAttention)): ?><i class="absolute top-2 right-2 w-1.5 h-1.5 rounded-full bg-alert" aria-hidden="true"></i><?php endif ?></button>
       <button type="button" data-popover="userMenu" data-popover-place="below-end" data-popover-width="300" aria-haspopup="menu" aria-expanded="false" aria-label="<?= esc(lang('Nav.accountMenu'), 'attr') ?>" class="lg:hidden shrink-0 rounded-full"><?= th_avatar($me, 30) ?></button>
     </header>
-    <main id="view" class="flex-1 overflow-y-auto">
+    <main id="view" tabindex="-1" class="flex-1 overflow-y-auto focus:outline-none">
       <?php
       // Administrators only: a one-line warning when the address or HTTPS setup is
       // wrong. Cheap checks plus the certificate result cached by the Address tab —
@@ -118,7 +121,7 @@
 </div>
 
 <div id="modalRoot"></div>
-<div id="toastRoot" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-90 flex flex-col items-center gap-2"></div>
+<?= view('partials/toasts', ['bottom' => 'bottom-5']) ?>
 
 <!-- ============ shared modal templates ============ -->
 <?= $this->include('agent/_new_ticket_modal') ?>
@@ -214,7 +217,7 @@ window.TH = {
   csrfValue: '<?= csrf_hash() ?>',
   appBase: '<?= site_url('app') ?>',
   locale: <?= th_js(th_locale()) ?>,
-  i18n: { theme: <?= th_js(['system' => lang('Common.theme.system'), 'light' => lang('Common.theme.light'), 'dark' => lang('Common.theme.dark'), 'toggle' => lang('Common.theme.toggle', ['{0}'])]) ?> },
+  i18n: <?= th_js(th_js_i18n()) ?>,
   toast: <?= $toast ? th_js($toast) : 'null' ?>
 };
 </script>

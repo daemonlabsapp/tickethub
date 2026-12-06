@@ -46,6 +46,26 @@ class TicketHubSeeder extends Seeder
             ['name' => 'Applications', 'description' => 'Business systems and integrations', 'hours_id' => 1],
         ]);
 
+        // Demo routing. QueuesAndCustomFields used to leave these behind on a
+        // fresh migrate, before any group existed; the ForeignKeys migration
+        // removes rules whose group is missing, so they are seeded here, once
+        // the groups are in.
+        if ($db->table('routing_rules')->countAllResults() === 0) {
+            $rule = static fn (int $pos, string $type, string $value, int $group, ?string $priority = null) => [
+                'position' => $pos, 'match_type' => $type, 'match_value' => $value, 'group_id' => $group,
+                'agent_id' => null, 'priority' => $priority, 'active' => 1,
+            ];
+            $db->table('routing_rules')->insertBatch([
+                $rule(10, 'Subject contains', 'password', 4),
+                $rule(20, 'Category', 'Network', 2),
+                $rule(30, 'Category', 'Hardware', 3),
+                $rule(40, 'Category', 'Printing', 3),
+                $rule(50, 'Category', 'Access', 4),
+                $rule(60, 'Category', 'Security', 4, 'High'),
+                $rule(70, 'Category', 'Software', 5),
+            ]);
+        }
+
         // 1-6 agents, 7-14 requesters. Everyone must replace the shared demo
         // password at first sign-in (users.must_change_password, see AuthHardening).
         $userDefaults = ['group_id' => null, 'dept' => null, 'site' => null, 'phone' => null, 'must_change_password' => 1];
@@ -204,13 +224,10 @@ class TicketHubSeeder extends Seeder
             ['label' => 'Root cause', 'type' => 'Paragraph', 'required' => 0, 'agents' => 1, 'portal' => 0],
         ]);
 
-        $db->table('email_templates')->insertBatch([
-            ['name' => 'Ticket received', 'trigger_event' => 'Ticket created', 'recipient' => 'Requester', 'subject' => 'We have your request — {{ticket.id}}'],
-            ['name' => 'Agent replied', 'trigger_event' => 'Public reply sent', 'recipient' => 'Requester', 'subject' => 'Update on {{ticket.id}}'],
-            ['name' => 'Resolution confirmed', 'trigger_event' => 'Status → Resolved', 'recipient' => 'Requester', 'subject' => '{{ticket.id}} is resolved — how did we do?'],
-            ['name' => 'Assignment notice', 'trigger_event' => 'Ticket assigned', 'recipient' => 'Agent', 'subject' => '{{ticket.id}} assigned to you'],
-            ['name' => 'SLA breach warning', 'trigger_event' => '80% of SLA', 'recipient' => 'Group', 'subject' => 'SLA warning — {{ticket.id}}'],
-        ]);
+        // The core email templates (Ticket created, Public reply sent, Status →
+        // Resolved, Ticket assigned, 80% of SLA) are not seeded here: the
+        // CoreEmailTemplates migration creates them, with bodies, on every
+        // install, demo or not. Seeding them as well would double them up.
 
         $db->table('canned_responses')->insertBatch([
             ['title' => 'Asking for more detail', 'body' => "Thanks for getting in touch. So I can pin this down, could you tell me:\n\n1. What you were doing when it happened\n2. The exact error text, or a screenshot\n3. Whether it happens on other networks\n\nI will pick this straight back up once I hear from you."],

@@ -50,3 +50,14 @@ updates:
       # CI; move it by hand together with the CI matrix, not by bot.
       - dependency-name: php
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
+
+  # Images named in docker/compose.yaml. Only the database has a literal tag
+  # (mariadb:11.8, one LTS line); the TicketHub images follow
+  # TICKETHUB_VERSION and are skipped. A proposed new MariaDB line is a
+  # deliberate move: CI's test service (ci.yml) should change with it.
+  - package-ecosystem: docker-compose
+    directory: "/docker"
+    schedule:
+      interval: weekly
+      day: monday
+    labels: ["dependencies", "docker"]

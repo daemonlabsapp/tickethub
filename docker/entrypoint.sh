@@ -5,7 +5,7 @@
 # 2. Writes/updates /etc/tickethub/.env (the app_config volume) from the Docker
 #    .env on every start (a mounted .env always wins and is never touched). See
 #    docker/env-sync.php.
-# 3. Runs pending migrations (php spark migrate --all).
+# 3. Runs pending migrations (php spark migrate --all), then clears the cache.
 # 4. Hands over to the CMD (apache2-foreground, or the cron loop).
 #
 # Environment variables (see docker/.env.example):
@@ -106,6 +106,9 @@ migrate() {
     fi
     log "running migrations"
     php spark migrate --all
+    # writable/cache lives in the app_writable volume and outlives the image:
+    # never let a new release read config or views cached by the old one.
+    php spark cache:clear >/dev/null || log "warning: php spark cache:clear failed"
 }
 
 wait_for_db

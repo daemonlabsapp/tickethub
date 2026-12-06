@@ -20,9 +20,9 @@ final class PdqTest extends BaseCommand
     {
         helper('tickethub');
         if (! PdqConnect::configured()) {
-            CLI::write('PDQ Connect is not enabled or has no API key.', 'yellow');
+            CLI::error('PDQ Connect is not enabled or has no API key (Admin → Integrations).');
 
-            return;
+            return EXIT_ERROR;
         }
         $res = PdqConnect::testConnection();
         CLI::write($res['message'], $res['ok'] ? 'green' : 'red');
@@ -35,5 +35,7 @@ final class PdqTest extends BaseCommand
         if ($next = Settings::get('pdq_next_page')) {
             CLI::write('Partial run pending — cron resumes from page ' . $next, 'yellow');
         }
+
+        return $res['ok'] ? EXIT_SUCCESS : EXIT_ERROR;
     }
 }

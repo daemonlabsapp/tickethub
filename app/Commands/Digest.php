@@ -40,16 +40,17 @@ class Digest extends BaseCommand
         if (! $users) {
             CLI::write('No users on the daily digest.', 'green');
 
-            return;
+            return EXIT_SUCCESS;
         }
         if (! $dry && ! Mailer::configured()) {
             CLI::error('SMTP is not configured (Admin → Email settings); nothing sent. Use --dry-run to preview.');
 
-            return;
+            return EXIT_ERROR;
         }
 
         $sent    = 0;
         $skipped = 0;
+        $failed  = 0;
 
         foreach ($users as $u) {
             $rows = $db->table('notifications')->where('user_id', (int) $u['id'])->where('read_at', null)
@@ -75,10 +76,13 @@ class Digest extends BaseCommand
                 CLI::write('Sent to ' . $u['email'] . ' (' . count($rows) . ')', 'green');
             } else {
                 CLI::error('Failed for ' . $u['email'] . ' — see writable/logs');
+                $failed++;
             }
         }
         CLI::write(($dry ? 'Dry run: ' : '') . count($users) . ' user(s) on the digest, ' . $skipped . ' with nothing new'
-            . ($dry ? '' : ', ' . $sent . ' email(s) sent') . '.', 'green');
+            . ($dry ? '' : ', ' . $sent . ' email(s) sent') . ($failed ? ', ' . $failed . ' failed' : '') . '.', $failed ? 'red' : 'green');
+
+        return $failed ? EXIT_ERROR : EXIT_SUCCESS;
     }
 
     private function render(array $user, array $rows, int $hours): string

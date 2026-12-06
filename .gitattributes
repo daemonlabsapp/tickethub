@@ -26,7 +26,6 @@ public/assets/**     linguist-vendored
 composer.lock        -diff
 package-lock.json    -diff
 public/assets/css/tailwind.css linguist-generated -diff
-northgate-service-desk.html linguist-documentation
 
 # Files that should not ship in `git archive` exports
 .github/         export-ignore

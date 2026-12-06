@@ -103,6 +103,36 @@ class AutomationEngineV2 extends Migration
     public function down()
     {
         $this->db->query("ALTER TABLE automations ADD COLUMN cond VARCHAR(255) NOT NULL DEFAULT '', ADD COLUMN action VARCHAR(255) NOT NULL DEFAULT ''");
+
+        // The original free text cannot be recovered, but the structured
+        // definitions are kept (as JSON, cut to the old width) rather than
+        // thrown away, so an admin can still see what each rule did.
+        foreach ($this->db->table('automations')->select('id, conditions, actions')->get()->getResultArray() as $r) {
+            $this->db->table('automations')->where('id', $r['id'])->update([
+                'cond'   => mb_substr((string) ($r['conditions'] ?? ''), 0, 255),
+                'action' => mb_substr((string) ($r['actions'] ?? ''), 0, 255),
+            ]);
+        }
+
+        // Inverse of the "should not refire" conversion in up(): put the old
+        // per-ticket flags back from the run log, when the columns are there
+        // again (DropLegacySlaFlags::down() re-adds them first).
+        foreach (['sla_warned_at' => 'Warn assignee%', 'nudged_at' => 'Nudge%'] as $col => $rule) {
+            if ($this->db->fieldExists($col, 'tickets')) {
+                $this->db->query(
+                    "UPDATE tickets t
+                     JOIN automation_runs r ON r.ticket_id = t.id
+                     JOIN automations a ON a.id = r.rule_id
+                     SET t.{$col} = COALESCE(t.{$col}, r.created_at)
+                     WHERE a.name LIKE ?",
+                    [$rule],
+                );
+            }
+        }
+
+        // up() added this rule; the old engine had the warning hard-coded.
+        $this->db->table('automations')->where('name', 'Warn assignee at 80% of resolution SLA')->delete();
+
         $this->db->query('ALTER TABLE automations DROP COLUMN conditions, DROP COLUMN actions');
         $this->db->query('DROP TABLE IF EXISTS automation_runs');
     }

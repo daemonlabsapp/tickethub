@@ -182,11 +182,16 @@ class TicketsController extends BaseController
             $b->where('requester_id IN (SELECT id FROM users WHERE org_id = ' . $org . ')', null, false);
         }
         if ($q = trim((string) $r->getGet('q'))) {
-            $like = '%' . $this->db->escapeLikeString($q) . '%';
+            // Wildcards are escaped for LIKE ... ESCAPE '!' here and the value is
+            // SQL-quoted exactly once (by the builder's binding, or escape()).
+            // escapeLikeString() SQL-escapes as well, so with escape() on top
+            // "O'Brien" was searched for with a backslash in it and found nothing.
+            $esc  = self::likeEscape($q);
+            $like = $this->db->escape('%' . $esc . '%');
             $b->groupStart()
-                ->like('subject', $q)->orLike('code', $q)->orLike('tags', $q)
-                ->orWhere('requester_id IN (SELECT id FROM users WHERE name LIKE ' . $this->db->escape($like) . " ESCAPE '!')", null, false)
-                ->orWhere('id IN (SELECT ticket_id FROM ticket_messages WHERE kind = \'description\' AND body LIKE ' . $this->db->escape($like) . " ESCAPE '!')", null, false)
+                ->like('subject', $esc)->orLike('code', $esc)->orLike('tags', $esc)
+                ->orWhere('requester_id IN (SELECT id FROM users WHERE name LIKE ' . $like . " ESCAPE '!')", null, false)
+                ->orWhere('id IN (SELECT ticket_id FROM ticket_messages WHERE kind = \'description\' AND body LIKE ' . $like . " ESCAPE '!')", null, false)
                 ->groupEnd();
         }
 
@@ -905,21 +910,43 @@ class TicketsController extends BaseController
         if (! $ids) {
             return;
         }
+        $codes = array_column($this->db->table('tickets')->select('code')->whereIn('id', $ids)->get()->getResultArray(), 'code');
+
+        // All or nothing: a failure part-way rolls everything back rather than
+        // leaving a ticket without its conversation (or the reverse). The
+        // foreign keys cascade these too; deleting them explicitly keeps the
+        // order obvious and works on a database not yet migrated.
+        $this->db->transException(true)->transBegin();
+
+        try {
+            foreach (['ticket_messages', 'ticket_tasks', 'ticket_assets', 'ticket_field_values', 'ticket_watchers', 'ticket_cc',
+                'ticket_time_entries', 'ticket_approvals', 'notifications', 'automation_runs', 'automation_log'] as $table) {
+                $this->db->table($table)->whereIn('ticket_id', $ids)->delete();
+            }
+            $this->db->table('ticket_links')->groupStart()->whereIn('from_id', $ids)->orWhereIn('to_id', $ids)->groupEnd()->delete();
+            $this->db->table('tickets')->whereIn('id', $ids)->delete();
+            $this->db->transCommit();
+        } catch (Throwable $e) {
+            $this->db->transRollback();
+            $this->db->resetTransStatus();
+
+            throw $e;
+        } finally {
+            $this->db->transException(false);
+        }
+
         // Audited here rather than in the callers: this is the one choke point for
         // both the single delete and the bulk action, and the conversation goes
         // with the ticket, so "who removed this?" has to stay answerable.
-        $codes = array_column($this->db->table('tickets')->whereIn('id', $ids)->get()->getResultArray(), 'code');
         Audit::log('ticket.deleted', implode(', ', $codes));
+    }
 
-        foreach (['ticket_messages', 'ticket_tasks', 'ticket_assets', 'ticket_field_values', 'ticket_watchers', 'ticket_cc', 'ticket_time_entries', 'ticket_approvals', 'notifications'] as $table) {
-            try {
-                $this->db->table($table)->whereIn('ticket_id', $ids)->delete();
-            } catch (Throwable $e) {
-                log_message('error', 'Cleanup of {t} failed: {msg}', ['t' => $table, 'msg' => $e->getMessage()]);
-            }
-        }
-        $this->db->table('ticket_links')->whereIn('from_id', $ids)->orWhereIn('to_id', $ids)->delete();
-        $this->db->table('tickets')->whereIn('id', $ids)->delete();
+    /**
+     * $s escaped for a LIKE pattern with ESCAPE '!' (not SQL-quoted).
+     */
+    private static function likeEscape(string $s): string
+    {
+        return str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $s);
     }
 
     /**

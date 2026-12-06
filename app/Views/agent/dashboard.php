@@ -85,7 +85,7 @@ $canPost = $canPost ?? false;
 
           return '<a href="' . site_url('app/tickets/' . $t['code']) . '" class="relative w-full text-left px-4 py-2.5 row-hover border-b border-line last:border-0 flex items-center gap-3">'
               . th_sla_edge($t)
-              . '<i class="led ' . TH_PRIORITY[$t['priority']]['dot'] . '"></i>'
+              . th_priority_dot($t['priority'])
               . '<span class="font-mono text-[11px] text-faint w-[68px] shrink-0">' . esc($t['code']) . '</span>'
               . '<span class="text-[13px] text-ink truncate flex-1">' . esc($t['subject']) . '</span>'
               . '<span class="font-mono text-[11px] tick shrink-0 ' . (['ok' => 'text-brand', 'met' => 'text-brand', 'warn' => 'text-signal-text'][$s['state']] ?? 'text-alert') . '">' . th_sla_label($t) . '</span></a>';
@@ -115,14 +115,16 @@ $canPost = $canPost ?? false;
           $s = th_sla($t);
           $left = min(98, ($s['remaining'] / $H / 12) * 100);
           $p = TH_PRIORITY[$t['priority']];
-          $pips .= '<a href="' . site_url('app/tickets/' . $t['code']) . '" title="' . esc($t['code'] . ' · ' . $t['subject'] . ' · ' . lang('Dashboard.horizon.dueIn', [th_dur($s['remaining'])]), 'attr') . '"'
-              . ' aria-label="' . esc($t['code'] . ' · ' . lang('Dashboard.horizon.dueIn', [th_dur($s['remaining'])]), 'attr') . '"'
+          // The pip's colour is its priority; say it in words too (WCAG 1.4.1).
+          $prio = th_ui('Common.priorityLabel', '{0} priority', [th_ui('Common.priority.' . $t['priority'], $t['priority'])]);
+          $pips .= '<a href="' . site_url('app/tickets/' . $t['code']) . '" title="' . esc($t['code'] . ' · ' . $t['subject'] . ' · ' . $prio . ' · ' . lang('Dashboard.horizon.dueIn', [th_dur($s['remaining'])]), 'attr') . '"'
+              . ' aria-label="' . esc($t['code'] . ' · ' . $prio . ' · ' . lang('Dashboard.horizon.dueIn', [th_dur($s['remaining'])]), 'attr') . '"'
               . ' class="absolute -translate-x-1/2 top-1/2 -translate-y-1/2 w-2.5 h-2.5 rounded-full ' . $p['dot'] . ' ring-[3px] ring-white hover:scale-150 transition" style="left:' . $left . '%"></a>';
       }
       $lateList = '';
       foreach (array_slice($overdue, 0, 4) as $t) {
           $lateList .= '<a href="' . site_url('app/tickets/' . $t['code']) . '" class="flex items-center gap-2 w-full text-left group">'
-              . '<i class="led ' . TH_PRIORITY[$t['priority']]['dot'] . '"></i>'
+              . th_priority_dot($t['priority'])
               . '<span class="font-mono text-[11px] text-alert">' . esc($t['code']) . '</span>'
               . '<span class="text-[12px] text-ink-500 truncate flex-1 group-hover:underline">' . esc($t['subject']) . '</span>'
               . '<span class="font-mono text-[11px] text-alert tick">+' . th_dur(th_sla($t)['remaining']) . '</span></a>';

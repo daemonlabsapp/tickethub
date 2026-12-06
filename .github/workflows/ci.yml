@@ -113,7 +113,7 @@ jobs:
 
     services:
       mariadb:
-        image: mariadb:11
+        image: mariadb:11.8
         env:
           MARIADB_ROOT_PASSWORD: root
           MARIADB_DATABASE: tickethub_test
@@ -393,6 +393,25 @@ jobs:
           - { name: tickethub-caddy, context: docker/caddy, file: docker/caddy/Dockerfile, title: "TicketHub Caddy", description: "HTTPS front end for TicketHub: Let's Encrypt, DNS challenge, own or internal certificates." }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # The version the app shows (TICKETHUB_VERSION in app/Config/Constants.php)
+      # must be the version the image is tagged with. Bump the constant, then tag.
+      - name: Release tag matches TICKETHUB_VERSION
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          set -eu
+          tag="${GITHUB_REF_NAME#v}"
+          app=$(sed -n "s/.*define('TICKETHUB_VERSION', '\([^']*\)').*/\1/p" app/Config/Constants.php)
+          test -n "$app" || { echo "::error::TICKETHUB_VERSION not found in app/Config/Constants.php"; exit 1; }
+          if [ "$tag" != "$app" ]; then
+            echo "::error file=app/Config/Constants.php::tag v$tag but TICKETHUB_VERSION is $app. Bump the constant (and CHANGELOG.md) before tagging."
+            exit 1
+          fi
+          # docker/.env.example pins new installs to this release line (1.2.3 -> 1.2).
+          line=$(echo "$tag" | cut -d. -f1,2)
+          grep -qx "TICKETHUB_VERSION=$line" docker/.env.example \
+            || { echo "::error file=docker/.env.example::TICKETHUB_VERSION should be $line for release v$tag"; exit 1; }
+          echo "v$tag matches TICKETHUB_VERSION and docker/.env.example ($line)"
 
       - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1

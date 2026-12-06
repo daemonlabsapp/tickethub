@@ -102,18 +102,18 @@ $templateLink = '<a href="' . site_url('app/admin/import/template') . '" class="
         ? '<div class="text-[12px] text-muted">' . lang('Admin.import.summary.newOrgs', [count($plan['new_orgs']), '<span class="text-ink-500">' . esc(implode(', ', array_slice($plan['new_orgs'], 0, 30))) . (count($plan['new_orgs']) > 30 ? ', …' : '') . '</span>']) . '</div>'
         : '')
     . '</div>'
-    . th_table_head([[lang('Admin.import.col.row'), 'w-[56px]'], [lang('Common.label.email'), 'w-[240px]'], [lang('Common.label.name'), 'w-[180px]'], [lang('Admin.import.col.action'), 'w-[80px]'], [lang('Admin.import.col.details'), 'flex-1']])
-    . ($shown === []
-        ? '<div class="px-4 py-8 text-center text-[13px] text-muted">' . lang('Admin.import.noRows') . '</div>'
-        : '<div class="max-h-[560px] overflow-y-auto">' . implode('', array_map(static function ($p) use ($chip) {
-            return '<div class="flex flex-wrap md:flex-nowrap items-start gap-x-3 gap-y-1 px-4 py-2 border-b border-line last:border-0 text-[13px]">'
-                . '<span class="w-[56px] font-mono text-[12px] text-faint pt-0.5">' . (int) $p['row'] . '</span>'
-                . '<span class="w-[240px] font-mono text-[12px] text-ink truncate pt-0.5" title="' . esc($p['email'], 'attr') . '">' . ($p['email'] !== '' ? esc($p['email']) : '<span class="text-faint">' . lang('Admin.import.blank') . '</span>') . '</span>'
-                . '<span class="w-[180px] text-ink-500 truncate">' . esc($p['name']) . '</span>'
-                . '<span class="w-[80px]">' . $chip($p['action']) . '</span>'
-                . '<span class="flex-1 min-w-0 text-[12px] ' . ($p['action'] === 'error' ? 'text-alert' : 'text-muted') . ' pt-0.5">' . esc($p['reason']) . '</span>'
+    . th_table(th_table_head([[lang('Admin.import.col.row'), 'w-[56px]'], [lang('Common.label.email'), 'w-[240px]'], [lang('Common.label.name'), 'w-[180px]'], [lang('Admin.import.col.action'), 'w-[80px]'], [lang('Admin.import.col.details'), 'flex-1']]),
+        $shown === [] ? '' : '<div class="max-h-[560px] overflow-y-auto">' . implode('', array_map(static function ($p) use ($chip) {
+            return '<div role="row" class="flex flex-wrap md:flex-nowrap items-start gap-x-3 gap-y-1 px-4 py-2 border-b border-line last:border-0 text-[13px]">'
+                . '<span role="cell" class="w-[56px] font-mono text-[12px] text-faint pt-0.5">' . (int) $p['row'] . '</span>'
+                . '<span role="cell" class="w-[240px] font-mono text-[12px] text-ink truncate pt-0.5" title="' . esc($p['email'], 'attr') . '">' . ($p['email'] !== '' ? esc($p['email']) : '<span class="text-faint">' . lang('Admin.import.blank') . '</span>') . '</span>'
+                . '<span role="cell" class="w-[180px] text-ink-500 truncate">' . esc($p['name']) . '</span>'
+                . '<span role="cell" class="w-[80px]">' . $chip($p['action']) . '</span>'
+                . '<span role="cell" class="flex-1 min-w-0 text-[12px] ' . ($p['action'] === 'error' ? 'text-alert' : 'text-muted') . ' pt-0.5">' . esc($p['reason']) . '</span>'
                 . '</div>';
-        }, $shown)) . '</div>')
+        }, $shown)) . '</div>',
+        lang('Admin.import.col.details'),
+        '<div class="px-4 py-8 text-center text-[13px] text-muted">' . lang('Admin.import.noRows') . '</div>')
     . (count($visible) > $limit
         ? '<div class="px-4 py-2 border-t border-line text-[12px] text-muted">' . esc(lang('Admin.import.truncated', [$limit, count($visible)])) . '</div>'
         : '')
