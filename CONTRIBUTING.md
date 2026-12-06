@@ -49,6 +49,7 @@ Useful commands while developing:
 | `php spark routes` | List every registered route and its filters |
 | `composer test` | PHPUnit |
 | `composer cs` / `composer cs:fix` | Coding style check / fix |
+| `composer analyse` | Static analysis (PHPStan, `phpstan.neon.dist`) |
 | `find app tests -name '*.php' -exec php -l {} \; \| grep -v 'No syntax errors'` | Syntax check (what CI's lint job runs) |
 | `npm run build:css` / `npm run watch:css` | Rebuild the stylesheet once / on every save |
 
@@ -88,6 +89,12 @@ which mix PHP and HTML. CI's
 fails on any difference, so run `composer cs:fix` before you commit. To fix
 only the files you touched:
 `php vendor/bin/php-cs-fixer fix --config=.php-cs-fixer.dist.php <files>`.
+
+The same job runs PHPStan (`composer analyse`) at level 5 with the CodeIgniter
+extension, over `app/` minus views and language files. There is no baseline:
+new code must pass as it stands. When PHPStan is wrong (a variable filled by
+reference inside a closure, say), silence that one line with
+`// @phpstan-ignore <identifier> (reason)` rather than widening the config.
 
 A few conventions that are not enforced by the fixer:
 
@@ -247,10 +254,10 @@ cron table in `README.md` and to `docker/cron.sh` if it must run on a schedule.
 2. Branch from `main`: `feat/<topic>`, `fix/<topic>`, `docs/<topic>`.
 3. Keep PRs focused. A schema change plus its UI is one PR; three unrelated
    fixes are three PRs.
-4. Before pushing: `composer cs` and `composer test` (and `npm run build:css`
+4. Before pushing: `composer cs`, `composer analyse` and `composer test` (and `npm run build:css`
    if you changed classes in views or `resources/css/`). CI runs, on every push
-   and pull request: a `php -l` sweep (**PHP syntax**), `composer cs`
-   (**Coding standard**), a stylesheet rebuild compared with the committed one
+   and pull request: a `php -l` sweep (**PHP syntax**), `composer cs` and
+   `composer analyse` (**Coding standard**), a stylesheet rebuild compared with the committed one
    (**Built CSS is current**), PHPUnit on PHP 8.3, 8.4 and 8.5 against MariaDB,
    the Docker image build, and the whole Docker stack with HTTPS and a real
    sign-in. All of them must pass before a merge.

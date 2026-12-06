@@ -87,7 +87,7 @@ final class Attachments
         if (! $file || ! $file->isValid()) {
             return [null, lang('Common.upload.noImage')];
         }
-        $ext = strtolower($file->getClientExtension() ?: ($file->guessExtension() ?? ''));
+        $ext = strtolower($file->getClientExtension() ?: (string) $file->guessExtension());
         if (! in_array($ext, self::IMAGE_TYPES, true) || ! str_starts_with((string) $file->getMimeType(), 'image/')) {
             return [null, lang('Common.upload.imageType')];
         }

@@ -28,6 +28,18 @@ class AuthController extends BaseController
      */
     private const DUMMY_HASH = '$2y$10$u8XEVazbiqADTLzbsqloiu7ioInWHMpb45SzZbky2LoF/95rYTr5i';
 
+    /**
+     * Pays for one bcrypt verify against a throwaway hash and always fails, so
+     * an unknown email takes as long as a wrong password.
+     */
+    private static function dummyVerify(string $password): bool
+    {
+        // @phpstan-ignore function.resultUnused (the time it takes is the point)
+        password_verify($password, self::DUMMY_HASH);
+
+        return false;
+    }
+
     public function index()
     {
         if ($this->me) {
@@ -371,15 +383,13 @@ class AuthController extends BaseController
                     return redirect()->to('/login');
                 }
                 $provider = 'ldap';
-            } elseif (! $user) {
-                password_verify($password, self::DUMMY_HASH); // same cost as a local miss
             }
         }
 
         // Constant-time-ish: unknown emails still pay for one bcrypt verify.
         $ok = $provider === 'ldap' || ($user
             ? password_verify($password, $user['password_hash'])
-            : (password_verify($password, self::DUMMY_HASH) && false));
+            : self::dummyVerify($password));
         // A directory-owned account whose directory bind just failed does not
         // get a second chance on a local password: the directory decides, so
         // someone disabled in AD stays out even if a local hash exists.

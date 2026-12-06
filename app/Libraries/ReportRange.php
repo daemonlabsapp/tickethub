@@ -372,7 +372,7 @@ final class ReportRange
                 'title' => match ($unit) {
                     'day'   => self::fmt($sd, 'D j M Y', 'EEE d MMM y'),
                     'week'  => self::t('Reports.range.weekOf', 'Week of {0}', [self::fmt($sd, 'j M Y', 'd MMM y')]),
-                    'month' => self::fmt($c, 'F Y', 'MMMM y'),
+                    default => self::fmt($c, 'F Y', 'MMMM y'), // month
                 },
             ];
             $c = $next;

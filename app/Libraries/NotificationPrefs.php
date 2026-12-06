@@ -82,7 +82,7 @@ class NotificationPrefs
     public static function inAppAllowed(string $itemType, array $prefs): bool
     {
         $trigger = self::BELL_ITEMS[$itemType] ?? null;
-        if ($trigger === null || ! isset(self::IN_APP[$trigger], $prefs[$trigger])) {
+        if ($trigger === null || ! isset($prefs[$trigger])) {
             return true;
         }
 

@@ -15,8 +15,9 @@ use RuntimeException;
  */
 final class FileLock
 {
+    /** @param resource $handle */
     /**
-     * @param resource $handle
+     * @param resource|null $handle
      */
     private function __construct(private $handle)
     {
