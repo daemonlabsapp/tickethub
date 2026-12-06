@@ -3,7 +3,8 @@
 The running version is `TICKETHUB_VERSION` in `app/Config/Constants.php`; it is
 shown at the bottom of the workspace sidebar, in the account menu, in the
 portal footer and on the sign-in page. Releases are tagged with the same
-number.
+number: CI refuses to publish images for a tag `vX.Y.Z` unless the constant
+reads `X.Y.Z` and `docker/.env.example` pins `TICKETHUB_VERSION=X.Y`.
 
 ## Steps
 
@@ -44,16 +45,30 @@ number.
    tar czf writable-$(date +%F).tgz writable
    ```
 
-2. **Pull the release.** With git: `git fetch && git checkout v1.1.0` (or
-   `git pull` on a tracking branch). With an archive: unpack it over the old
-   tree, then restore your `.env` if the unpack replaced it. `.env` is never
-   part of a release.
+   **Docker:** run the three commands under
+   [Docker in backup.md](backup.md#docker) (database dump, attachments,
+   encryption key) *before* pulling. The new image migrates the database as
+   soon as it starts, and the only way back from a migration is that dump.
+
+2. **Pull the release.** With git: `git fetch --tags && git checkout vX.Y.Z`,
+   where `vX.Y.Z` is the tag you are upgrading to (or `git pull` on a
+   tracking branch). With an archive: unpack it over the old tree, then
+   restore your `.env` if the unpack replaced it. `.env` is never part of a
+   release.
+
+   **Docker:** set `TICKETHUB_VERSION` in the Docker `.env` to the release
+   line you are moving to (for example `1.2`), then
+   `docker compose pull && docker compose up -d`. The app container runs the
+   migrations on start (step 3), so with Docker go straight to step 6.
+   Staying on one line (`TICKETHUB_VERSION=1.2`, not `latest`) means a pull
+   only ever brings that line's fixes, never an unplanned feature release.
 
 3. **Run the migrations.** Every schema change ships as a migration; they are
-   idempotent and safe to re-run:
+   idempotent and safe to re-run. `--all` includes the migrations of every
+   module, as the Docker image does:
 
    ```bash
-   php spark migrate
+   php spark migrate --all
    ```
 
    Check with `php spark migrate:status` — every row should read as applied.
@@ -92,7 +107,7 @@ timestamp prefix, `YYYY-MM-DD-HHMMSS_Description.php` (for example
 `2026-03-14-101500_AddTicketSlaPauseColumns.php`). CodeIgniter runs them in
 timestamp order and records each applied file in the `migrations` table, so:
 
-- a release can contain any number of migrations and `php spark migrate`
+- a release can contain any number of migrations and `php spark migrate --all`
   applies only the ones your database has not seen;
 - two developers can add migrations in parallel without renumbering — the
   timestamp orders them;

@@ -119,14 +119,18 @@ Change `.env` any time and run `docker compose up -d` again to apply it.
 are right, and how to fix them if not. The full guide is
 [docs/https.md](docs/https.md).
 
-**Updating:** `docker compose pull && docker compose up -d`. Migrations run
-automatically. Set `TICKETHUB_VERSION=1.1` in `.env` to stay on one release
-line, or `edge` to follow `main`.
+**Updating:** back up first ([docs/backup.md](docs/backup.md#docker): the
+database, attachments and encryption key), then
+`docker compose pull && docker compose up -d`. Migrations run automatically
+on start and can't be undone without that backup. `.env.example` pins
+`TICKETHUB_VERSION` to one release line (`1.2`), so a pull brings that line's
+fixes only; change it to move to the next release, or set `edge` to follow
+`main` (testing only).
 
 What's running:
 - `caddy` on ports 80 and 443: HTTPS and certificates.
 - `app`: Apache + PHP 8.4, with `public/` as the document root.
-- `db`: MariaDB 11.
+- `db`: MariaDB 11.8 (the LTS line; patch releases arrive with `docker compose pull`).
 - `cron`: the same image as `app`, looping over the [scheduled commands](#cron-jobs).
 
 Data lives in named volumes: `db_data` (the database), `app_writable`
@@ -413,7 +417,7 @@ Task Scheduler) for the PHP user:
 | `php spark tickets:cron` | every 5 minutes | SLA warnings and breaches, time-based automations (auto-close, nudges, escalation), IMAP and Microsoft 365 mailbox polls, PDQ auto-sync. Takes a lock, so overlapping runs are harmless. |
 | `php spark tickethub:webhooks` | every 5 minutes | Retries failed outbound webhook deliveries that are due. |
 | `php spark tickethub:digest` | daily (e.g. 07:00) | Emails each user who opted in a summary of their open work. |
-| `php spark tickethub:retention` | daily (off-hours) | Purges closed tickets, audit rows and webhook deliveries older than the retention settings. |
+| `php spark tickethub:retention` | daily (off-hours) | Purges closed tickets, audit rows, webhook deliveries and read notifications older than the retention settings (Admin → Data retention), deletes daily logs (`writable/logs/log-*.log`) older than 30 days (`--log-days=N` to change, `0` keeps them), and moves `cron.log` to `cron.log.1` once it passes 5 MB. |
 
 ```cron
 */5 * * * * cd /var/www/tickethub && php spark tickets:cron        >> writable/logs/cron.log 2>&1
@@ -422,14 +426,20 @@ Task Scheduler) for the PHP user:
 30 3 * * *  cd /var/www/tickethub && php spark tickethub:retention >> writable/logs/cron.log 2>&1
 ```
 
+Every command exits non-zero when it fails, so cron mail or a monitor can
+see it.
+
 Other useful commands: `php spark tickethub:setup` (first administrator),
 `php spark pdq:test` (check the PDQ Connect key), `php spark migrate --all`,
 `php spark routes`.
 
 ## Upgrading
 
-Back up, pull the release, run `php spark migrate --all`, clear
-`writable/cache/`. Release-specific notes and the full procedure are in
+Back up first ([docs/backup.md](docs/backup.md); with Docker, before
+`docker compose pull`, because the new image migrates the database as soon as
+it starts). Then pull the release, run `php spark migrate --all` and
+`php spark cache:clear` (Docker does both on start). Release-specific notes
+and the full procedure are in
 [docs/UPGRADING.md](docs/UPGRADING.md); every change is listed in
 [CHANGELOG.md](CHANGELOG.md).
 

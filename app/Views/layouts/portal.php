@@ -5,6 +5,7 @@
 <?= view('partials/head', ['title' => ($title ?? lang('Portal.home.title')) . ' · ' . str_replace('TicketHub', $brandName, lang('Nav.portal.titleSuffix'))]) ?>
 </head>
 <body class="h-full">
+<?= th_skip_link() ?>
 <?php // Below md the section links move to a fixed bottom tab bar; the padding keeps the footer clear of it. ?>
 <div class="min-h-full flex flex-col bg-canvas pb-[calc(60px+env(safe-area-inset-bottom))] md:pb-0">
   <?php
@@ -25,7 +26,7 @@
         <?= \App\Libraries\Branding::mark(28) ?>
         <span class="font-display font-semibold text-[14px] hidden sm:block"><?= esc($brandName) ?> <span class="text-muted font-normal"><?= lang('Nav.portal.help') ?></span></span>
       </a>
-      <nav class="hidden md:flex items-center gap-1 flex-1 min-w-0">
+      <nav aria-label="<?= esc(lang('Nav.mainMenu'), 'attr') ?>" class="hidden md:flex items-center gap-1 flex-1 min-w-0">
         <?php foreach ($links as [$path, $label, $key]): ?>
         <a href="<?= site_url($path) ?>"<?= $cur === $key ? ' aria-current="page"' : '' ?> class="h-8 px-2.5 rounded-lg text-[13px] font-medium whitespace-nowrap transition inline-flex items-center
           <?= $cur === $key ? 'bg-canvas text-ink' : 'text-muted hover:text-ink' ?>"><?= esc($label) ?><?php if ($key === 'mytickets' && $openCount): ?><span class="ml-1 font-mono text-[11px] text-brand"><?= $openCount ?></span><?php endif ?></a>
@@ -39,11 +40,11 @@
     </div>
   </header>
 
-  <main id="view" class="flex-1">
+  <main id="view" tabindex="-1" class="flex-1 focus:outline-none">
     <?= $this->renderSection('content') ?>
   </main>
 
-  <nav class="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-line pb-[env(safe-area-inset-bottom)]">
+  <nav aria-label="<?= esc(lang('Nav.mainMenu'), 'attr') ?>" class="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-line pb-[env(safe-area-inset-bottom)]">
     <div class="grid grid-cols-4 h-[60px]">
       <?php foreach ($links as [$path, $label, $key, $ic]): $on = $cur === $key; ?>
       <a href="<?= site_url($path) ?>"<?= $on ? ' aria-current="page"' : '' ?> class="flex flex-col items-center justify-center gap-1 px-1 min-w-0 transition <?= $on ? 'text-brand' : 'text-muted hover:text-ink' ?>">
@@ -67,7 +68,7 @@
 </div>
 
 <div id="modalRoot"></div>
-<div id="toastRoot" class="fixed bottom-20 md:bottom-5 left-1/2 -translate-x-1/2 z-90 flex flex-col items-center gap-2"></div>
+<?= view('partials/toasts', ['bottom' => 'bottom-20 md:bottom-5']) ?>
 
 <?php
   // Account menu: an anchored dropdown (data-popover), like the agent workspace's.
@@ -131,7 +132,7 @@ window.TH = {
   csrfName: '<?= csrf_token() ?>',
   csrfValue: '<?= csrf_hash() ?>',
   locale: <?= th_js(th_locale()) ?>,
-  i18n: { theme: <?= th_js(['system' => lang('Common.theme.system'), 'light' => lang('Common.theme.light'), 'dark' => lang('Common.theme.dark'), 'toggle' => lang('Common.theme.toggle', ['{0}'])]) ?> },
+  i18n: <?= th_js(th_js_i18n()) ?>,
   toast: <?= $toast ? th_js($toast) : 'null' ?>
 };
 </script>

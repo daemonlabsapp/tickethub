@@ -7,12 +7,14 @@
     <div class="max-w-[1120px] mx-auto px-5 py-12">
       <p class="text-[12px] uppercase tracking-[.16em] text-inverse-faint"><?= lang('Portal.home.kicker') ?></p>
       <h1 class="font-display text-[34px] sm:text-[34px] font-semibold leading-[1.1] mt-3 max-w-[15ch]"><?= esc(lang('Portal.home.headline', ['name' => explode(' ', $me['name'])[0]])) ?></h1>
-      <div class="relative mt-6 max-w-[560px]">
-        <span class="absolute left-4 top-1/2 -translate-y-1/2 text-inverse-faint pointer-events-none"><?= th_icon('search', 'w-[18px] h-[18px]') ?></span>
-        <input id="portalSearch" type="search" data-search-url="<?= site_url('portal/search') ?>" placeholder="<?= esc(lang('Portal.home.searchPlaceholder'), 'attr') ?>" aria-label="<?= esc(lang('Portal.home.searchPlaceholder'), 'attr') ?>" autocomplete="off"
+      <?php // A real GET form, so Enter searches without JavaScript too; app.js turns it into a live dropdown. ?>
+      <form role="search" method="get" action="<?= site_url('portal/search') ?>" class="relative mt-6 max-w-[560px]">
+        <span class="absolute left-4 top-1/2 -translate-y-1/2 text-inverse-faint pointer-events-none" aria-hidden="true"><?= th_icon('search', 'w-[18px] h-[18px]') ?></span>
+        <input id="portalSearch" name="q" type="search" data-search-url="<?= site_url('portal/search') ?>" placeholder="<?= esc(lang('Portal.home.searchPlaceholder'), 'attr') ?>" aria-label="<?= esc(lang('Portal.home.searchPlaceholder'), 'attr') ?>" aria-controls="portalResults" autocomplete="off"
           class="w-full h-12 pl-11 pr-4 rounded-xl bg-white/8 border border-white/15 text-[14px] text-white placeholder:text-inverse-faint focus:bg-white focus:text-ink focus:border-white outline-hidden transition">
         <div id="portalResults" class="absolute left-0 right-0 top-14 bg-white rounded-xl shadow-pop border border-line overflow-hidden hidden z-20"></div>
-      </div>
+        <p data-portal-status class="sr-only" aria-live="polite"></p>
+      </form>
       <p class="text-[13px] text-inverse-faint mt-3"><?= lang('Portal.home.searchHint') ?></p>
     </div>
   </section>

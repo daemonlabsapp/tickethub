@@ -1,10 +1,12 @@
+<?php helper('i18n'); ?>
 <!DOCTYPE html>
-<html lang="en" class="h-full">
+<html lang="<?= esc(th_locale(), 'attr') ?>" class="h-full">
 <head>
 <?= view('partials/head', ['title' => lang('Auth.twoFactor.title') . ' · ' . \App\Libraries\Branding::name()]) ?>
 </head>
 <body class="h-full bg-canvas">
-<div class="min-h-full flex items-center justify-center p-6">
+<?= th_skip_link() ?>
+<main id="view" tabindex="-1" class="min-h-full flex items-center justify-center p-6 focus:outline-none">
   <div class="w-full max-w-[380px]">
     <div class="flex items-center gap-2.5 mb-8">
       <?= \App\Libraries\Branding::mark(32) ?>
@@ -33,6 +35,6 @@
       <a href="<?= site_url('login') ?>" class="block text-center text-[13px] text-muted hover:text-ink mt-4"><?= lang('Auth.twoFactor.startOver') ?></a>
     </div>
   </div>
-</div>
+</main>
 </body>
 </html>

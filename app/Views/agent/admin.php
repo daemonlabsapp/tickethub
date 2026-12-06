@@ -159,8 +159,8 @@ $orgSelect = static function (?int $current) use ($orgs) {
       <?php if ($tab === 'agents'): ?>
       <?= th_card(
           th_card_head(esc(lang('Admin.agents.title')), th_btn(esc(lang('Admin.agents.invite')), 'data-modal="addAgent"', 'brand', 'plus'))
-          . th_table_head([[esc(lang('Admin.agents.col.agent')), 'flex-1'], [esc(lang('Admin.agents.col.role')), 'w-[130px]'], [esc(lang('Admin.agents.col.group')), 'w-[160px]'], [esc(lang('Admin.agents.col.tickets')), 'w-[70px] text-right'], [esc(lang('Admin.col.active')), 'w-[60px] text-right']])
-          . implode('', array_map(function ($a) use ($openByAgent, $groups, $me) {
+          . th_table(th_table_head([[esc(lang('Admin.agents.col.agent')), 'flex-1'], [esc(lang('Admin.agents.col.role')), 'w-[130px]'], [esc(lang('Admin.agents.col.group')), 'w-[160px]'], [esc(lang('Admin.agents.col.tickets')), 'w-[70px] text-right'], ['', 'w-[96px]'], [esc(lang('Admin.col.active')), 'w-[60px] text-right']]),
+            implode('', array_map(function ($a) use ($openByAgent, $groups, $me) {
               $self  = (int) $a['id'] === (int) $me['id'];
               $gname = '—';
               foreach ($groups as $g) {
@@ -169,44 +169,44 @@ $orgSelect = static function (?int $current) use ($orgs) {
                   }
               }
 
-              return '<div class="flex flex-wrap md:flex-nowrap items-center gap-3 px-4 py-2.5 border-b border-line last:border-0">'
-                  . '<span class="flex items-center gap-2.5 flex-1 min-w-0">' . th_avatar($a, 30)
+              return '<div role="row" class="flex flex-wrap md:flex-nowrap items-center gap-3 px-4 py-2.5 border-b border-line last:border-0">'
+                  . '<span role="cell" class="flex items-center gap-2.5 flex-1 min-w-0">' . th_avatar($a, 30)
                   . '<span class="min-w-0"><span class="block text-[13px] font-medium text-ink truncate">' . esc($a['name']) . '</span>'
                   . '<span class="block text-[12px] text-faint truncate">' . esc($a['email']) . '</span></span></span>'
-                  . '<span class="w-[130px] text-[13px] ' . ($a['role'] === 'Administrator' ? 'text-brand font-medium' : 'text-muted') . '">' . esc(th_t('Common.role.' . $a['role'], $a['role'])) . '</span>'
-                  . '<span class="w-[160px] text-[13px] text-muted truncate">' . esc($gname) . '</span>'
-                  . '<span class="w-[70px] text-right font-mono text-[12px] text-muted">' . ($openByAgent[(int) $a['id']] ?? 0) . '</span>'
-                  . th_btn(esc(lang('Common.btn.edit')), 'data-modal="editAgent-' . $a['id'] . '" aria-label="' . esc(lang('Admin.editNamed', [$a['name']]), 'attr') . '"', 'ghost', 'edit')
-                  . '<span class="w-[60px] flex justify-end">' . th_toggle(
+                  . '<span role="cell" class="w-[130px] text-[13px] ' . ($a['role'] === 'Administrator' ? 'text-brand font-medium' : 'text-muted') . '">' . esc(th_t('Common.role.' . $a['role'], $a['role'])) . '</span>'
+                  . '<span role="cell" class="w-[160px] text-[13px] text-muted truncate">' . esc($gname) . '</span>'
+                  . '<span role="cell" class="w-[70px] text-right font-mono text-[12px] text-muted">' . ($openByAgent[(int) $a['id']] ?? 0) . '</span>'
+                  . '<span role="cell" class="w-[96px] flex justify-end">' . th_btn(esc(lang('Common.btn.edit')), 'data-modal="editAgent-' . $a['id'] . '" aria-label="' . esc(lang('Admin.editNamed', [$a['name']]), 'attr') . '"', 'ghost', 'edit') . '</span>'
+                  . '<span role="cell" class="w-[60px] flex justify-end">' . th_toggle(
                       (bool) $a['active'], site_url('app/admin/toggle/agent/' . $a['id']), lang('Admin.activeNamed', [$a['name']]),
                       lang('Admin.agents.deactivateConfirm', [$a['name']]),
                       $self, lang('Admin.agents.cantDeactivateSelf')
                   ) . '</span>'
                   . '</div>';
-          }, $agents))
+          }, $agents)), lang('Admin.agents.title'))
       ) ?>
 
       <?php elseif ($tab === 'people'): ?>
       <?= th_card(
           th_card_head(esc(lang('Admin.people.title')), th_btn(esc(lang('Admin.people.add')), 'data-modal="addPerson"', 'brand', 'plus'))
-          . th_table_head([[esc(lang('Admin.people.col.person')), 'flex-1'], [esc(lang('Admin.people.col.org')), 'w-[140px]'], [esc(lang('Admin.people.col.dept')), 'w-[120px]'], [esc(lang('Admin.people.col.site')), 'w-[110px]'], [esc(lang('Admin.people.col.phone')), 'w-[140px]'], [esc(lang('Admin.col.active')), 'w-[130px] text-right']])
-          . implode('', array_map(static function ($u) use ($orgsById) {
-              return '<div class="flex flex-wrap md:flex-nowrap items-center gap-3 px-4 py-2.5 border-b border-line last:border-0">'
-                  . '<span class="flex items-center gap-2.5 flex-1 min-w-0">' . th_avatar($u, 30)
+          . th_table(th_table_head([[esc(lang('Admin.people.col.person')), 'flex-1'], [esc(lang('Admin.people.col.org')), 'w-[140px]'], [esc(lang('Admin.people.col.dept')), 'w-[120px]'], [esc(lang('Admin.people.col.site')), 'w-[110px]'], [esc(lang('Admin.people.col.phone')), 'w-[140px]'], [esc(lang('Admin.col.active')), 'w-[130px] text-right']]),
+            implode('', array_map(static function ($u) use ($orgsById) {
+              return '<div role="row" class="flex flex-wrap md:flex-nowrap items-center gap-3 px-4 py-2.5 border-b border-line last:border-0">'
+                  . '<span role="cell" class="flex items-center gap-2.5 flex-1 min-w-0">' . th_avatar($u, 30)
                   . '<span class="min-w-0"><span class="block text-[13px] font-medium text-ink truncate">' . esc($u['name']) . '</span>'
                   . '<span class="block text-[12px] text-faint truncate">' . esc($u['email']) . '</span></span></span>'
-                  . '<span class="w-[140px] text-[13px] text-muted truncate">' . esc($orgsById[(int) ($u['org_id'] ?? 0)]['name'] ?? '—') . '</span>'
-                  . '<span class="w-[120px] text-[13px] text-muted truncate">' . esc($u['dept'] ?? '—') . '</span>'
-                  . '<span class="w-[110px] text-[13px] text-muted truncate">' . esc($u['site'] ?? '—') . '</span>'
-                  . '<span class="w-[140px] font-mono text-[12px] text-muted truncate">' . esc($u['phone'] ?? '—') . '</span>'
-                  . '<span class="w-[130px] flex items-center justify-end gap-2">'
+                  . '<span role="cell" class="w-[140px] text-[13px] text-muted truncate">' . esc($orgsById[(int) ($u['org_id'] ?? 0)]['name'] ?? '—') . '</span>'
+                  . '<span role="cell" class="w-[120px] text-[13px] text-muted truncate">' . esc($u['dept'] ?? '—') . '</span>'
+                  . '<span role="cell" class="w-[110px] text-[13px] text-muted truncate">' . esc($u['site'] ?? '—') . '</span>'
+                  . '<span role="cell" class="w-[140px] font-mono text-[12px] text-muted truncate">' . esc($u['phone'] ?? '—') . '</span>'
+                  . '<span role="cell" class="w-[130px] flex items-center justify-end gap-2">'
                   . th_btn(esc(lang('Common.btn.edit')), 'data-modal="editPerson-' . $u['id'] . '" aria-label="' . esc(lang('Admin.editNamed', [$u['name']]), 'attr') . '"', 'ghost', 'edit')
                   . th_toggle(
                       (bool) $u['active'], site_url('app/admin/toggle/agent/' . $u['id']), lang('Admin.activeNamed', [$u['name']]),
                       lang('Admin.agents.deactivateConfirm', [$u['name']])
                   ) . '</span>'
                   . '</div>';
-          }, $requesters))
+          }, $requesters)), lang('Admin.people.title'))
       ) ?>
 
       <?php elseif ($tab === 'groups'): ?>
@@ -237,9 +237,8 @@ $orgSelect = static function (?int $current) use ($orgs) {
       <?= th_card(
           th_card_head(esc(lang('Admin.routing.title')), th_btn(esc(lang('Admin.routing.new')), 'data-modal="addRoute"', 'brand', 'plus'))
           . '<div class="px-4 py-2.5 bg-canvas border-b border-line text-[12px] text-muted">' . esc(lang('Admin.routing.intro')) . '</div>'
-          . th_table_head([['#', 'w-[36px]'], [esc(lang('Admin.routing.col.when')), 'flex-1'], [esc(lang('Admin.routing.col.routeTo')), 'w-[180px]'], [esc(lang('Admin.routing.col.sets')), 'w-[150px]'], [esc(lang('Admin.col.on')), 'w-[130px] text-right']])
-          . (count($routes) === 0 ? th_empty('branch', lang('Admin.routing.emptyTitle'), lang('Admin.routing.emptyBody'))
-              : implode('', array_map(static function ($r) use ($groupsById, $users, $groupMembers) {
+          . th_table(th_table_head([['#', 'w-[36px]'], [esc(lang('Admin.routing.col.when')), 'flex-1'], [esc(lang('Admin.routing.col.routeTo')), 'w-[180px]'], [esc(lang('Admin.routing.col.sets')), 'w-[150px]'], [esc(lang('Admin.col.on')), 'w-[130px] text-right']]),
+              implode('', array_map(static function ($r) use ($groupsById, $users, $groupMembers) {
                   $sets = [];
                   if ($r['priority']) {
                       $sets[] = lang('Admin.routing.setsPriority', [th_t('Common.priority.' . $r['priority'], $r['priority'])]);
@@ -249,21 +248,21 @@ $orgSelect = static function (?int $current) use ($orgs) {
                   }
                   $matchType = th_t('Admin.routing.matchType.' . $r['match_type'], $r['match_type']);
 
-                  return '<div class="flex flex-wrap md:flex-nowrap items-center gap-3 px-4 py-2.5 border-b border-line last:border-0">'
-                      . '<span class="w-[36px] font-mono text-[12px] text-faint">' . (int) $r['position'] . '</span>'
-                      . '<span class="flex-1 min-w-0 text-[13px] text-ink"><span class="font-mono text-[11px] text-faint uppercase">' . esc($matchType) . '</span> '
+                  return '<div role="row" class="flex flex-wrap md:flex-nowrap items-center gap-3 px-4 py-2.5 border-b border-line last:border-0">'
+                      . '<span role="cell" class="w-[36px] font-mono text-[12px] text-faint">' . (int) $r['position'] . '</span>'
+                      . '<span role="cell" class="flex-1 min-w-0 text-[13px] text-ink"><span class="font-mono text-[11px] text-faint uppercase">' . esc($matchType) . '</span> '
                       . '<span class="font-medium">' . esc(lang('Admin.quoted', [$r['match_value']])) . '</span></span>'
                       // Routing into a queue with nobody active silently strands tickets.
-                      . '<span class="w-[180px] text-[13px] truncate ' . (empty($groupMembers[(int) $r['group_id']]) ? 'text-alert font-medium' : 'text-ink-500') . '">'
+                      . '<span role="cell" class="w-[180px] text-[13px] truncate ' . (empty($groupMembers[(int) $r['group_id']]) ? 'text-alert font-medium' : 'text-ink-500') . '">'
                       . esc($groupsById[(int) $r['group_id']]['name'] ?? '?')
                       . (empty($groupMembers[(int) $r['group_id']]) ? ' <span title="' . esc(lang('Admin.routing.noAgentTitle'), 'attr') . '">' . th_icon('warn', 'w-3 h-3 inline -mt-0.5') . '</span>' : '')
                       . '</span>'
-                      . '<span class="w-[150px] text-[12px] text-muted truncate">' . ($sets ? esc(implode(' · ', $sets)) : '—') . '</span>'
-                      . '<span class="w-[130px] flex items-center justify-end gap-2">'
+                      . '<span role="cell" class="w-[150px] text-[12px] text-muted truncate">' . ($sets ? esc(implode(' · ', $sets)) : '—') . '</span>'
+                      . '<span role="cell" class="w-[130px] flex items-center justify-end gap-2">'
                       . th_btn(esc(lang('Common.btn.edit')), 'data-modal="editRoute-' . $r['id'] . '" aria-label="' . esc(lang('Admin.routing.editNamed', [$r['match_value']]), 'attr') . '"', 'ghost', 'edit')
                       . th_toggle((bool) $r['active'], site_url('app/admin/toggle/route/' . $r['id']), lang('Admin.routing.activeNamed', [$matchType, $r['match_value']])) . '</span>'
                       . '</div>';
-              }, $routes)))
+              }, $routes)), lang('Admin.routing.title'), th_empty('branch', lang('Admin.routing.emptyTitle'), lang('Admin.routing.emptyBody')))
       ) ?>
       <form method="post" action="<?= site_url('app/admin/routing/default') ?>" class="mt-3">
         <?= csrf_field() ?>
@@ -287,18 +286,18 @@ $orgSelect = static function (?int $current) use ($orgs) {
       <?php elseif ($tab === 'sla'): ?>
       <?= th_card(
           th_card_head(esc(lang('Admin.sla.title')), th_btn(esc(lang('Admin.sla.new')), 'data-modal="addSla"', 'brand', 'plus'))
-          . th_table_head([[esc(lang('Admin.sla.col.policy')), 'flex-1'], [esc(lang('Admin.sla.firstResponse')), 'w-[120px]'], [esc(lang('Admin.sla.resolution')), 'w-[110px]'], [esc(lang('Admin.sla.clock')), 'w-[130px]'], [esc(lang('Admin.col.on')), 'w-[60px] text-right']])
-          . implode('', array_map(static function ($s) {
-              return '<div class="flex flex-wrap md:flex-nowrap items-center gap-3 px-4 py-2.5 border-b border-line last:border-0">'
-                  . '<div class="flex-1 min-w-0"><div class="text-[13px] font-medium text-ink">' . esc($s['name']) . '</div>'
+          . th_table(th_table_head([[esc(lang('Admin.sla.col.policy')), 'flex-1'], [esc(lang('Admin.sla.firstResponse')), 'w-[120px]'], [esc(lang('Admin.sla.resolution')), 'w-[110px]'], [esc(lang('Admin.sla.clock')), 'w-[130px]'], ['', 'w-[96px]'], [esc(lang('Admin.col.on')), 'w-[60px] text-right']]),
+            implode('', array_map(static function ($s) {
+              return '<div role="row" class="flex flex-wrap md:flex-nowrap items-center gap-3 px-4 py-2.5 border-b border-line last:border-0">'
+                  . '<div role="cell" class="flex-1 min-w-0"><div class="text-[13px] font-medium text-ink">' . esc($s['name']) . '</div>'
                   . '<div class="text-[12px] text-faint">' . (! empty($s['priority']) ? esc(lang('Admin.sla.priorityPrefix', [th_t('Common.priority.' . $s['priority'], $s['priority'])])) . ' · ' : '') . esc($s['escalation']) . '</div></div>'
-                  . '<span class="w-[120px] font-mono text-[13px] text-ink-500">' . esc($s['first_response']) . '</span>'
-                  . '<span class="w-[110px] font-mono text-[13px] text-ink-500">' . esc($s['resolution']) . '</span>'
-                  . '<span class="w-[130px] text-[13px] text-muted">' . esc(th_t('Admin.sla.clockValue.' . $s['hours'], $s['hours'])) . '</span>'
-                  . th_btn(esc(lang('Common.btn.edit')), 'data-modal="editSla-' . $s['id'] . '" aria-label="' . esc(lang('Admin.editNamed', [$s['name']]), 'attr') . '"', 'ghost', 'edit')
-                  . '<span class="w-[60px] flex justify-end">' . th_toggle((bool) $s['active'], site_url('app/admin/toggle/sla/' . $s['id']), lang('Admin.activeNamed', [$s['name']])) . '</span>'
+                  . '<span role="cell" class="w-[120px] font-mono text-[13px] text-ink-500">' . esc($s['first_response']) . '</span>'
+                  . '<span role="cell" class="w-[110px] font-mono text-[13px] text-ink-500">' . esc($s['resolution']) . '</span>'
+                  . '<span role="cell" class="w-[130px] text-[13px] text-muted">' . esc(th_t('Admin.sla.clockValue.' . $s['hours'], $s['hours'])) . '</span>'
+                  . '<span role="cell" class="w-[96px] flex justify-end">' . th_btn(esc(lang('Common.btn.edit')), 'data-modal="editSla-' . $s['id'] . '" aria-label="' . esc(lang('Admin.editNamed', [$s['name']]), 'attr') . '"', 'ghost', 'edit') . '</span>'
+                  . '<span role="cell" class="w-[60px] flex justify-end">' . th_toggle((bool) $s['active'], site_url('app/admin/toggle/sla/' . $s['id']), lang('Admin.activeNamed', [$s['name']])) . '</span>'
                   . '</div>';
-          }, $slas))
+          }, $slas)), lang('Admin.sla.title'))
       ) ?>
 
       <?php elseif ($tab === 'hours'): ?>
@@ -447,17 +446,17 @@ $orgSelect = static function (?int $current) use ($orgs) {
       <?php elseif ($tab === 'fields'): ?>
       <?= th_card(
           th_card_head(esc(lang('Admin.fields.title')), th_btn(esc(lang('Admin.fields.add')), 'data-modal="addField"', 'brand', 'plus'))
-          . th_table_head([[esc(lang('Admin.fields.col.field')), 'flex-1'], [esc(lang('Admin.fields.type')), 'w-[120px]'], [esc(lang('Admin.fields.required')), 'w-[90px]'], [esc(lang('Admin.fields.col.agents')), 'w-[80px]'], [esc(lang('Admin.fields.col.portal')), 'w-[80px]']])
-          . implode('', array_map(static function ($f) {
-              return '<div class="flex flex-wrap md:flex-nowrap items-center gap-3 px-4 py-2.5 border-b border-line last:border-0">'
-                  . '<span class="flex-1 text-[13px] font-medium text-ink">' . esc($f['label']) . '</span>'
-                  . '<span class="w-[120px] text-[13px] text-muted">' . esc(th_t('Admin.fields.types.' . $f['type'], (string) $f['type'])) . '</span>'
-                  . '<span class="w-[90px] text-[13px] ' . ($f['required'] ? 'text-ink' : 'text-faint') . '">' . esc($f['required'] ? lang('Admin.fields.required') : lang('Admin.fields.optional')) . '</span>'
-                  . '<span class="w-[80px] text-brand">' . ($f['agents'] ? th_icon('check', 'w-4 h-4') . '<span class="sr-only">' . esc(lang('Admin.fields.shownAgents')) . '</span>' : '') . '</span>'
-                  . '<span class="w-[80px] text-brand">' . ($f['portal'] ? th_icon('check', 'w-4 h-4') . '<span class="sr-only">' . esc(lang('Admin.fields.shownPortal')) . '</span>' : '') . '</span>'
-                  . th_btn(esc(lang('Common.btn.edit')), 'data-modal="editField-' . $f['id'] . '" aria-label="' . esc(lang('Admin.editNamed', [$f['label']]), 'attr') . '"', 'ghost', 'edit')
+          . th_table(th_table_head([[esc(lang('Admin.fields.col.field')), 'flex-1'], [esc(lang('Admin.fields.type')), 'w-[120px]'], [esc(lang('Admin.fields.required')), 'w-[90px]'], [esc(lang('Admin.fields.col.agents')), 'w-[80px]'], [esc(lang('Admin.fields.col.portal')), 'w-[80px]'], ['', 'w-[96px]']]),
+            implode('', array_map(static function ($f) {
+              return '<div role="row" class="flex flex-wrap md:flex-nowrap items-center gap-3 px-4 py-2.5 border-b border-line last:border-0">'
+                  . '<span role="cell" class="flex-1 text-[13px] font-medium text-ink">' . esc($f['label']) . '</span>'
+                  . '<span role="cell" class="w-[120px] text-[13px] text-muted">' . esc(th_t('Admin.fields.types.' . $f['type'], (string) $f['type'])) . '</span>'
+                  . '<span role="cell" class="w-[90px] text-[13px] ' . ($f['required'] ? 'text-ink' : 'text-faint') . '">' . esc($f['required'] ? lang('Admin.fields.required') : lang('Admin.fields.optional')) . '</span>'
+                  . '<span role="cell" class="w-[80px] text-brand">' . ($f['agents'] ? th_icon('check', 'w-4 h-4') . '<span class="sr-only">' . esc(lang('Admin.fields.shownAgents')) . '</span>' : '') . '</span>'
+                  . '<span role="cell" class="w-[80px] text-brand">' . ($f['portal'] ? th_icon('check', 'w-4 h-4') . '<span class="sr-only">' . esc(lang('Admin.fields.shownPortal')) . '</span>' : '') . '</span>'
+                  . '<span role="cell" class="w-[96px] flex justify-end">' . th_btn(esc(lang('Common.btn.edit')), 'data-modal="editField-' . $f['id'] . '" aria-label="' . esc(lang('Admin.editNamed', [$f['label']]), 'attr') . '"', 'ghost', 'edit') . '</span>'
                   . '</div>';
-          }, $fields))
+          }, $fields)), lang('Admin.fields.title'))
       ) ?>
 
       <?php elseif ($tab === 'email'): ?>
@@ -802,18 +801,17 @@ $orgSelect = static function (?int $current) use ($orgs) {
       <?php elseif ($tab === 'audit'): ?>
       <?= th_card(
           th_card_head(esc(lang('Admin.audit.title')), '<span class="text-muted">' . esc(lang('Admin.audit.sub')) . '</span>')
-          . th_table_head([[esc(lang('Admin.audit.col.when')), 'w-[150px]'], [esc(lang('Admin.audit.col.who')), 'w-[170px]'], [esc(lang('Admin.audit.col.action')), 'w-[190px]'], [esc(lang('Admin.audit.col.detail')), 'flex-1']])
-          . (count($auditRows) === 0 ? th_empty('book', lang('Admin.audit.emptyTitle'), lang('Admin.audit.emptyBody'))
-              : implode('', array_map(static function ($row) use ($users) {
+          . th_table(th_table_head([[esc(lang('Admin.audit.col.when')), 'w-[150px]'], [esc(lang('Admin.audit.col.who')), 'w-[170px]'], [esc(lang('Admin.audit.col.action')), 'w-[190px]'], [esc(lang('Admin.audit.col.detail')), 'flex-1']]),
+              implode('', array_map(static function ($row) use ($users) {
                   $who = $row['user_id'] ? ($users[(int) $row['user_id']]['name'] ?? '#' . $row['user_id']) : lang('Admin.audit.system');
 
-                  return '<div class="flex flex-wrap md:flex-nowrap items-center gap-3 px-4 py-2 border-b border-line last:border-0">'
-                      . '<span class="w-[150px] font-mono text-[12px] text-muted">' . th_date($row['created_at']) . '</span>'
-                      . '<span class="w-[170px] text-[13px] text-ink truncate">' . esc($who) . '</span>'
-                      . '<span class="w-[190px] font-mono text-[12px] text-ink-500">' . esc($row['action']) . '</span>'
-                      . '<span class="flex-1 text-[13px] text-muted truncate">' . esc($row['detail']) . '</span>'
+                  return '<div role="row" class="flex flex-wrap md:flex-nowrap items-center gap-3 px-4 py-2 border-b border-line last:border-0">'
+                      . '<span role="cell" class="w-[150px] font-mono text-[12px] text-muted">' . th_date($row['created_at']) . '</span>'
+                      . '<span role="cell" class="w-[170px] text-[13px] text-ink truncate">' . esc($who) . '</span>'
+                      . '<span role="cell" class="w-[190px] font-mono text-[12px] text-ink-500">' . esc($row['action']) . '</span>'
+                      . '<span role="cell" class="flex-1 text-[13px] text-muted truncate">' . esc($row['detail']) . '</span>'
                       . '</div>';
-              }, $auditRows)))
+              }, $auditRows)), lang('Admin.audit.title'), th_empty('book', lang('Admin.audit.emptyTitle'), lang('Admin.audit.emptyBody')))
       ) ?>
 
       <?php elseif ($tab === 'sso'): ?>
@@ -1196,8 +1194,9 @@ $ruleForm = static function (?array $r, string $formAction) use ($condRow, $actR
 
 <script<?= \App\Libraries\Csp::attr() ?>>
 window.THAUTO = {
-  statuses: <?= th_js(array_keys(TH_STATUS)) ?>,
-  priorities: <?= th_js(array_keys(TH_PRIORITY)) ?>,
+  // [stored value, label in the current language], like the server-rendered rows.
+  statuses: <?= th_js(array_map(static fn ($s) => [$s, th_t('Common.status.' . $s, $s)], array_keys(TH_STATUS))) ?>,
+  priorities: <?= th_js(array_map(static fn ($s) => [$s, th_t('Common.priority.' . $s, $s)], array_keys(TH_PRIORITY))) ?>,
   groups: <?= th_js(array_map(static fn ($g) => [(string) $g['id'], $g['name']], $groups)) ?>,
   agents: <?= th_js(array_map(static fn ($a) => [(string) $a['id'], $a['name']], array_values(array_filter($agents, static fn ($a) => (int) $a['active'])))) ?>,
   templates: <?= th_js(array_map(static fn ($t) => [(string) $t['id'], $t['name'] . ' → ' . $t['recipient']], $templates)) ?>,

@@ -12,10 +12,9 @@ php vendor/bin/phpunit --display-skipped     # show why tests were skipped
 
 | Directory | What lives there | Needs a database |
 | --- | --- | --- |
-| `tests/unit/` | Helpers (`TicketHubHelperTest`), config toggles (`ConfigTest`), language files, framework health | no |
-| `tests/feature/` | HTTP tests through the real router, filters and controllers: `AuthTest`, `ScopeTest`, `ApiTest` | yes (`tickethub_test`) |
+| `tests/unit/` | Helpers (`TicketHubHelperTest`), config toggles (`ConfigTest`), language files, libraries that need no data (`CspTest`, `MimeMessageTest`, …), framework health | no |
+| `tests/feature/` | HTTP tests through the real router, filters and controllers (`AuthTest`, `ScopeTest`, `ApiTest`, `PasswordResetTest`, `AdminTabsTest`, `RoleAccessTest`), plus the `spark` commands (`CommandsTest`, `RetentionCommandTest`) the libraries that write to the database (`AuditTest`) and the security headers on real pages (`CspHeaderTest`) | yes |
 | `tests/feature/CsrfTest.php` | CSRF is enforced before any controller runs | no |
-| `tests/session/` | Session handling smoke test | no |
 | `tests/_support/` | `bootstrap-db.php` (PHPUnit bootstrap), `FeatureTestCase` (base class for DB-backed feature tests), `Libraries/ConfigReader`; `QueuedCurlRequest` (a stubbed HTTP client that answers from a queue and fails on any unexpected request), `TestIdp` (RS256 keys, JWKS and ID tokens for SSO tests), `SettingsStub`, `ApiRequests`, `ScriptedImapTransport`. No test touches the network. | – |
 
 ## The test database
@@ -42,6 +41,29 @@ Create the database once and grant your `.env` user access:
 CREATE DATABASE tickethub_test CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 GRANT ALL ON tickethub_test.* TO 'tickethub'@'%';
 ```
+
+### A throwaway MariaDB for the tests
+
+No database server to spare? Run one in Docker just for the tests, on a port
+of its own (3307 here) so it can never be confused with your working
+database:
+
+```bash
+docker run -d --name tickethub-testdb -p 127.0.0.1:3307:3306 \
+  -e MARIADB_RANDOM_ROOT_PASSWORD=1 -e MARIADB_DATABASE=tickethub_test \
+  -e MARIADB_USER=thtest -e MARIADB_PASSWORD=thtest \
+  mariadb:11.8 --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+
+TH_TEST_DB_HOST=127.0.0.1 TH_TEST_DB_PORT=3307 TH_TEST_DB_NAME=tickethub_test \
+TH_TEST_DB_USER=thtest TH_TEST_DB_PASSWORD=thtest \
+  php vendor/bin/phpunit --no-coverage
+```
+
+The `TH_TEST_DB_*` variables override `.env`, so nothing else needs to change.
+The test user only needs rights on that one database. Each run drops and
+recreates every table in it, so two runs at the same time must use two
+databases (`TH_TEST_DB_NAME`). `docker rm -f tickethub-testdb` removes it
+again.
 
 If the database is not reachable, every DB-backed test is **skipped** with the
 reason (`tickethub_test database not reachable: …`) and the rest of the suite

@@ -82,29 +82,28 @@ $recFields = static function (array $r = []) use ($tplRows, $tplRequesters, $inp
 <?= th_card(
     th_card_head(esc(lang('Admin.templates.label')), th_btn(esc(lang('Admin.templates.add')), 'data-modal="addTemplate"', 'brand', 'plus'))
     . '<div class="px-4 py-2.5 bg-canvas border-b border-line text-[12px] text-muted">' . lang('Admin.templates.intro') . '</div>'
-    . th_table_head([[lang('Admin.templates.col.template'), 'flex-1'], [lang('Admin.templates.col.typePriority'), 'w-[170px]'], [lang('Admin.templates.col.groupAssignee'), 'w-[190px]'], [lang('Admin.templates.col.tasks'), 'w-[60px] text-right'], ['', 'w-[110px] text-right']])
-    . ($tplRows ? implode('', array_map(static function ($t) use ($groupsById, $agentsById) {
+    . th_table(th_table_head([[lang('Admin.templates.col.template'), 'flex-1'], [lang('Admin.templates.col.typePriority'), 'w-[170px]'], [lang('Admin.templates.col.groupAssignee'), 'w-[190px]'], [lang('Admin.templates.col.tasks'), 'w-[60px] text-right'], ['', 'w-[110px] text-right']]),
+    implode('', array_map(static function ($t) use ($groupsById, $agentsById) {
         $n = count(json_decode((string) ($t['tasks'] ?? '[]'), true) ?: []);
 
-        return '<div class="flex flex-wrap md:flex-nowrap items-center gap-3 px-4 py-2.5 border-b border-line last:border-0">'
-            . '<div class="flex-1 min-w-0"><div class="text-[13px] font-medium text-ink truncate">' . esc($t['name']) . '</div>'
+        return '<div role="row" class="flex flex-wrap md:flex-nowrap items-center gap-3 px-4 py-2.5 border-b border-line last:border-0">'
+            . '<div role="cell" class="flex-1 min-w-0"><div class="text-[13px] font-medium text-ink truncate">' . esc($t['name']) . '</div>'
             . '<div class="text-[12px] text-muted truncate">' . esc($t['subject']) . '</div></div>'
-            . '<span class="w-[170px] text-[13px] text-muted">' . esc(th_ui('Common.type.' . $t['type'], $t['type'])) . ' · ' . esc(th_ui('Common.priority.' . $t['priority'], $t['priority'])) . '</span>'
-            . '<span class="w-[190px] text-[13px] text-muted truncate">' . esc($groupsById[(int) $t['group_id']] ?? lang('Admin.templates.autoRoute')) . ($t['agent_id'] ? ' / ' . esc($agentsById[(int) $t['agent_id']] ?? '?') : '') . '</span>'
-            . '<span class="w-[60px] text-right font-mono text-[12px] ' . ($n ? 'text-ink' : 'text-faint') . '">' . $n . '</span>'
-            . '<span class="w-[110px] flex items-center justify-end gap-1.5">' . th_btn(lang('Common.btn.edit'), 'data-modal="editTemplate-' . $t['id'] . '" aria-label="' . esc(lang('Admin.templates.editNamed', [$t['name']]), 'attr') . '"', 'ghost', 'edit')
+            . '<span role="cell" class="w-[170px] text-[13px] text-muted">' . esc(th_ui('Common.type.' . $t['type'], $t['type'])) . ' · ' . esc(th_ui('Common.priority.' . $t['priority'], $t['priority'])) . '</span>'
+            . '<span role="cell" class="w-[190px] text-[13px] text-muted truncate">' . esc($groupsById[(int) $t['group_id']] ?? lang('Admin.templates.autoRoute')) . ($t['agent_id'] ? ' / ' . esc($agentsById[(int) $t['agent_id']] ?? '?') : '') . '</span>'
+            . '<span role="cell" class="w-[60px] text-right font-mono text-[12px] ' . ($n ? 'text-ink' : 'text-faint') . '">' . $n . '</span>'
+            . '<span role="cell" class="w-[110px] flex items-center justify-end gap-1.5">' . th_btn(lang('Common.btn.edit'), 'data-modal="editTemplate-' . $t['id'] . '" aria-label="' . esc(lang('Admin.templates.editNamed', [$t['name']]), 'attr') . '"', 'ghost', 'edit')
             . '<form method="post" action="' . site_url('app/admin/ticket-templates/' . $t['id'] . '/delete') . '" data-confirm="' . esc(lang('Admin.templates.removeConfirm', [$t['name']]), 'attr') . '" data-confirm-label="' . esc(lang('Common.btn.remove'), 'attr') . '" data-confirm-title="' . esc(lang('Admin.templates.removeTitle'), 'attr') . '">' . csrf_field()
             . '<button type="submit" class="w-8 h-8 grid place-items-center rounded-lg text-faint hover:text-alert hover:bg-alert-50" title="' . esc(lang('Common.btn.remove'), 'attr') . '" aria-label="' . esc(lang('Admin.templates.removeNamed', [$t['name']]), 'attr') . '">' . th_icon('trash', 'w-3.5 h-3.5') . '</button></form></span>'
             . '</div>';
-    }, $tplRows))
-    : th_empty('layers', lang('Admin.templates.emptyTitle'), lang('Admin.templates.emptyBody')))
+    }, $tplRows)), lang('Admin.templates.label'), th_empty('layers', lang('Admin.templates.emptyTitle'), lang('Admin.templates.emptyBody')))
 ) ?>
 
 <div class="mt-4">
 <?= th_card(
     th_card_head(esc(lang('Admin.templates.rec.title')), $tplRows ? th_btn(esc(lang('Admin.templates.rec.add')), 'data-modal="addRecurring"', 'brand', 'plus') : '<span class="text-[12px] text-faint">' . lang('Admin.templates.rec.needTemplate') . '</span>')
-    . th_table_head([[lang('Admin.templates.rec.col.schedule'), 'flex-1'], [lang('Admin.templates.rec.col.next'), 'w-[170px]'], [lang('Admin.templates.rec.col.last'), 'w-[120px]'], [lang('Admin.templates.rec.col.on'), 'w-[130px] text-right']])
-    . ($recurringRows ? implode('', array_map(static function ($r) use ($weekdays) {
+    . th_table(th_table_head([[lang('Admin.templates.rec.col.schedule'), 'flex-1'], [lang('Admin.templates.rec.col.next'), 'w-[170px]'], [lang('Admin.templates.rec.col.last'), 'w-[120px]'], [lang('Admin.templates.rec.col.on'), 'w-[130px] text-right']]),
+    implode('', array_map(static function ($r) use ($weekdays) {
         $cadence = th_ui('Admin.templates.when.' . $r['every'], 'Every ' . $r['every'], [(int) $r['interval']]);
         $at      = substr((string) $r['at_time'], 0, 5);
         $when    = $r['every'] === 'week' && $r['weekday'] !== null && $r['weekday'] !== ''
@@ -113,18 +112,17 @@ $recFields = static function (array $r = []) use ($tplRows, $tplRequesters, $inp
                 ? lang('Admin.templates.when.onDay', [$cadence, $at, $r['tz'], (int) $r['day_of_month']])
                 : lang('Admin.templates.when.at', [$cadence, $at, $r['tz']]));
 
-        return '<div class="flex flex-wrap md:flex-nowrap items-center gap-3 px-4 py-2.5 border-b border-line last:border-0 ' . ((int) $r['active'] ? '' : 'opacity-60') . '">'
-            . '<div class="flex-1 min-w-0"><div class="text-[13px] font-medium text-ink truncate">' . esc($r['template_name']) . ' <span class="text-muted font-normal">' . esc(lang('Admin.templates.rec.for', [$r['requester_name'] ?? '?'])) . '</span></div>'
+        return '<div role="row" class="flex flex-wrap md:flex-nowrap items-center gap-3 px-4 py-2.5 border-b border-line last:border-0 ' . ((int) $r['active'] ? '' : 'opacity-60') . '">'
+            . '<div role="cell" class="flex-1 min-w-0"><div class="text-[13px] font-medium text-ink truncate">' . esc($r['template_name']) . ' <span class="text-muted font-normal">' . esc(lang('Admin.templates.rec.for', [$r['requester_name'] ?? '?'])) . '</span></div>'
             . '<div class="text-[12px] text-muted truncate">' . esc($when) . '</div></div>'
-            . '<span class="w-[170px] text-[13px] text-ink-500" title="' . esc($r['next_run_at'], 'attr') . ' UTC">' . th_date($r['next_run_at']) . ' <span class="text-faint">(' . th_rel($r['next_run_at']) . ')</span></span>'
-            . '<span class="w-[120px] text-[13px] text-muted">' . ($r['last_run_at'] ? th_rel($r['last_run_at']) : '—') . '</span>'
-            . '<span class="w-[130px] flex items-center justify-end gap-1.5">' . th_toggle((bool) $r['active'], site_url('app/admin/recurring/' . $r['id'] . '/toggle'), lang('Admin.templates.rec.activeNamed', [$r['template_name'], $when]))
+            . '<span role="cell" class="w-[170px] text-[13px] text-ink-500" title="' . esc($r['next_run_at'], 'attr') . ' UTC">' . th_date($r['next_run_at']) . ' <span class="text-faint">(' . th_rel($r['next_run_at']) . ')</span></span>'
+            . '<span role="cell" class="w-[120px] text-[13px] text-muted">' . ($r['last_run_at'] ? th_rel($r['last_run_at']) : '—') . '</span>'
+            . '<span role="cell" class="w-[130px] flex items-center justify-end gap-1.5">' . th_toggle((bool) $r['active'], site_url('app/admin/recurring/' . $r['id'] . '/toggle'), lang('Admin.templates.rec.activeNamed', [$r['template_name'], $when]))
             . th_btn('', 'data-modal="editRecurring-' . $r['id'] . '" title="' . esc(lang('Common.btn.edit'), 'attr') . '" aria-label="' . esc(lang('Admin.templates.rec.editNamed', [$r['template_name']]), 'attr') . '"', 'ghost', 'edit')
             . '<form method="post" action="' . site_url('app/admin/recurring/' . $r['id'] . '/delete') . '" data-confirm="' . esc(lang('Admin.templates.rec.removeConfirm'), 'attr') . '" data-confirm-label="' . esc(lang('Common.btn.remove'), 'attr') . '" data-confirm-title="' . esc(lang('Admin.templates.rec.removeTitle'), 'attr') . '">' . csrf_field()
             . '<button type="submit" class="w-8 h-8 grid place-items-center rounded-lg text-faint hover:text-alert hover:bg-alert-50" title="' . esc(lang('Common.btn.remove'), 'attr') . '" aria-label="' . esc(lang('Admin.templates.rec.removeNamed', [$r['template_name']]), 'attr') . '">' . th_icon('trash', 'w-3.5 h-3.5') . '</button></form></span>'
             . '</div>';
-    }, $recurringRows))
-    : '<div class="px-4 py-6 text-[13px] text-muted">' . lang('Admin.templates.rec.empty') . '</div>')
+    }, $recurringRows)), lang('Admin.templates.rec.title'), '<div class="px-4 py-6 text-[13px] text-muted">' . lang('Admin.templates.rec.empty') . '</div>')
 ) ?>
 </div>
 

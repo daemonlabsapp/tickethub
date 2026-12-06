@@ -62,7 +62,7 @@
     $rows = '';
     foreach ($related as $t) {
         $rows .= '<a href="' . site_url('app/tickets/' . $t['code']) . '" class="flex items-center gap-3 px-4 py-2.5 border-b border-line last:border-0 row-hover">'
-            . '<i class="led ' . (TH_PRIORITY[$t['priority']]['dot'] ?? 'bg-dot-low') . '"></i>'
+            . th_priority_dot($t['priority'])
             . '<span class="font-mono text-[11px] text-faint w-[70px]">' . esc($t['code']) . '</span>'
             . '<span class="text-[13px] text-ink truncate flex-1">' . esc($t['subject']) . '</span>'
             . th_status_chip($t['status']) . '</a>';

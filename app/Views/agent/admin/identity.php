@@ -74,19 +74,23 @@ $anySsoOn = ($settings['azure_enabled'] ?? '0') === '1' || $oidcOn || $ldapOn ||
   <?php if ($mfaUsers): ?>
   <section class="bg-white border border-line rounded-xl shadow-card">
     <?= th_card_head(esc(lang('Admin.identity.enrolled.title')), '<span class="text-muted">' . lang('Admin.identity.enrolled.sub') . '</span>') ?>
+    <div role="table" aria-label="<?= esc(lang('Admin.identity.enrolled.title'), 'attr') ?>">
     <?= th_table_head([[lang('Admin.identity.enrolled.person'), 'flex-1'], [lang('Admin.identity.enrolled.role'), 'w-[120px]'], [lang('Admin.identity.enrolled.when'), 'w-[150px]'], ['', 'w-[110px] text-right']]) ?>
+    <div role="rowgroup">
     <?php foreach ($mfaUsers as $u): ?>
-    <div class="flex items-center gap-3 px-4 py-2.5 border-b border-line last:border-0 text-[13px]">
-      <div class="flex-1 min-w-0"><div class="text-ink truncate"><?= esc($u['name']) ?></div><div class="text-[12px] text-faint truncate"><?= esc($u['email']) ?></div></div>
-      <div class="w-[120px] text-muted"><?= esc(th_ui('Common.role.' . $u['role'], $u['role'])) ?></div>
-      <div class="w-[150px] text-muted"><?= esc(th_date($u['totp_enabled_at'])) ?></div>
-      <div class="w-[110px] text-right">
+    <div role="row" class="flex items-center gap-3 px-4 py-2.5 border-b border-line last:border-0 text-[13px]">
+      <div role="cell" class="flex-1 min-w-0"><div class="text-ink truncate"><?= esc($u['name']) ?></div><div class="text-[12px] text-faint truncate"><?= esc($u['email']) ?></div></div>
+      <div role="cell" class="w-[120px] text-muted"><?= esc(th_ui('Common.role.' . $u['role'], $u['role'])) ?></div>
+      <div role="cell" class="w-[150px] text-muted"><?= esc(th_date($u['totp_enabled_at'])) ?></div>
+      <div role="cell" class="w-[110px] text-right">
         <form method="post" action="<?= site_url('app/admin/identity/users/' . (int) $u['id'] . '/reset-2fa') ?>" class="inline" data-confirm="<?= esc(lang('Admin.identity.reset.confirm', [$u['name']]), 'attr') ?>" data-confirm-title="<?= esc(lang('Admin.identity.reset.title'), 'attr') ?>" data-confirm-label="<?= esc(lang('Admin.identity.reset.label'), 'attr') ?>">
           <?= csrf_field() ?><?= th_btn(esc(lang('Admin.identity.reset.label')), 'type="submit"', 'danger', 'refresh') ?>
         </form>
       </div>
     </div>
     <?php endforeach ?>
+    </div>
+    </div>
   </section>
   <?php endif ?>
 

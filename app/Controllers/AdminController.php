@@ -404,11 +404,16 @@ class AdminController extends BaseController
             $this->db->table('notifications')->where('user_id', $id)->delete();
         }
 
+        // LIKE patterns escaped with '!' and said so (ESCAPE '!'): without that
+        // clause "jo_smith@" was searched for as "jo!_smith@" and never found.
+        // Bound as-is, so the value is SQL-quoted once.
+        $contains = static fn (string $v): string => '%' . str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $v) . '%';
+
         foreach ([['audit_log', 'detail'], ['webhook_deliveries', 'payload']] as [$table, $col]) {
             if ($this->db->tableExists($table) && $this->db->fieldExists($col, $table)) {
-                $this->db->query("UPDATE `{$table}` SET `{$col}` = REPLACE(REPLACE(`{$col}`, ?, ?), ?, ?) WHERE `{$col}` LIKE ? OR `{$col}` LIKE ?", [
+                $this->db->query("UPDATE `{$table}` SET `{$col}` = REPLACE(REPLACE(`{$col}`, ?, ?), ?, ?) WHERE `{$col}` LIKE ? ESCAPE '!' OR `{$col}` LIKE ? ESCAPE '!'", [
                     $u['email'], $placeholder, $u['name'], 'Deleted user ' . $id,
-                    '%' . $this->db->escapeLikeString($u['email']) . '%', '%' . $this->db->escapeLikeString($u['name']) . '%',
+                    $contains($u['email']), $contains($u['name']),
                 ]);
             }
         }
@@ -455,10 +460,9 @@ class AdminController extends BaseController
 
     public function deleteGroup(int $id)
     {
-        $inUseTickets = $this->db->table('tickets')->where('group_id', $id)->countAllResults();
-        $inUseAgents  = $this->db->table('users')->where('group_id', $id)->countAllResults();
-        if ($inUseTickets || $inUseAgents) {
-            $this->toast(lang('Admin.msg.groups.inUse', ['tickets' => $inUseTickets, 'agents' => $inUseAgents]), 'warn');
+        $uses = $this->groupUses($id);
+        if ($uses) {
+            $this->toast(lang('Admin.msg.groups.inUse', [implode(', ', $uses)]), 'warn');
         } else {
             $g = $this->db->table('groups')->where('id', $id)->get()->getRowArray();
             $this->db->table('groups')->where('id', $id)->delete();
@@ -467,6 +471,55 @@ class AdminController extends BaseController
         }
 
         return redirect()->to('/app/admin/groups');
+    }
+
+    /**
+     * Everything that still points at a group, as translated phrases ("3
+     * tickets", "1 routing rule"…); empty when it can go. A group in use is
+     * refused rather than reassigned: where its tickets, people and rules
+     * should go instead is a decision for the admin, not a guess. The
+     * foreign keys refuse it too; this says why.
+     *
+     * @return list<string>
+     */
+    private function groupUses(int $id): array
+    {
+        $count = fn (string $table): int => $this->db->tableExists($table) && $this->db->fieldExists('group_id', $table)
+            ? $this->db->table($table)->where('group_id', $id)->countAllResults()
+            : 0;
+        $counts = [
+            'tickets'   => $count('tickets'),
+            'people'    => $count('users'),
+            'routing'   => $count('routing_rules'),
+            'catalog'   => $count('catalog_items'),
+            'canned'    => $count('canned_responses'),
+            'templates' => $count('ticket_templates'),
+        ];
+
+        // Rules that move tickets into the group (the action value is its id).
+        $counts['automations'] = 0;
+
+        foreach ($this->db->table('automations')->select('actions')->get()->getResultArray() as $rule) {
+            foreach (json_decode((string) ($rule['actions'] ?? ''), true) ?: [] as $action) {
+                if (($action['type'] ?? '') === 'move_group' && (int) ($action['value'] ?? 0) === $id) {
+                    $counts['automations']++;
+                    break;
+                }
+            }
+        }
+
+        $uses = [];
+
+        foreach ($counts as $key => $n) {
+            if ($n > 0) {
+                $uses[] = lang('Admin.msg.groups.uses.' . $key, [$n]);
+            }
+        }
+        if ((int) Settings::get('default_group_id', '0') === $id) {
+            $uses[] = lang('Admin.msg.groups.uses.default');
+        }
+
+        return $uses;
     }
 
     /**

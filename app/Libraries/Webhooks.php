@@ -85,6 +85,11 @@ class Webhooks
     ];
 
     /**
+     * Cached fieldExists('ticket_code', 'webhook_deliveries').
+     */
+    private static ?bool $hasTicketCode = null;
+
+    /**
      * Turn any trigger label into a dotted event name (unknown → ticket.<slug>).
      */
     public static function normalize(string $trigger): string
@@ -138,12 +143,37 @@ class Webhooks
     public static function recentlySent(string $event, string $ticketCode, int $seconds = 20): bool
     {
         try {
-            return db_connect()->table('webhook_deliveries')->where('event', self::normalize($event))
-                ->where('created_at >=', date('Y-m-d H:i:s', time() - $seconds))
-                ->like('payload', '"code":"' . $ticketCode . '"')->countAllResults() > 0;
+            $b = db_connect()->table('webhook_deliveries')->where('event', self::normalize($event))
+                ->where('created_at >=', date('Y-m-d H:i:s', time() - $seconds));
+            // By index on (ticket_code, event, created_at); the payload scan is
+            // only for a database that has not run the MissingIndexes migration.
+            self::hasTicketCode()
+                ? $b->where('ticket_code', $ticketCode)
+                : $b->like('payload', '"code":"' . $ticketCode . '"');
+
+            return $b->countAllResults() > 0;
         } catch (Throwable $e) {
             return false;
         }
+    }
+
+    /**
+     * Whether webhook_deliveries has the ticket_code column (MissingIndexes).
+     */
+    private static function hasTicketCode(): bool
+    {
+        return self::$hasTicketCode ??= db_connect()->fieldExists('ticket_code', 'webhook_deliveries');
+    }
+
+    /**
+     * The ticket code a delivery is about, if any (ticket events carry the
+     * ticket under "ticket"; a bare ticket payload has it at the top).
+     */
+    private static function ticketCodeOf(array $payload): ?string
+    {
+        $code = $payload['ticket']['code'] ?? $payload['code'] ?? null;
+
+        return is_string($code) && $code !== '' && strlen($code) <= 12 ? $code : null;
     }
 
     /**
@@ -186,11 +216,15 @@ class Webhooks
                 // while we send must not pick it up too. If we die before
                 // attempt() records the outcome, the lease runs out and the
                 // retry run sends it.
-                $db->table('webhook_deliveries')->insert([
+                $row = [
                     'endpoint_id' => (int) $ep['id'], 'event' => $event,
                     'payload'     => json_encode($body, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
                     'attempts'    => 0, 'next_attempt_at' => self::leaseUntil(), 'created_at' => $now,
-                ]);
+                ];
+                if (self::hasTicketCode()) {
+                    $row['ticket_code'] = self::ticketCodeOf($payload);
+                }
+                $db->table('webhook_deliveries')->insert($row);
                 $id       = (int) $db->insertID();
                 $delivery = $db->table('webhook_deliveries')->where('id', $id)->get()->getRowArray();
                 if ($delivery) {
