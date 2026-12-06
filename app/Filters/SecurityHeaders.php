@@ -47,8 +47,14 @@ class SecurityHeaders implements FilterInterface
             . "frame-ancestors 'self'";
     }
 
+    /**
+     * A new request gets a new nonce (see Config\Filters).
+     *
+     * @param mixed|null $arguments
+     */
     public function before(RequestInterface $request, $arguments = null)
     {
+        Csp::reset();
     }
 
     public function after(RequestInterface $request, ResponseInterface $response, $arguments = null)

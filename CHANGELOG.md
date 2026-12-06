@@ -100,11 +100,11 @@ Upgrade notes for operators live in [docs/UPGRADING.md](docs/UPGRADING.md).
   the Markdown editor, toggles, pickers and address errors that were still
   English in a French interface are translated.
 - **Commands report failure.** Every `spark` command exits non-zero when it
-  fails; `tickets:cron` no longer exits 0 when it can't take its lock or a step
-  fails.
+  fails; `tickets:cron` no longer exits 0 when it can't take its lock, a step
+  fails or the IMAP mailbox refuses the connection.
 - **Logs are pruned.** `tickethub:retention` deletes daily logs older than 30
-  days (setting `retention_log_days`, or `--log-days`) and starts a new
-  `cron.log` after 5 MB; the Docker scheduler caps it too.
+  days (Admin → Data, or `--log-days`) and starts a new `cron.log` after 5 MB;
+  the Docker scheduler caps it too.
 - **Docker:** MariaDB is pinned to the 11.8 LTS line with automatic system
   table upgrades, `.env.example` pins `TICKETHUB_VERSION=1.2`, the cache is
   cleared after migrations, and code changes no longer re-run the Composer
@@ -199,6 +199,14 @@ Upgrade notes for operators live in [docs/UPGRADING.md](docs/UPGRADING.md).
   fallback team). Deleting a KB article also removes its votes and its links
   from problems.
 - **Ticket search finds subjects with an apostrophe.**
+- **A new desk without teams can take its first ticket.** It goes to a
+  "Service Desk" team created for it. A default team setting that names a
+  deleted team falls back to the first team, for tickets and for agents added
+  by an admin, SSO or LDAP.
+- **The portal search works without JavaScript**: pressing Enter shows the
+  results on their own page.
+- **Adding a team, an SLA or a field, deleting a field and editing an email
+  template are recorded in the audit log.**
 - **Formatted replies are readable in dark mode** (inline code, links and
   quotes used light-mode colours).
 - **Confirming a delete from inside an edit dialog works** (it submitted a
@@ -252,6 +260,8 @@ Upgrade notes for operators live in [docs/UPGRADING.md](docs/UPGRADING.md).
 
 - **Anonymising a person scrubs every record that names them.** Audit-log
   and webhook entries containing an address with `_` in it were missed.
+- **Every request gets its own script nonce,** also when one PHP worker
+  serves many requests.
 - **Outbound URLs can't reach loopback or cloud metadata through other
   IPv6 spellings.** With "allow private networks" on, a webhook or
   automation URL such as `http://[::ffff:7f00:1]/` or `http://[0:0:0:0:0:0:0:1]/`

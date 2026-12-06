@@ -73,8 +73,9 @@ final class CspHeaderTest extends FeatureTestCase
 
     public function testEveryRequestGetsItsOwnNonce(): void
     {
-        [$first] = $this->fetch('login');
-        Csp::reset(); // what a new PHP request does
+        // No reset in between: the filter starts each request with a new nonce,
+        // as a worker process serving many requests needs.
+        [$first]  = $this->fetch('login');
         [$second] = $this->fetch('login');
 
         $this->assertNotSame($first, $second);

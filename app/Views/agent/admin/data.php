@@ -21,6 +21,7 @@ $field = static function (string $name, string $label, int $value, string $help)
       . $field('retention_audit_days', lang('Admin.data.policy.audit'), $s['audit_days'], lang('Admin.data.policy.auditHelp'))
       . $field('retention_webhook_delivery_days', lang('Admin.data.policy.webhook'), $s['webhook_days'], lang('Admin.data.policy.webhookHelp'))
       . $field('retention_notification_days', lang('Admin.data.policy.notif'), $s['notification_days'], lang('Admin.data.policy.notifHelp'))
+      . $field('retention_log_days', lang('Admin.data.policy.logs'), $s['log_days'], lang('Admin.data.policy.logsHelp'))
       . '</div>'
       . '<div class="flex items-center gap-2 px-4 py-3.5 border-t border-line bg-canvas rounded-b-xl">'
       . '<span class="text-[12px] text-muted">' . lang('Admin.data.policy.applied', ['<code class="font-mono text-[12px] bg-white border border-line rounded-sm px-1.5 py-0.5">php spark tickethub:retention</code>', '<code class="font-mono">--dry-run</code>']) . '</span>'
@@ -47,6 +48,7 @@ echo th_card(
     . $row(esc(lang('Admin.data.preview.audit')), $num($p['audit_rows']), esc($s['audit_days'] ? lang('Admin.data.preview.ofTotal', [(int) $retentionTotals['audit']]) : lang('Admin.data.preview.off')))
     . $row(esc(lang('Admin.data.preview.webhook')), $num($p['webhook_deliveries']), esc($s['webhook_days'] ? lang('Admin.data.preview.ofTotal', [(int) $retentionTotals['webhook']]) : lang('Admin.data.preview.off')))
     . $row(esc(lang('Admin.data.preview.notif')), $num($p['notifications']), esc($s['notification_days'] ? lang('Admin.data.preview.ofRead', [(int) $retentionTotals['notif']]) : lang('Admin.data.preview.off')))
+    . $row(esc(lang('Admin.data.preview.logs')), $num(count($p['log_files'])), esc($s['log_days'] ? lang('Admin.data.preview.logsSub', [round($p['log_bytes'] / 1024, 1)]) : lang('Admin.data.preview.off')))
     . $row(esc(lang('Admin.data.preview.orphans')), $num(count($p['orphan_files'])), esc(lang('Admin.data.preview.orphansSub', [round($p['orphan_bytes'] / 1024, 1)])))
 );
 ?>

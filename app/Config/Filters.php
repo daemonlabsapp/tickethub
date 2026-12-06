@@ -90,6 +90,10 @@ class Filters extends BaseFilters
      */
     public array $globals = [
         'before' => [
+            // Starts a fresh CSP nonce for this request; a worker process that
+            // serves many requests (FrankenPHP, RoadRunner) would otherwise
+            // reuse the first one.
+            'appHeaders',
             // 'honeypot',
             'locale' => ['except' => ['api/*']],
             // auth/saml/acs: the POST is from the IdP, not a form of ours — it
