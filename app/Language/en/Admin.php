@@ -800,6 +800,8 @@ return [
             'webhookHelp' => 'Delivery log rows (payloads and responses).',
             'notif'       => 'Read notifications — purge after (days)',
             'notifHelp'   => 'Only notifications that have been read; unread ones stay.',
+            'logs'        => 'Application logs — delete after (days)',
+            'logsHelp'    => 'Daily files in writable/logs. cron.log starts afresh after 5 MB.',
             'applied'     => 'Applied by {0} (add {1} to preview). Schedule it daily. Orphaned upload files older than 7 days are always swept.',
         ],
         'preview' => [
@@ -815,6 +817,8 @@ return [
             'notif'         => 'Read notifications',
             'ofTotal'       => 'of {0, number}',
             'ofRead'        => 'of {0, number} read',
+            'logs'          => 'Application log files',
+            'logsSub'       => '{0, number, #,##0.0} KB',
             'orphans'       => 'Orphaned upload files',
             'orphansSub'    => 'unreferenced for 7+ days · {0, number, #,##0.0} KB',
         ],

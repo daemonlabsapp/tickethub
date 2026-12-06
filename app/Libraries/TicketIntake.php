@@ -310,7 +310,7 @@ class TicketIntake
             }
         }
 
-        return [(int) (Settings::get('default_group_id', '1') ?: 1), null, null, null, null];
+        return [Groups::defaultId(true), null, null, null, null];
     }
 
     /**
@@ -360,13 +360,10 @@ class TicketIntake
             }
         }
 
-        // The fallback team setting can name a group that no longer exists
-        // (or not yet, on a new desk); file it in the first group rather than
-        // fail on the foreign key.
-        if ($wasRouted && ! $this->db->table('groups')->where('id', (int) $groupId)->countAllResults()) {
-            $first   = $this->db->table('groups')->select('id')->orderBy('id')->limit(1)->get()->getRowArray();
-            $groupId = $first ? (int) $first['id'] : $groupId;
-        }
+        // A team passed in by the caller (a template, a follow-up) or named by a
+        // rule can be gone by now; file the ticket with the default team rather
+        // than fail on the foreign key.
+        $groupId = Groups::existing((int) $groupId) ?? Groups::defaultId(true);
 
         // Nobody named by routing: hand it to whoever in the team has least on.
         // Off by default so existing behaviour is unchanged until switched on.

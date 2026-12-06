@@ -800,6 +800,8 @@ return [
             'webhookHelp' => 'Lignes du journal de livraison (contenus et réponses).',
             'notif'       => 'Notifications lues — purger après (jours)',
             'notifHelp'   => "Seulement les notifications déjà lues\u{a0}; les non lues restent.",
+            'logs'        => 'Journaux de l’application — supprimer après (jours)',
+            'logsHelp'    => 'Fichiers quotidiens de writable/logs. cron.log repart de zéro après 5 Mo.',
             'applied'     => 'Appliquée par {0} (ajoutez {1} pour un aperçu). Planifiez-la chaque jour. Les fichiers téléversés orphelins de plus de 7 jours sont toujours nettoyés.',
         ],
         'preview' => [
@@ -815,6 +817,8 @@ return [
             'notif'         => 'Notifications lues',
             'ofTotal'       => 'sur {0, number}',
             'ofRead'        => 'sur {0, number} lues',
+            'logs'          => 'Fichiers journaux de l’application',
+            'logsSub'       => '{0, number, #,##0.0} Ko',
             'orphans'       => 'Fichiers téléversés orphelins',
             'orphansSub'    => 'non référencés depuis 7 jours ou plus · {0, number, #,##0.0} Ko',
         ],

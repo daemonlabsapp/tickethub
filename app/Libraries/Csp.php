@@ -30,7 +30,8 @@ final class Csp
     }
 
     /**
-     * For tests: forget the current request's nonce.
+     * Forget the nonce: called as each request starts (SecurityHeaders::before),
+     * and by tests.
      */
     public static function reset(): void
     {

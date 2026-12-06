@@ -186,6 +186,7 @@ return [
     ],
 
     'search' => [
+        'title'        => 'Search',
         'tickets'      => 'Tickets',
         'answers'      => 'Answers',
         'services'     => 'Services',

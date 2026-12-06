@@ -43,8 +43,13 @@ class ImapMail
      * Fetch unseen messages, file them, mark them seen. Returns human-readable
      * action lines. Serialised through a lock file like the Graph poller: the
      * cron and Admin → "Fetch now" can otherwise overlap.
+     *
+     * A mailbox error becomes an action line, unless $throw: the cron passes it
+     * so a failed poll makes the run fail instead of reporting success.
+     *
+     * @throws ImapException when $throw and the mailbox cannot be read
      */
-    public static function poll(int $limit = 25): array
+    public static function poll(int $limit = 25, bool $throw = false): array
     {
         if (! self::configured()) {
             return ['IMAP mailbox polling is not configured.'];
@@ -63,6 +68,9 @@ class ImapMail
         try {
             return self::pollLocked($limit);
         } catch (ImapException $e) {
+            if ($throw) {
+                throw $e;
+            }
             log_message('error', 'IMAP poll failed: {msg}', ['msg' => $e->getMessage()]);
 
             return ['IMAP error: ' . $e->getMessage()];
