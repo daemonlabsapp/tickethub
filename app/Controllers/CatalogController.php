@@ -1,16 +1,21 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Controllers;
 
+use App\Enums\Role;
+use App\Enums\TicketStatus;
 use App\Libraries\Audit;
 use App\Libraries\TicketTransitions;
 use App\Libraries\TicketValues;
+use CodeIgniter\HTTP\RedirectResponse;
 
 class CatalogController extends BaseController
 {
     private const FIELD_TYPES = ['text', 'select', 'textarea', 'date', 'number'];
 
-    public function index()
+    public function index(): string
     {
         return view('agent/catalog', $this->agentShared() + [
             'title'     => lang('Catalog.title'), 'nav' => 'catalog',
@@ -25,10 +30,10 @@ class CatalogController extends BaseController
      */
     private function canManageCatalog(): bool
     {
-        return in_array($this->me['role'] ?? '', ['Administrator', 'Supervisor'], true);
+        return Role::isManager($this->me['role'] ?? '');
     }
 
-    private function denyManage()
+    private function denyManage(): RedirectResponse
     {
         $this->toast(lang('Catalog.toast.manageForbidden'), 'warn');
 
@@ -38,7 +43,7 @@ class CatalogController extends BaseController
     /**
      * Agent raises a catalog request on behalf of a requester.
      */
-    public function request(int $id)
+    public function request(int $id): RedirectResponse
     {
         $item = $this->db->table('catalog_items')->where('id', $id)->get()->getRowArray();
         if (! $item) {
@@ -151,7 +156,7 @@ class CatalogController extends BaseController
         ];
     }
 
-    public function create()
+    public function create(): RedirectResponse
     {
         if (! $this->canManageCatalog()) {
             return $this->denyManage();
@@ -164,7 +169,7 @@ class CatalogController extends BaseController
         return redirect()->to('/app/catalog');
     }
 
-    public function update(int $id)
+    public function update(int $id): RedirectResponse
     {
         if (! $this->canManageCatalog()) {
             return $this->denyManage();
@@ -182,7 +187,7 @@ class CatalogController extends BaseController
         return redirect()->to('/app/catalog');
     }
 
-    public function delete(int $id)
+    public function delete(int $id): RedirectResponse
     {
         // Catalog items and articles are shared service-desk content: one agent
         // deleting them affects every requester. Gate it the way changes and
@@ -262,7 +267,7 @@ class CatalogController extends BaseController
         if ($item['approval'] !== 'None') {
             // Pending here means "waiting on an approver", which stops the clock
             // exactly like waiting on a requester does.
-            (new TicketTransitions())->change($t, 'Pending', (int) $this->me['id'], [
+            (new TicketTransitions())->change($t, TicketStatus::Pending->value, (int) $this->me['id'], [
                 'guard' => false, 'note' => false, 'notify' => false, 'automations' => false,
             ]);
             // requested_by: whoever raised it can't approve it (App\Libraries\Approvals).

@@ -78,9 +78,11 @@ with the theme.
 ## Coding style
 
 TicketHub follows the [CodeIgniter coding standard](https://github.com/CodeIgniter/coding-standard)
-(PER-CS based, 4-space indent, `declare(strict_types=1)` optional but welcome
-in new files). `composer cs` runs `php-cs-fixer fix --dry-run` and `composer cs:fix`
-applies the fixes.
+(PER-CS based, 4-space indent). Every PHP file under `app/` starts with
+`declare(strict_types=1)`, except views, language files, `app/Config/` and
+migrations; cast request and database values (which arrive as strings) before
+passing them to typed parameters. `composer cs` runs
+`php-cs-fixer fix --dry-run` and `composer cs:fix` applies the fixes.
 
 The rules live in `.php-cs-fixer.dist.php` in the project root: the
 CodeIgniter 4 rule set over `app/` and `tests/`, minus views (`app/Views/`),
@@ -90,14 +92,18 @@ fails on any difference, so run `composer cs:fix` before you commit. To fix
 only the files you touched:
 `php vendor/bin/php-cs-fixer fix --config=.php-cs-fixer.dist.php <files>`.
 
-The same job runs PHPStan (`composer analyse`) at level 5 with the CodeIgniter
-extension, over `app/` minus views and language files. There is no baseline:
-new code must pass as it stands. When PHPStan is wrong (a variable filled by
+The same job runs PHPStan (`composer analyse`) at level 6 with the CodeIgniter
+extension, over `app/` minus views and language files, so methods and functions
+declare their return types (array value types and generics are not required).
+There is no baseline: new code must pass as it stands. When PHPStan is wrong (a variable filled by
 reference inside a closure, say), silence that one line with
 `// @phpstan-ignore <identifier> (reason)` rather than widening the config.
 
 A few conventions that are not enforced by the fixer:
 
+- **Roles and ticket statuses are enums.** Use `App\Enums\Role` and
+  `App\Enums\TicketStatus` (`Role::Agent->value`, `Role::isStaff()`,
+  `TicketStatus::open()`, …) instead of spelling the stored strings out.
 - **Controllers are thin.** Intake, scoping and notifications live in
   `App\Controllers\BaseController` and `App\Libraries\*` (`TicketIntake`,
   `AutomationEngine`, `Mailer`, …) so the UI, the API and email ingestion

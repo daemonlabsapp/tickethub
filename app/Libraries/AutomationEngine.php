@@ -1,7 +1,11 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Libraries;
 
+use App\Enums\TicketStatus;
+use CodeIgniter\Database\BaseConnection;
 use CodeIgniter\Database\Exceptions\DatabaseException;
 use RuntimeException;
 use Throwable;
@@ -32,7 +36,7 @@ class AutomationEngine
     public const OPERATORS    = ['contains', 'not_contains', 'equals', 'not_equals', 'starts_with', 'gte'];
     public const ACTION_TYPES = ['set_status', 'set_priority', 'move_group', 'assign_agent', 'add_tag', 'escalate', 'add_note', 'email_requester', 'email_agent', 'email_template', 'webhook'];
 
-    private $db;
+    private BaseConnection $db;
 
     public function __construct()
     {
@@ -61,7 +65,7 @@ class AutomationEngine
         foreach ($rules as $rule) {
             $pool = $open;
             if ($this->targetsClosed($rule)) {
-                $closed ??= $this->db->table('tickets')->whereIn('status', ['Resolved', 'Closed'])->get()->getResultArray();
+                $closed ??= $this->db->table('tickets')->whereIn('status', TicketStatus::FINISHED_STATES)->get()->getResultArray();
                 $pool = array_merge($open, $closed);
             }
             // One query per rule, not one per (rule, ticket).
@@ -217,9 +221,9 @@ class AutomationEngine
                     $extra[] = 'ticket.approved';
                 } elseif ($decision === 'Rejected') {
                     $extra[] = 'ticket.rejected';
-                } elseif (preg_match('/\b(Status changed to|status →|Resolved by|Marked as) ?Resolved\b|\bResolved\b.*\bby\b/i', $body) && $t['status'] === 'Resolved') {
+                } elseif (preg_match('/\b(Status changed to|status →|Resolved by|Marked as) ?Resolved\b|\bResolved\b.*\bby\b/i', $body) && $t['status'] === TicketStatus::Resolved->value) {
                     $extra[] = 'ticket.resolved';
-                } elseif (preg_match('/\bClosed\b/', $body) && $t['status'] === 'Closed') {
+                } elseif (preg_match('/\bClosed\b/', $body) && $t['status'] === TicketStatus::Closed->value) {
                     $extra[] = 'ticket.closed';
                 } elseif (preg_match('/^(Assigned to|Auto-assigned to|Claimed by)|\bassigned to\b/i', $body) && ! empty($t['agent_id'])) {
                     $extra[] = 'ticket.assigned';
@@ -228,7 +232,7 @@ class AutomationEngine
                 }
             }
         }
-        if (! $recent && $t['status'] === 'Resolved' && ! empty($t['resolved_at']) && $t['resolved_at'] >= $since) {
+        if (! $recent && $t['status'] === TicketStatus::Resolved->value && ! empty($t['resolved_at']) && $t['resolved_at'] >= $since) {
             $extra[] = 'ticket.resolved'; // resolved without a note (e.g. an automation)
         }
 

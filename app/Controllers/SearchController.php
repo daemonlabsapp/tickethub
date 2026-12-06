@@ -1,9 +1,14 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Controllers;
 
+use App\Enums\Role;
+use App\Enums\TicketStatus;
 use App\Libraries\NotificationPrefs;
 use App\Libraries\Settings;
+use CodeIgniter\HTTP\ResponseInterface;
 use Throwable;
 
 class SearchController extends BaseController
@@ -18,12 +23,12 @@ class SearchController extends BaseController
      * People, Assets, Articles, Pages) and comes back in that order, so the
      * palette can draw headings without re-sorting.
      */
-    public function palette()
+    public function palette(): ResponseInterface
     {
         // ?people=1: the requester list for the new-ticket picker, so it can
         // refresh after someone is added in another tab (same rows as agentShared).
         if ($this->request->getGet('people')) {
-            $rows = $this->db->table('users')->select('id, name, dept, email')->where('role', 'Requester')->orderBy('name')->get()->getResultArray();
+            $rows = $this->db->table('users')->select('id, name, dept, email')->where('role', Role::Requester->value)->orderBy('name')->get()->getResultArray();
 
             return $this->response->setJSON(array_map(static fn ($u) => [
                 'id' => (int) $u['id'], 'name' => (string) $u['name'], 'dept' => (string) ($u['dept'] ?? ''), 'email' => (string) ($u['email'] ?? ''),
@@ -42,7 +47,7 @@ class SearchController extends BaseController
                 $groups['Tickets'][] = ['label' => $t['subject'], 'meta' => $t['code'] . ' · ' . $t['status'], 'url' => site_url('app/tickets/' . $t['code']), 'icon' => th_icon('inbox', 'w-4 h-4')];
             }
 
-            foreach ($this->db->table('users')->where('role', 'Requester')->like('name', $q)->limit(5)->get()->getResultArray() as $u) {
+            foreach ($this->db->table('users')->where('role', Role::Requester->value)->like('name', $q)->limit(5)->get()->getResultArray() as $u) {
                 $groups['People'][] = ['label' => $u['name'], 'meta' => $u['dept'] . ' · ' . $u['site'], 'url' => site_url('app/tickets?q=' . urlencode($u['name'])), 'icon' => th_icon('user', 'w-4 h-4')];
             }
 
@@ -129,7 +134,7 @@ class SearchController extends BaseController
     /**
      * Server-rendered modal: a requester's ticket history.
      */
-    public function requesterHistory(int $id)
+    public function requesterHistory(int $id): ResponseInterface|string
     {
         $u = $this->userById($id);
         if (! $u) {
@@ -144,7 +149,7 @@ class SearchController extends BaseController
      * Server-rendered modal: notifications. Persisted events for this user
      * (unread first) sit above the computed "what needs you" list.
      */
-    public function notifications()
+    public function notifications(): string
     {
         $me = (int) $this->me['id'];
         // Account → Notifications, In-app column: hide what the user switched off
@@ -176,7 +181,7 @@ class SearchController extends BaseController
             $overdue       = $pastDue()->orderBy('res_due', 'DESC')->limit(3)->get()->getResultArray();
         }
         if (NotificationPrefs::inAppAllowed('follow_up', $prefs)) {
-            $mentions = $this->db->table('tickets')->where('agent_id', $me)->where('status', 'Pending')->orderBy('updated_at', 'DESC')->limit(10)->get()->getResultArray();
+            $mentions = $this->db->table('tickets')->where('agent_id', $me)->where('status', TicketStatus::Pending->value)->orderBy('updated_at', 'DESC')->limit(10)->get()->getResultArray();
         }
         if (NotificationPrefs::inAppAllowed('change_approval', $prefs)) {
             $approvals = $this->db->table('changes')->where('state', 'Awaiting approval')->orderBy('id', 'DESC')->get()->getResultArray();
@@ -197,7 +202,7 @@ class SearchController extends BaseController
      * POST notifications/read — mark everything read: the stored rows, and the
      * computed items via this user's "seen" marker.
      */
-    public function readAllNotifications()
+    public function readAllNotifications(): ResponseInterface
     {
         $this->db->table('notifications')->where('user_id', (int) $this->me['id'])->where('read_at', null)
             ->update(['read_at' => date('Y-m-d H:i:s')]);
@@ -219,7 +224,7 @@ class SearchController extends BaseController
     /**
      * POST notifications/(:num)/read — mark one read, then go where it points.
      */
-    public function readNotification(int $id)
+    public function readNotification(int $id): ResponseInterface
     {
         $n = $this->db->table('notifications')->where('id', $id)->where('user_id', (int) $this->me['id'])->get()->getRowArray();
         if ($n && ! $n['read_at']) {

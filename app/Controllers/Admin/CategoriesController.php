@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Controllers\Admin;
 
 use App\Libraries\Audit;
@@ -7,6 +9,7 @@ use App\Libraries\Categories;
 use App\Libraries\Settings;
 use App\Libraries\TicketValues;
 use CodeIgniter\HTTP\IncomingRequest;
+use CodeIgniter\HTTP\RedirectResponse;
 
 /**
  * Admin → Ticket setup → Categories: add, rename, reorder, (de)activate,
@@ -47,7 +50,7 @@ class CategoriesController extends AdminBaseController
         ];
     }
 
-    private function back()
+    private function back(): RedirectResponse
     {
         return redirect()->to(self::BACK);
     }
@@ -88,7 +91,7 @@ class CategoriesController extends AdminBaseController
         return $this->db->table('ticket_categories')->where('active', 1)->countAllResults();
     }
 
-    public function create()
+    public function create(): RedirectResponse
     {
         if (! $name = $this->postedName()) {
             return $this->back();
@@ -110,7 +113,7 @@ class CategoriesController extends AdminBaseController
         return $this->back();
     }
 
-    public function rename(int $id)
+    public function rename(int $id): RedirectResponse
     {
         $cat = $this->row($id);
         if (! $cat) {
@@ -198,7 +201,7 @@ class CategoriesController extends AdminBaseController
         return $this->back();
     }
 
-    public function move(int $id)
+    public function move(int $id): RedirectResponse
     {
         $dir = (string) $this->request->getPost('dir');
         if (! in_array($dir, ['up', 'down'], true) || ! $this->row($id)) {
@@ -226,7 +229,7 @@ class CategoriesController extends AdminBaseController
         return $this->back();
     }
 
-    public function toggle(int $id)
+    public function toggle(int $id): RedirectResponse
     {
         $cat = $this->row($id);
         if (! $cat) {
@@ -254,7 +257,7 @@ class CategoriesController extends AdminBaseController
         return $this->back();
     }
 
-    public function makeDefault(int $id)
+    public function makeDefault(int $id): RedirectResponse
     {
         $cat = $this->row($id);
         if (! $cat || ! $cat['active']) {
@@ -269,7 +272,7 @@ class CategoriesController extends AdminBaseController
         return $this->back();
     }
 
-    public function delete(int $id)
+    public function delete(int $id): RedirectResponse
     {
         $cat = $this->row($id);
         if (! $cat) {

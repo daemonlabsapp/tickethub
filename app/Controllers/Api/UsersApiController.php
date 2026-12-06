@@ -1,10 +1,14 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Controllers\Api;
 
+use App\Enums\Role;
 use App\Libraries\Audit;
 use App\Libraries\Users;
 use App\Models\UserModel;
+use CodeIgniter\HTTP\ResponseInterface;
 
 /**
  * Users. Agents can read everyone; a requester token sees only itself.
@@ -15,7 +19,7 @@ class UsersApiController extends ApiController
 {
     private const ROLES = UserModel::ROLES;
 
-    public function index()
+    public function index(): ResponseInterface
     {
         $b = $this->db->table('users');
         if (! $this->isAgent()) {
@@ -42,7 +46,7 @@ class UsersApiController extends ApiController
         return $this->paginate($b, [$this, 'shape'], 'name', 'ASC');
     }
 
-    public function show(int $id)
+    public function show(int $id): ResponseInterface
     {
         $u = $this->db->table('users')->where('id', $id)->get()->getRowArray();
         if (! $u || (! $this->isAgent() && (int) $u['id'] !== (int) $this->me['id'])) {
@@ -52,7 +56,7 @@ class UsersApiController extends ApiController
         return $this->ok($this->shape($u));
     }
 
-    public function create()
+    public function create(): ResponseInterface
     {
         if (! $this->isAdmin()) {
             return $this->fail('Only an Administrator token can create users', 403);
@@ -77,7 +81,7 @@ class UsersApiController extends ApiController
             'name' => $name, 'email' => $email,
             // Unusable until reset: the account exists to own tickets, not to sign in.
             'password_hash' => Users::sealedPassword(),
-            'role'          => 'Requester',
+            'role'          => Role::Requester->value,
             'title'         => trim((string) ($in['title'] ?? '')) ?: 'Employee',
             'dept'          => trim((string) ($in['dept'] ?? '')) ?: null,
             'site'          => trim((string) ($in['site'] ?? '')) ?: null,
@@ -99,7 +103,7 @@ class UsersApiController extends ApiController
         return $this->ok($this->shape($this->db->table('users')->where('id', $id)->get()->getRowArray()), 201);
     }
 
-    public function update(int $id)
+    public function update(int $id): ResponseInterface
     {
         $u = $this->db->table('users')->where('id', $id)->get()->getRowArray();
         if (! $u) {
@@ -108,7 +112,7 @@ class UsersApiController extends ApiController
         if (! $this->isAgent()) {
             return $this->fail('Only agents can update users', 403);
         }
-        if (! $this->isAdmin() && $u['role'] !== 'Requester') {
+        if (! $this->isAdmin() && $u['role'] !== Role::Requester->value) {
             return $this->fail('Only an Administrator token can change agents', 403);
         }
         $in = $this->json();
@@ -156,7 +160,7 @@ class UsersApiController extends ApiController
                 if (! in_array($in['role'], self::ROLES, true)) {
                     return $this->fail('role must be one of ' . implode(', ', self::ROLES), 422);
                 }
-                if ((int) $u['id'] === (int) $this->me['id'] && $in['role'] !== 'Administrator') {
+                if ((int) $u['id'] === (int) $this->me['id'] && $in['role'] !== Role::Administrator->value) {
                     return $this->fail('You cannot demote your own account', 422);
                 }
                 $upd['role'] = $in['role'];
@@ -198,7 +202,7 @@ class UsersApiController extends ApiController
     /**
      * Validate org_id from the body into $row; returns an error response or null.
      */
-    private function applyOrg(array &$row, array $in)
+    private function applyOrg(array &$row, array $in): ?ResponseInterface
     {
         if (! array_key_exists('org_id', $in)) {
             return null;

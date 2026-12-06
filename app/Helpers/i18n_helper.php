@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 /** Tiny i18n conveniences. Load with helper('i18n') at the top of a view. */
 if (! function_exists('th_t')) {
     /**

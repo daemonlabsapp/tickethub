@@ -1,12 +1,17 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Controllers;
 
+use App\Enums\Role;
 use App\Libraries\Audit;
+use CodeIgniter\HTTP\RedirectResponse;
+use CodeIgniter\HTTP\ResponseInterface;
 
 class KnowledgeController extends BaseController
 {
-    public function index()
+    public function index(): string
     {
         $q        = trim((string) $this->request->getGet('q'));
         $all      = $this->db->table('articles')->orderBy('updated_at', 'DESC')->get()->getResultArray();
@@ -43,7 +48,7 @@ class KnowledgeController extends BaseController
         return array_slice($tags, 0, 12);
     }
 
-    public function article(int $id)
+    public function article(int $id): RedirectResponse|string
     {
         $a = $this->db->table('articles')->where('id', $id)->get()->getRowArray();
         if (! $a) {
@@ -60,14 +65,14 @@ class KnowledgeController extends BaseController
         ]);
     }
 
-    public function vote(int $id)
+    public function vote(int $id): RedirectResponse
     {
         $this->toast($this->recordVote($id, (string) $this->request->getPost('vote')));
 
         return redirect()->back();
     }
 
-    public function update(int $id)
+    public function update(int $id): RedirectResponse
     {
         $a = $this->db->table('articles')->where('id', $id)->get()->getRowArray();
         $p = $this->request->getPost();
@@ -88,12 +93,12 @@ class KnowledgeController extends BaseController
         return redirect()->to('/app/kb/' . $id);
     }
 
-    public function delete(int $id)
+    public function delete(int $id): RedirectResponse
     {
         // Catalog items and articles are shared service-desk content: one agent
         // deleting them affects every requester. Gate it the way changes and
         // announcements already are.
-        if (! in_array($this->me['role'] ?? '', ['Administrator', 'Supervisor'], true)) {
+        if (! Role::isManager($this->me['role'] ?? '')) {
             $this->toast(lang('Kb.toast.deleteForbidden'), 'warn');
 
             return redirect()->to('/app/kb');
@@ -119,12 +124,12 @@ class KnowledgeController extends BaseController
     /**
      * Articles that might answer a request before it becomes a ticket.
      */
-    public function suggest()
+    public function suggest(): ResponseInterface|string
     {
         return $this->kbSuggestions((string) $this->request->getGet('q'), 'app/kb/');
     }
 
-    public function create()
+    public function create(): RedirectResponse
     {
         $p = $this->request->getPost();
         if (empty($p['title']) || empty($p['body'])) {

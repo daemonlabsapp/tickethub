@@ -1,8 +1,11 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Controllers\Admin;
 
 use App\Libraries\Audit;
+use CodeIgniter\HTTP\RedirectResponse;
 
 /**
  * Admin → Ticket fields: custom fields shown to agents and/or on the portal.
@@ -17,7 +20,7 @@ class FieldsController extends AdminBaseController
         return json_encode($opts);
     }
 
-    public function create()
+    public function create(): RedirectResponse
     {
         $p = $this->request->getPost();
         if (empty($p['label'])) {
@@ -37,7 +40,7 @@ class FieldsController extends AdminBaseController
         return redirect()->to('/app/admin/fields');
     }
 
-    public function update(int $id)
+    public function update(int $id): RedirectResponse
     {
         $p = $this->request->getPost();
         if (empty($p['label'])) {
@@ -56,7 +59,7 @@ class FieldsController extends AdminBaseController
         return redirect()->to('/app/admin/fields');
     }
 
-    public function delete(int $id)
+    public function delete(int $id): RedirectResponse
     {
         $field = $this->db->table('ticket_fields')->where('id', $id)->get()->getRowArray();
         if (! $field) {

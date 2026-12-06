@@ -1,7 +1,11 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Libraries;
 
+use App\Enums\Role;
+use CodeIgniter\HTTP\CURLRequest;
 use CodeIgniter\HTTP\Exceptions\HTTPException;
 use RuntimeException;
 
@@ -43,7 +47,7 @@ class Oidc
         return $s;
     }
 
-    private static function client()
+    private static function client(): CURLRequest
     {
         return service('curlrequest', ['timeout' => 10, 'http_errors' => false]);
     }
@@ -330,13 +334,13 @@ class Oidc
             return null;
         }
         if ($adminOn && self::claimHas($claims, $adminClaim, $adminValue)) {
-            return 'Administrator';
+            return Role::Administrator->value;
         }
         if ($agentOn && self::claimHas($claims, $agentClaim, $agentValue)) {
-            return 'Agent';
+            return Role::Agent->value;
         }
 
-        return 'Requester';
+        return Role::Requester->value;
     }
 
     /**

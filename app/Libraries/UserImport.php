@@ -1,7 +1,10 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Libraries;
 
+use App\Enums\Role;
 use Normalizer;
 
 /**
@@ -28,7 +31,7 @@ final class UserImport
     /**
      * Roles an import may create. Administrators are added one at a time, by hand.
      */
-    public const ROLES = ['Requester', 'Agent', 'Supervisor'];
+    public const ROLES = [Role::Requester->value, Role::Agent->value, Role::Supervisor->value];
 
     /**
      * Column widths (users / organizations tables); longer values are cut to fit.
@@ -226,7 +229,7 @@ final class UserImport
                         'name'  => $v['name'],
                         'email' => $v['email'],
                         'role'  => $role,
-                        'title' => $v['title'] !== '' ? $v['title'] : ($role === 'Requester' ? 'Employee' : 'Support Analyst'),
+                        'title' => $v['title'] !== '' ? $v['title'] : ($role === Role::Requester->value ? 'Employee' : 'Support Analyst'),
                         'dept'  => $v['department'] !== '' ? $v['department'] : null,
                         'site'  => $v['site'] !== '' ? $v['site'] : null,
                         'phone' => $v['phone'] !== '' ? $v['phone'] : null,
@@ -341,7 +344,7 @@ final class UserImport
             $roleGiven = $v['role'] !== '';
             $role      = mb_strtolower($v['role'], 'UTF-8');
             if ($role === '') {
-                $v['role'] = 'Requester';
+                $v['role'] = Role::Requester->value;
             } elseif (in_array($role, ['administrator', 'admin'], true)) {
                 $errors[] = 'Administrators cannot be imported; add them one at a time under Agents & roles';
             } else {

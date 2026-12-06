@@ -1,10 +1,13 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Controllers\Admin;
 
 use App\Libraries\Audit;
 use App\Libraries\Settings;
 use CodeIgniter\HTTP\IncomingRequest;
+use CodeIgniter\HTTP\RedirectResponse;
 
 /**
  * Admin → Groups: the queues tickets are routed to.
@@ -26,7 +29,7 @@ class GroupsController extends AdminBaseController
         return ['openByGroup' => $openByGroup];
     }
 
-    public function create()
+    public function create(): RedirectResponse
     {
         $p = $this->request->getPost();
         if (empty($p['name'])) {
@@ -44,7 +47,7 @@ class GroupsController extends AdminBaseController
         return redirect()->to('/app/admin/groups');
     }
 
-    public function update(int $id)
+    public function update(int $id): RedirectResponse
     {
         $p = $this->request->getPost();
         if (empty($p['name'])) {
@@ -60,7 +63,7 @@ class GroupsController extends AdminBaseController
         return redirect()->to('/app/admin/groups');
     }
 
-    public function delete(int $id)
+    public function delete(int $id): RedirectResponse
     {
         $uses = $this->groupUses($id);
         if ($uses) {

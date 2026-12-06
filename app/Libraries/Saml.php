@@ -1,7 +1,10 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Libraries;
 
+use App\Enums\Role;
 use OneLogin\Saml2\Auth;
 use OneLogin\Saml2\Constants;
 use OneLogin\Saml2\Error;
@@ -346,13 +349,13 @@ class Saml
             return null;
         }
         if ($adminOn && self::attributeHas($attrs, $adminAttr, $adminValue)) {
-            return 'Administrator';
+            return Role::Administrator->value;
         }
         if ($agentOn && self::attributeHas($attrs, $agentAttr, $agentValue)) {
-            return 'Agent';
+            return Role::Agent->value;
         }
 
-        return 'Requester';
+        return Role::Requester->value;
     }
 
     /**

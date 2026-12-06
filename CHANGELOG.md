@@ -110,7 +110,7 @@ Upgrade notes for operators live in [docs/UPGRADING.md](docs/UPGRADING.md).
   cleared after migrations, and code changes no longer re-run the Composer
   install when the image is built.
 - **Coding standard and static analysis.** The code follows the CodeIgniter
-  coding standard and passes PHPStan (level 5, CodeIgniter extension, no
+  coding standard and passes PHPStan (level 6, CodeIgniter extension, no
   baseline); CI checks both (`composer cs`, `composer analyse`).
 - **The dashboard, reports and API ticket list are calculated in the
   database** instead of loading every ticket, so they stay fast on large desks.

@@ -1,8 +1,13 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Controllers;
 
+use App\Enums\Role;
 use App\Libraries\Audit;
+use CodeIgniter\HTTP\RedirectResponse;
+use CodeIgniter\HTTP\ResponseInterface;
 
 class ProblemsController extends BaseController
 {
@@ -13,10 +18,10 @@ class ProblemsController extends BaseController
      */
     private function canManage(): bool
     {
-        return in_array($this->me['role'] ?? '', ['Administrator', 'Supervisor'], true);
+        return Role::isManager($this->me['role'] ?? '');
     }
 
-    public function index()
+    public function index(): string
     {
         $problems = $this->db->table('problems')->orderBy('opened_at', 'DESC')->get()->getResultArray();
 
@@ -36,7 +41,7 @@ class ProblemsController extends BaseController
         ]);
     }
 
-    public function show(int $id)
+    public function show(int $id): RedirectResponse|string
     {
         $p = $this->db->table('problems')->where('id', $id)->get()->getRowArray();
         if (! $p) {
@@ -61,7 +66,7 @@ class ProblemsController extends BaseController
         ]);
     }
 
-    public function update(int $id)
+    public function update(int $id): RedirectResponse
     {
         $p    = $this->db->table('problems')->where('id', $id)->get()->getRowArray();
         $post = $this->request->getPost();
@@ -92,7 +97,7 @@ class ProblemsController extends BaseController
         return redirect()->to('/app/problems/' . $id);
     }
 
-    public function delete(int $id)
+    public function delete(int $id): RedirectResponse
     {
         if (! $this->canManage()) {
             $this->toast(lang('Problems.toast.deleteForbidden'), 'warn');
@@ -115,7 +120,7 @@ class ProblemsController extends BaseController
      * problem (title, cause, workaround) and with incidents already linked to
      * it, so the pattern the problem describes pulls in its own cluster.
      */
-    public function linkSearch(int $id)
+    public function linkSearch(int $id): ResponseInterface|string
     {
         $p = $this->db->table('problems')->where('id', $id)->get()->getRowArray();
         if (! $p) {
@@ -207,7 +212,7 @@ class ProblemsController extends BaseController
         ]);
     }
 
-    public function link(int $id)
+    public function link(int $id): RedirectResponse
     {
         $p = $this->db->table('problems')->where('id', $id)->get()->getRowArray();
         if (! $p) {
@@ -245,7 +250,7 @@ class ProblemsController extends BaseController
         return redirect()->to('/app/problems/' . $id);
     }
 
-    public function unlink(int $id, int $ticketId)
+    public function unlink(int $id, int $ticketId): RedirectResponse
     {
         $t = $this->db->table('tickets')->where('id', $ticketId)->where('problem_id', $id)->get()->getRowArray();
         if ($t && ! $this->canSeeTicket($t)) {
@@ -262,7 +267,7 @@ class ProblemsController extends BaseController
         return redirect()->to('/app/problems/' . $id);
     }
 
-    public function create()
+    public function create(): RedirectResponse
     {
         $p = $this->request->getPost();
         if (empty($p['title'])) {

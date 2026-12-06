@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 /**
  * Translates the field lists th_asset_identity/assignment/warranty/pdq()
  * (tickethub_helper.php) return, so agent/asset.php and the asset quick-look
