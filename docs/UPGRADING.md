@@ -36,6 +36,13 @@ reads `X.Y.Z` and `docker/.env.example` pins `TICKETHUB_VERSION=X.Y`.
    This is also a good moment to put the key into `ENCRYPTION_KEY` in the
    Docker `.env` (see [backup.md](backup.md)).
 
+   **Everyone coming from 1.1:** the 1.2 migrations add foreign keys and
+   move every table to `utf8mb4_unicode_ci`, which rebuilds each table. Back
+   up first (step 1) and allow time on a large database. If your `.env` sets
+   `database.default.DBCollat`, change it to `utf8mb4_unicode_ci` (Docker
+   does this for you). The CHANGELOG lists the rows the migrations may tidy
+   or rename on the way.
+
 1. **Back up** the database and the `writable/` directory (attachments,
    sessions, logs live there), and make sure the `encryption.key` from `.env`
    is saved somewhere else too ([backup.md](backup.md) explains why):

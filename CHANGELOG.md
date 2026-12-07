@@ -8,6 +8,15 @@ Upgrade notes for operators live in [docs/UPGRADING.md](docs/UPGRADING.md).
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-06
+
+Email from any IMAP mailbox and sending through Microsoft 365; Cc, branding,
+managed categories, CSV import, shared organization tickets and custom
+report periods; the whole interface in French; a database that enforces its
+own relationships; and a round of security fixes. **The upgrade rebuilds
+every table: back up first and allow time on a large database** (see
+[docs/UPGRADING.md](docs/UPGRADING.md)).
+
 ### Added
 
 - **IMAP mailbox intake** (Admin → Email settings → IMAP mailbox). Any IMAP
@@ -610,5 +619,6 @@ queue workers.
   every seeded account.
 - API responses never carry a session cookie; tokens are stored hashed.
 
-[Unreleased]: https://github.com/iamtherealtim/tickethub/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/iamtherealtim/tickethub/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/iamtherealtim/tickethub/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/iamtherealtim/tickethub/releases/tag/v1.1.0
