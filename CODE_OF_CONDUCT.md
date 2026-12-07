@@ -60,7 +60,7 @@ representative at an online or offline event.
 
 Instances of abusive, harassing, or otherwise unacceptable behavior may be
 reported privately through GitHub's advisory form at
-[github.com/iamtherealtim/tickethub/security/advisories/new](https://github.com/iamtherealtim/tickethub/security/advisories/new)
+[github.com/daemonlabsapp/tickethub/security/advisories/new](https://github.com/daemonlabsapp/tickethub/security/advisories/new)
 — it works for conduct reports as well as security ones, and stays private
 between you and the maintainer. If you would rather not use GitHub, open an
 issue asking for another way to reach us without describing the incident

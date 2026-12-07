@@ -14,7 +14,20 @@ Fixes from an audit of the public demo: a stranger can no longer keep an
 account's owner locked out. Four smaller fixes: Apache's version on its
 error pages, rejected URLs filling the log, a redirect that dropped HTTPS,
 and the API description missing from the Docker image. No migrations and
-no settings to change.
+no settings to change. **TicketHub has moved to
+[github.com/daemonlabsapp/tickethub](https://github.com/daemonlabsapp/tickethub)**,
+and its Docker images with it: Docker users need the new `compose.yaml`
+(see [docs/UPGRADING.md](docs/UPGRADING.md)).
+
+### Changed
+
+- **TicketHub now lives under the Daemon Labs organization on GitHub.** The
+  repository is `github.com/daemonlabsapp/tickethub`; old links redirect.
+  The Docker images are `ghcr.io/daemonlabsapp/tickethub` and
+  `ghcr.io/daemonlabsapp/tickethub-caddy` from 1.2.2 on. 1.2.1 and earlier
+  stay at `ghcr.io/iamtherealtim/…` but get no new releases. The website
+  and guide moved to
+  [tickethub.daemonlabs.app](https://tickethub.daemonlabs.app/).
 
 ### Security
 
@@ -492,7 +505,7 @@ every table: back up first and allow time on a large database** (see
 ### Documentation
 
 - **Website and guide** at
-  [iamtherealtim.github.io/tickethub](https://iamtherealtim.github.io/tickethub/),
+  [tickethub.daemonlabs.app](https://tickethub.daemonlabs.app/),
   published with GitHub Pages from `docs/`: a landing page with a tour of
   the features, and a guide to installing, upgrading and running TicketHub,
   for administrators, agents and requesters, plus the API. Plain HTML with
@@ -692,8 +705,8 @@ queue workers.
   every seeded account.
 - API responses never carry a session cookie; tokens are stored hashed.
 
-[Unreleased]: https://github.com/iamtherealtim/tickethub/compare/v1.2.2...HEAD
-[1.2.2]: https://github.com/iamtherealtim/tickethub/compare/v1.2.1...v1.2.2
-[1.2.1]: https://github.com/iamtherealtim/tickethub/compare/v1.2.0...v1.2.1
-[1.2.0]: https://github.com/iamtherealtim/tickethub/compare/v1.1.0...v1.2.0
-[1.1.0]: https://github.com/iamtherealtim/tickethub/releases/tag/v1.1.0
+[Unreleased]: https://github.com/daemonlabsapp/tickethub/compare/v1.2.2...HEAD
+[1.2.2]: https://github.com/daemonlabsapp/tickethub/compare/v1.2.1...v1.2.2
+[1.2.1]: https://github.com/daemonlabsapp/tickethub/compare/v1.2.0...v1.2.1
+[1.2.0]: https://github.com/daemonlabsapp/tickethub/compare/v1.1.0...v1.2.0
+[1.1.0]: https://github.com/daemonlabsapp/tickethub/releases/tag/v1.1.0

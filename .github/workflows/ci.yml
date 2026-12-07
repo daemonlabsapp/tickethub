@@ -377,7 +377,7 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-  # Publishes ghcr.io/iamtherealtim/tickethub and tickethub-caddy — only after
+  # Publishes ghcr.io/daemonlabsapp/tickethub and tickethub-caddy — only after
   # every check above has passed, and only for main (tag "edge") and release
   # tags v1.2.3 (tags "1.2.3", "1.2", "1", "latest"). amd64 + arm64.
   publish:
@@ -455,7 +455,7 @@ jobs:
           # A software bill of materials and SLSA build provenance are attached
           # to each published image, so people running it can see what is
           # inside and check where it was built:
-          #   docker buildx imagetools inspect ghcr.io/iamtherealtim/tickethub:latest --format '{{ json .SBOM }}'
+          #   docker buildx imagetools inspect ghcr.io/daemonlabsapp/tickethub:latest --format '{{ json .SBOM }}'
           sbom: true
           provenance: mode=max
           cache-from: type=gha,scope=publish-${{ matrix.image.name }}
