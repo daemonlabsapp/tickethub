@@ -206,7 +206,7 @@
 <dt>Mail to the desk doesn't become tickets</dt>
 <dd>Mailboxes are polled by <code>php spark tickets:cron</code>; make sure it runs (Docker: the <code>cron</code> service), and use <span class="ui">Fetch mail</span> / <span class="ui">Fetch now</span> to poll once and see the result. Unknown senders are dropped if <span class="ui">Unknown senders</span> is set to drop. Messages over 25 MB stay unread in an IMAP mailbox.</dd>
 <dt>Replies from agents' own mailboxes are ignored</dt>
-<dd>Mail from staff addresses is filed only when your mail server confirms the sender. For IMAP, fill in <strong>Trusted mail server</strong> (<code>mx.google.com</code> for Gmail); for the webhook, pass the <code>Authentication-Results</code> header.</dd>
+<dd>Mail from staff addresses is filed only when your mail server confirms the sender. For IMAP, fill in <strong>Trusted mail server</strong> (<code>mx.google.com</code> for Gmail); for the webhook, fill in the same field in its settings and pass every <code>Authentication-Results</code> header, in order.</dd>
 <dt>Microsoft 365 over IMAP doesn't connect</dt>
 <dd>Microsoft 365 no longer accepts passwords over IMAP. Use the <a href="admin.html#graph-inbox">Microsoft 365 mailbox</a> option.</dd>
 <dt>The inbound webhook answers 415</dt>

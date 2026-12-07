@@ -881,6 +881,42 @@ class TicketIntake
      * strips from anything arriving from outside the organisation.
      * No evidence at all counts as unverified: fail closed.
      */
+    /**
+     * The Authentication-Results header to believe: the topmost of $values
+     * whose authserv-id is $trustedServer. Anyone can write an
+     * Authentication-Results header into the mail they send, so only one
+     * stamped by the receiving server named in Admin counts (RFC 8601 §5).
+     * Null when no server is named or it wrote none: intake then treats the
+     * sender as unverified, and mail from staff addresses is not filed.
+     *
+     * @param list<string> $values in header order, topmost first
+     */
+    public static function trustedAuthenticationResults(array $values, string $trustedServer): ?string
+    {
+        $trusted = strtolower(trim($trustedServer));
+        if ($trusted === '') {
+            return null;
+        }
+
+        foreach ($values as $value) {
+            if (strtolower(self::authservId($value)) === $trusted) {
+                return $value;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * The authserv-id an Authentication-Results header starts with (RFC 8601 §2.2).
+     */
+    public static function authservId(string $value): string
+    {
+        $value = ltrim((string) preg_replace('/^\s*(\([^()]*\)\s*)*/', '', $value));
+
+        return preg_match('/^([^\s;()]+)/', $value, $m) ? $m[1] : '';
+    }
+
     private static function senderAuthenticated(string $from, array $headers, string $source = ''): bool
     {
         $h = [];

@@ -214,15 +214,9 @@ class ImapMail
                 $out[$name] = $v;
             }
         }
-        $trusted = strtolower(trim($trustedServer ?? Settings::get('imap_trusted_authserv')));
-        if ($trusted !== '') {
-            foreach ($msg->rawHeaders('authentication-results') as $ar) {
-                if (strtolower(self::authservId($ar)) === $trusted) {
-                    $out['authentication-results'] = $ar;
-
-                    break;
-                }
-            }
+        $ar = TicketIntake::trustedAuthenticationResults($msg->rawHeaders('authentication-results'), $trustedServer ?? Settings::get('imap_trusted_authserv'));
+        if ($ar !== null) {
+            $out['authentication-results'] = $ar;
         }
 
         return $out;
@@ -233,8 +227,6 @@ class ImapMail
      */
     public static function authservId(string $value): string
     {
-        $value = ltrim((string) preg_replace('/^\s*(\([^()]*\)\s*)*/', '', $value));
-
-        return preg_match('/^([^\s;()]+)/', $value, $m) ? $m[1] : '';
+        return TicketIntake::authservId($value);
     }
 }
