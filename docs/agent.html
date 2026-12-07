@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent guide · TicketHub guide</title>
+<meta name="description" content="The queue, the ticket page, approvals, problems, changes, assets, the catalog, knowledge and reports.">
+<link rel="stylesheet" href="assets/guide.css">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<script>document.documentElement.classList.add('js')</script>
+<script src="assets/guide.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header class="top">
+<a class="brand" href="index.html"><span class="mark" aria-hidden="true">TH</span>TicketHub <small>guide</small></a>
+<button class="menu-btn" type="button" aria-controls="sidebar" aria-expanded="false">Menu</button>
+<nav class="top-links" aria-label="Project">
+<a href="install.html">Install</a>
+<a href="https://github.com/iamtherealtim/tickethub">GitHub</a>
+<a href="https://github.com/iamtherealtim/tickethub/blob/main/CHANGELOG.md">Changelog</a>
+</nav>
+</header>
+<div class="layout">
+<nav class="side" id="sidebar" aria-label="Guide">
+<label class="search-label" for="guide-search">Search the guide</label>
+<input type="search" id="guide-search" placeholder="e.g. IMAP, SLA, 2FA" autocomplete="off">
+<p class="hit-none">No sections match.</p>
+<details>
+<summary><a href="index.html">Overview</a></summary>
+<ul>
+<li data-k="administrator supervisor agent requester permissions"><a href="index.html#roles">Roles: who sees what</a></li>
+<li data-k="screenshots"><a href="index.html#tour">A quick tour</a></li>
+<li data-k="french français locale translation dark mode theme"><a href="index.html#languages">Languages and appearance</a></li>
+<li><a href="index.html#conventions">How to read this guide</a></li>
+</ul>
+</details>
+<details>
+<summary><a href="install.html">Install & operate</a></summary>
+<ul>
+<li data-k="php version mysql mariadb browser extensions"><a href="install.html#requirements">Requirements</a></li>
+<li data-k="compose dockge portainer truenas quick start"><a href="install.html#docker">Docker Compose</a></li>
+<li class="lvl3"><a href="install.html#docker-services">What runs, and where data lives</a></li>
+<li class="lvl3" data-k="environment variables TICKETHUB_VERSION ENCRYPTION_KEY CRON_DAILY_AT"><a href="install.html#docker-env">The Docker .env</a></li>
+<li data-k="certificate tls caddy lets encrypt ssl TICKETHUB_TLS"><a href="install.html#https">HTTPS and the site address</a></li>
+<li class="lvl3"><a href="install.html#tls-modes">Docker: pick a certificate mode</a></li>
+<li class="lvl3"><a href="install.html#ports">Ports 80 and 443 already taken</a></li>
+<li class="lvl3" data-k="nginx apache certbot reverse proxy trust-proxy tickethub:url"><a href="install.html#https-manual">Manual install: address and HTTPS</a></li>
+<li data-k="git clone composer key:generate migrate setup"><a href="install.html#manual">Manual install</a></li>
+<li class="lvl3" data-k="production env encryption writable permissions"><a href="install.html#checklist">Production checklist</a></li>
+<li class="lvl3" data-k="seed seeder TicketHubSeeder php spark serve"><a href="install.html#demo">Demo data</a></li>
+<li data-k="getting started after install"><a href="install.html#first-steps">First steps after installing</a></li>
+<li data-k="crontab scheduler task scheduler tickets:cron digest retention webhooks"><a href="install.html#cron">Scheduled jobs</a></li>
+<li data-k="update upgrade migrate pull release"><a href="install.html#upgrading">Upgrading</a></li>
+<li class="lvl3"><a href="install.html#upgrade-docker">With Docker</a></li>
+<li class="lvl3"><a href="install.html#upgrade-manual">Manual install</a></li>
+<li data-k="backup restore encryption key mysqldump volume"><a href="install.html#backups">Backups and restore</a></li>
+<li class="lvl3"><a href="install.html#backup-manual">Manual install</a></li>
+<li class="lvl3"><a href="install.html#backup-docker">Docker</a></li>
+<li class="lvl3"><a href="install.html#restore">Restoring</a></li>
+</ul>
+</details>
+<details>
+<summary><a href="admin.html">Administrator guide</a></summary>
+<ul>
+<li data-k="invite staff role supervisor administrator deactivate"><a href="admin.html#agents">Agents &amp; roles</a></li>
+<li data-k="requesters add person export anonymize gdpr"><a href="admin.html#people">People</a></li>
+<li data-k="csv bulk upload people template"><a href="admin.html#import">Import people</a></li>
+<li data-k="organizations company domain sharing"><a href="admin.html#orgs">Organizations</a></li>
+<li data-k="teams queue default team unstaffed"><a href="admin.html#groups">Groups</a></li>
+<li data-k="routing rules default team fallback balance assign"><a href="admin.html#routing">Routing</a></li>
+<li data-k="service level agreement first response resolution priority clock"><a href="admin.html#sla">SLA policies</a></li>
+<li data-k="business hours calendar holidays timezone default language"><a href="admin.html#hours">Business hours</a></li>
+<li data-k="automations auto-close nudge escalate time based rules placeholders log run now"><a href="admin.html#rules">Automations</a></li>
+<li data-k="category rename reorder deactivate default types statuses"><a href="admin.html#categories">Categories</a></li>
+<li data-k="ticket templates recurring scheduled tickets tasks onboarding"><a href="admin.html#templates">Ticket templates</a></li>
+<li class="lvl3" data-k="schedule cron daily weekly monthly"><a href="admin.html#recurring">Recurring tickets</a></li>
+<li data-k="custom fields dropdown checkbox date lookup portal form"><a href="admin.html#fields">Ticket fields</a></li>
+<li data-k="canned responses macros shortcut placeholders"><a href="admin.html#canned">Canned responses</a></li>
+<li data-k="notification emails placeholders subject body"><a href="admin.html#email-templates">Email templates</a></li>
+<li data-k="smtp outgoing mail graph microsoft 365 imap gmail inbound webhook mailbox reopen window unknown senders"><a href="admin.html#email-settings">Email settings</a></li>
+<li class="lvl3" data-k="smtp send test from address"><a href="admin.html#smtp">Outgoing email: SMTP</a></li>
+<li class="lvl3" data-k="microsoft 365 graph mail.send application access policy"><a href="admin.html#graph-send">Outgoing email: Microsoft 365 (Graph API)</a></li>
+<li class="lvl3" data-k="microsoft 365 mailbox mail.readwrite poll shared mailbox"><a href="admin.html#graph-inbox">Incoming: Microsoft 365 mailbox</a></li>
+<li class="lvl3" data-k="imap gmail fastmail dovecot app password trusted mail server authentication-results"><a href="admin.html#imap">Incoming: IMAP mailbox</a></li>
+<li class="lvl3" data-k="inbound email webhook secret relay mailgun sendgrid postmark"><a href="admin.html#inbound-webhook">Incoming: inbound email webhook</a></li>
+<li class="lvl3" data-k="unknown senders reopen window threading cc auto-reply note"><a href="admin.html#mail-intake-rules">How incoming mail is handled</a></li>
+<li data-k="logo favicon colour color service name sign-in headline"><a href="admin.html#branding">Branding</a></li>
+<li data-k="site address https certificate root ca callback urls proxy"><a href="admin.html#address">Address &amp; HTTPS</a></li>
+<li data-k="microsoft entra id azure ad single sign-on groups claim tenant"><a href="admin.html#sso">Single sign-on (Microsoft Entra ID)</a></li>
+<li data-k="two-factor 2fa mfa totp require sso oidc google saml ldap active directory"><a href="admin.html#identity">Identity &amp; 2FA</a></li>
+<li class="lvl3" data-k="enforce sso"><a href="admin.html#require-sso">Require single sign-on</a></li>
+<li class="lvl3" data-k="authenticator recovery codes reset 2fa"><a href="admin.html#mfa">Two-factor authentication</a></li>
+<li class="lvl3" data-k="openid connect google workspace okta keycloak auth0 authentik jumpcloud"><a href="admin.html#oidc">OpenID Connect (Google, Okta, Keycloak…)</a></li>
+<li class="lvl3" data-k="saml 2.0 okta onelogin adfs pingfederate metadata acs entity id"><a href="admin.html#saml">SAML 2.0</a></li>
+<li class="lvl3" data-k="ldap active directory bind dn memberof user filter"><a href="admin.html#ldap">LDAP / Active Directory</a></li>
+<li data-k="api tokens pdq connect asset inventory sync"><a href="admin.html#integrations">Integrations</a></li>
+<li class="lvl3" data-k="bearer token create revoke expiry"><a href="admin.html#api-tokens">API tokens</a></li>
+<li class="lvl3" data-k="pdq connect devices assets sync api key"><a href="admin.html#pdq">PDQ Connect</a></li>
+<li data-k="outbound webhooks signing secret hmac events slack teams siem private networks"><a href="admin.html#webhooks">Webhooks</a></li>
+<li data-k="audit trail sign-ins admin changes"><a href="admin.html#audit">Audit log</a></li>
+<li data-k="data retention purge closed tickets logs gdpr"><a href="admin.html#data">Data retention</a></li>
+</ul>
+</details>
+<details open>
+<summary><a href="agent.html" aria-current="page">Agent guide</a></summary>
+<ul>
+<li data-k="sidebar navigation header search bell account menu past due"><a href="agent.html#workspace">Finding your way around</a></li>
+<li data-k="kpi breach horizon workload my queue claim announcements satisfaction csat"><a href="agent.html#dashboard">Dashboard</a></li>
+<li data-k="ticket list views filters sort bulk export csv compact"><a href="agent.html#queue">The ticket queue</a></li>
+<li class="lvl3"><a href="agent.html#views">Views</a></li>
+<li class="lvl3"><a href="agent.html#filters">Search, filters and sorting</a></li>
+<li class="lvl3" data-k="bulk actions merge delete assign"><a href="agent.html#bulk">Bulk actions and export</a></li>
+<li data-k="raise ticket on behalf phone walk-up template requester"><a href="agent.html#new-ticket">Raising a ticket</a></li>
+<li data-k="ticket page conversation sidebar details resolve reopen escalate merge delete"><a href="agent.html#ticket">The ticket page</a></li>
+<li class="lvl3" data-k="details properties requester history"><a href="agent.html#sidebar">The sidebar</a></li>
+<li data-k="reply private note markdown composer attach resolve on send ctrl enter"><a href="agent.html#replying">Replies and private notes</a></li>
+<li class="lvl3" data-k="presence someone else viewing replying collision held"><a href="agent.html#collision">When someone else is on the ticket</a></li>
+<li class="lvl3" data-k="reply by email note quoted"><a href="agent.html#email-replies">Replying by email</a></li>
+<li data-k="tasks watchers cc tags time logged linked tickets assets custom fields"><a href="agent.html#collaboration">Tasks, watchers, Cc, time and links</a></li>
+<li class="lvl3" data-k="merge duplicate"><a href="agent.html#merge">Merging</a></li>
+<li data-k="status new open pending resolved closed sla clock pause reopen"><a href="agent.html#statuses">Statuses and the SLA clock</a></li>
+<li data-k="approval approve reject service request catalog supervisor"><a href="agent.html#approvals">Approvals</a></li>
+<li data-k="problem root cause known error workaround link incidents"><a href="agent.html#problems">Problems</a></li>
+<li data-k="change request risk window backout plan approval cab scheduled"><a href="agent.html#changes">Changes</a></li>
+<li data-k="asset inventory laptop assign warranty pdq import csv"><a href="agent.html#assets">Assets</a></li>
+<li data-k="service catalog items form fields json approval fulfilment request on behalf"><a href="agent.html#catalog">Service catalog</a></li>
+<li data-k="knowledge base articles draft published votes helpful share"><a href="agent.html#kb">Knowledge</a></li>
+<li data-k="reports period custom range csv export sla attainment median first response reopen rate"><a href="agent.html#reports">Reports</a></li>
+<li data-k="command palette ctrl k keyboard shortcuts jump to search"><a href="agent.html#palette">Command palette and shortcuts</a></li>
+<li data-k="notifications bell digest preferences password security 2fa language appearance portal switch"><a href="agent.html#account">Your account and notifications</a></li>
+</ul>
+</details>
+<details>
+<summary><a href="portal.html">Requester guide</a></summary>
+<ul>
+<li data-k="login password forgot reset microsoft sso two-factor"><a href="portal.html#sign-in">Signing in</a></li>
+<li data-k="portal home search service notices popular answers"><a href="portal.html#home">The portal home</a></li>
+<li data-k="report a problem new ticket impact area attachments screenshot"><a href="portal.html#report">Reporting a problem</a></li>
+<li data-k="service catalog request equipment software access approval"><a href="portal.html#catalog">Requesting something from the catalog</a></li>
+<li data-k="my tickets track status open resolved organization"><a href="portal.html#my-tickets">Following your requests</a></li>
+<li data-k="reply add to request attach markdown formatting reopen"><a href="portal.html#replying">Replying and reopening</a></li>
+<li data-k="csat satisfaction rate feedback stars"><a href="portal.html#rating">Rating a resolved ticket</a></li>
+<li data-k="knowledge base articles answers search helpful"><a href="portal.html#kb">Finding answers in the knowledge base</a></li>
+<li data-k="organization sharing colleagues mine my organization"><a href="portal.html#organization">Your organization's tickets</a></li>
+<li data-k="language french français dark mode notifications security 2fa password"><a href="portal.html#settings">Language, appearance and account</a></li>
+</ul>
+</details>
+<details>
+<summary><a href="api.html">API & webhooks</a></summary>
+<ul>
+<li data-k="swagger openapi spec interactive"><a href="api.html#docs">Interactive docs</a></li>
+<li data-k="bearer token authentication scope rate limit"><a href="api.html#tokens">Tokens and scope</a></li>
+<li data-k="pagination errors status codes timestamps patch"><a href="api.html#conventions">Conventions</a></li>
+<li data-k="tickets users organizations kb articles assets changes problems me"><a href="api.html#endpoints">Endpoints</a></li>
+<li data-k="curl examples"><a href="api.html#examples">Examples</a></li>
+<li data-k="outbound webhooks hmac signature events retry"><a href="api.html#webhooks">Outbound webhooks</a></li>
+<li data-k="inbound email webhook json relay x-inbound-secret 415"><a href="api.html#inbound-email">Inbound email webhook</a></li>
+</ul>
+</details>
+<details>
+<summary><a href="faq.html">Troubleshooting & FAQ</a></summary>
+<ul>
+<li data-k="redirect loop too many redirects certificate not private caddy restarting"><a href="faq.html#https-problems">Address, HTTPS and sign-in</a></li>
+<li data-k="email not sending notifications smtp graph imap mailbox not polling"><a href="faq.html#mail-problems">Email</a></li>
+<li data-k="locked out 2fa lost phone recovery codes password paused"><a href="faq.html#account-problems">Accounts and sign-in</a></li>
+<li data-k="sla not set due date approval cannot resolve reply not sent"><a href="faq.html#ticket-problems">Tickets</a></li>
+<li data-k="questions multi-tenant languages mobile composer queue workers"><a href="faq.html#faq">Frequently asked questions</a></li>
+</ul>
+</details>
+</nav>
+<main id="content">
+<article class="doc">
+<h1>Agent guide</h1>
+<p class="lede">The agent workspace at <code>/app</code> is where agents, supervisors and administrators work tickets, problems, changes and assets. This page follows the sidebar from top to bottom.</p>
+
+<h2 id="workspace">Finding your way around<a class="anchor" href="#workspace" aria-label="Link to this section">#</a></h2>
+<p>The sidebar has <span class="ui">Dashboard</span>, <span class="ui">Tickets</span>, <span class="ui">Problems</span>, <span class="ui">Changes</span>, <span class="ui">Assets</span>, <span class="ui">Service catalog</span>, <span class="ui">Knowledge</span> and <span class="ui">Reports</span>, plus <span class="ui">Admin</span> for administrators. On a phone it opens from the menu button.</p>
+<p>The header holds the search box (<em>Search tickets, people, assets…</em>), a <strong>past due</strong> count that opens the Past due view (it also says how many of those are paused, waiting on the requester), the notifications bell, the theme button and the account menu.</p>
+<p><strong>What you see.</strong> Agents and supervisors see their own group's queue plus anything assigned to them directly; administrators see every ticket. The dashboard, reports, search and the API follow the same rule.</p>
+
+<h2 id="dashboard">Dashboard<a class="anchor" href="#dashboard" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>Announcements</strong> at the top. Supervisors and administrators post them with a headline, severity, message and optional expiry day; requesters see them as <em>Service notices</em> on the portal home.</li>
+<li><strong>KPI tiles</strong>: Unassigned, Open (and raised today), Due within 4h, Past due, Resolved in the last 24h (with the first-contact rate).</li>
+<li><strong>Breach horizon</strong>: tickets due in the next 12 hours, hour by hour, and how many are already past due.</li>
+<li><strong>Ticket volume</strong> created and resolved over the last 7 days, and <strong>Agent workload</strong> (open tickets per assignee, with how many are late).</li>
+<li><strong>My queue</strong>: what is assigned to you, and the unassigned pool with <span class="ui">Claim work</span>.</li>
+<li><strong>Satisfaction</strong>: the average rating out of 5 and the number of responses.</li>
+</ul>
+
+<h2 id="queue">The ticket queue<a class="anchor" href="#queue" aria-label="Link to this section">#</a></h2>
+<p><span class="ui">Tickets</span> lists incidents and service requests. Each row shows the code, subject, requester, assignee, status and priority, and a line with the latest activity (“Reply from … · 2h ago”). The SLA column says “Due in 2h 10m” or “Breached 3d ago”; tickets close to their resolution target get an amber left edge and past-due ones a red edge.</p>
+<h3 id="views">Views<a class="anchor" href="#views" aria-label="Link to this section">#</a></h3>
+<p>Built-in views: <span class="ui">All open</span>, <span class="ui">Assigned to me</span>, <span class="ui">My group</span>, <span class="ui">Unassigned</span>, <span class="ui">Past due</span>, <span class="ui">Escalated</span>, <span class="ui">Resolved &amp; closed</span> and <span class="ui">Everything</span>. <span class="ui">Save view</span> keeps the filters you have applied right now under a name; tick <span class="ui">Share with the whole team</span> to show it to everyone. You can remove your own views.</p>
+<h3 id="filters">Search, filters and sorting<a class="anchor" href="#filters" aria-label="Link to this section">#</a></h3>
+<p>Search matches subject, requester, tag or ID. Filters cover status, assignee, group, priority, type, category, source and organization (the less common ones are under <span class="ui">More filters</span>; on a phone everything is behind a <span class="ui">Filters</span> button). Active filters show as removable chips. Sort by SLA due, last updated, newest or priority. <span class="ui">Compact rows</span> fits more on screen.</p>
+<h3 id="bulk">Bulk actions and export<a class="anchor" href="#bulk" aria-label="Link to this section">#</a></h3>
+<p>Tick tickets to open the bulk bar: assign, move to a group, set status, set priority, merge, or delete. A ticket still waiting on an approval is left as it was by a bulk status change. <span class="ui">Export CSV</span> downloads the current list with its filters (code, subject, requester, assignee, status, priority, type, category, source, created, resolution due and SLA state).</p>
+
+<h2 id="new-ticket">Raising a ticket<a class="anchor" href="#new-ticket" aria-label="Link to this section">#</a></h2>
+<p><span class="ui">New ticket</span> raises one on behalf of someone who called or walked up. Search for the requester by name, department or email (administrators can add a missing person with <span class="ui">+ Add person</span>), then write a subject and a description and attach files (up to 10 MB each). Under <strong>Classification</strong>: source (Phone, Email, Chat, Walk-up, Portal), type, category, priority, group (or <span class="ui">Automatic — route by rules</span>) and assignee. Custom fields for agents appear here too.</p>
+<p><span class="ui">Start from template</span> at the top fills the form from a <a href="admin.html#templates">ticket template</a> and adds its task list.</p>
+<p>Ticket codes start with <strong>INC-</strong> for incidents and <strong>SR-</strong> for service requests.</p>
+
+<h2 id="ticket">The ticket page<a class="anchor" href="#ticket" aria-label="Link to this section">#</a></h2>
+<figure>
+<picture>
+<source srcset="screenshots/ticket-dark.png" media="(prefers-color-scheme: dark)">
+<img src="screenshots/ticket.png" width="1440" height="900" loading="lazy" alt="A ticket page with the conversation on the left and the SLA, requester and details cards on the right.">
+</picture>
+</figure>
+<p>The header shows the code, the subject (click to edit it), who opened it and through which source. Its buttons:</p>
+<ul>
+<li><span class="ui">Resolve</span> / <span class="ui">Reopen</span>.</li>
+<li><span class="ui">Escalate</span>: marks the ticket escalated and notifies the group's supervisors and the assignee.</li>
+<li><span class="ui">More</span>: <span class="ui">Merge into another ticket</span>, <span class="ui">Save as template</span> (supervisors and administrators) and <span class="ui">Delete ticket</span> (requesters are not notified).</li>
+</ul>
+<p>The conversation shows the original request, replies from the requester and agents, private notes (tinted), and system events such as status changes and automation runs written as plain sentences.</p>
+
+<h3 id="sidebar">The sidebar<a class="anchor" href="#sidebar" aria-label="Link to this section">#</a></h3>
+<ul>
+<li><strong>Service level</strong>: the first-response and resolution targets, with “Due in …”, “Met … early”, “Missed by …” or “Breached … ago”, and a bar showing how much time is used while it runs.</li>
+<li><strong>Requester</strong>: email, phone, site, and a link to their other tickets.</li>
+<li><strong>Details</strong>: status, priority, type, category, group, assignee, linked problem and change, and custom fields. Choices save as they change.</li>
+<li><strong>Add to this ticket</strong> collects the empty cards: tasks, linked assets, linked tickets, time, watchers, Cc and tags.</li>
+</ul>
+
+<h2 id="replying">Replies and private notes<a class="anchor" href="#replying" aria-label="Link to this section">#</a></h2>
+<p>The composer has two modes: <span class="ui">Reply to requester</span> (public, emailed) and <span class="ui">Private note</span> (agents only; the box is tinted so you can't mistake it). <kbd>Ctrl</kbd>+<kbd>Enter</kbd> (<kbd>⌘</kbd>+<kbd>Enter</kbd> on a Mac) sends. Tick <span class="ui">Resolve on send</span> to resolve the ticket with the reply.</p>
+<ul>
+<li><strong>Markdown</strong>: headings, bold, italic, code, links, lists and quotes, with a toolbar and a <span class="ui">Preview</span> tab. Emailed copies go out as HTML with a plain-text alternative.</li>
+<li><strong>Images and files</strong>: paste or drop an image to put it inline; <span class="ui">Attach</span> adds files.</li>
+<li><strong>Canned responses</strong>: <span class="ui">Insert response</span> opens a searchable picker (your own, your team's and global ones), or type <code>/shortcut</code> at the start of a line and press <kbd>Tab</kbd>. Placeholders like the requester's first name are filled in. <span class="ui">Save as response</span> keeps what you wrote as a personal response.</li>
+<li>The <span class="ui">Send reply</span> button shows how many Cc addresses the reply will be copied to.</li>
+</ul>
+<p>A first public reply counts as the first response for the SLA.</p>
+
+<h3 id="collision">When someone else is on the ticket<a class="anchor" href="#collision" aria-label="Link to this section">#</a></h3>
+<p>The page shows when another agent is viewing the ticket or writing a reply (it checks every 20 seconds while the tab is visible). When you send a public reply it is compared with the newest message and the status you saw: if the requester or another agent replied, or the status changed, while you were writing, the reply is <strong>not sent</strong> and your text is kept in the box so you can read the update first. Attach any files again before resending. Private notes are never held.</p>
+
+<h3 id="email-replies">Replying by email<a class="anchor" href="#email-replies" aria-label="Link to this section">#</a></h3>
+<p>Replying to a ticket notification adds the reply to that ticket, for requesters and agents alike. The quoted conversation below the reply is cut off. Start an emailed reply with <code>#note</code> to file it as a private note instead.</p>
+
+<h2 id="collaboration">Tasks, watchers, Cc, time and links<a class="anchor" href="#collaboration" aria-label="Link to this section">#</a></h2>
+<dl class="defs">
+<dt>Tasks</dt><dd>A checklist on the ticket, each task with an optional owner. Templates add their tasks automatically.</dd>
+<dt>Watchers</dt><dd>People with a TicketHub account copied on the ticket, typically colleagues: they get every notification it sends (replies and resolution notices) and are given access to nothing else.</dd>
+<dt id="cc">Cc</dt><dd>Up to 10 outside email addresses copied on public replies and updates sent to the requester, never on private notes. Add several separated by commas. Cc'd people can reply by email like a watcher, but they never see private notes, never get the rating links, and have no portal access. Staff addresses, the requester and the desk's own address are refused (add staff as watchers). When an email opens a ticket, its other To and Cc recipients are added automatically. The requester sees the list in the portal, read-only.</dd>
+<dt>Tags</dt><dd>Lowercase words without spaces. Searchable from the queue and usable in automations.</dd>
+<dt>Time logged</dt><dd>Enter time like <code>45m</code>, <code>1h30</code> or <code>90</code> (minutes) with what it was spent on. You can remove your own entries; supervisors and administrators can remove anyone's. Reports total it by agent and category.</dd>
+<dt>Linked tickets</dt><dd>For duplicates and dependencies you don't want merged: <em>is related to</em>, <em>is a duplicate of</em> or <em>blocks</em>. Both tickets keep their own conversation.</dd>
+<dt>Linked assets</dt><dd>Attach the device or license the ticket is about. The asset page lists its tickets.</dd>
+</dl>
+
+<h3 id="merge">Merging<a class="anchor" href="#merge" aria-label="Link to this section">#</a></h3>
+<p>Merging moves a ticket's conversation and tasks into the ticket you choose, then deletes it; this cannot be undone. The dialog suggests tickets from the same requester first. When the two tickets have different requesters, the merged messages become internal notes and its watchers are not copied, so neither requester sees the other's conversation. You can also merge several tickets from the bulk bar.</p>
+
+<h2 id="statuses">Statuses and the SLA clock<a class="anchor" href="#statuses" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap"><table>
+<thead><tr><th>Status</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td>New</td><td>Just arrived, not yet worked.</td></tr>
+<tr><td>Open</td><td>Being worked.</td></tr>
+<tr><td>Pending</td><td>Waiting on the requester or an approver. <strong>The SLA clock stops</strong>; the waited working time is added back to the targets when the ticket leaves Pending. A requester's reply moves it back to Open.</td></tr>
+<tr><td>Resolved</td><td>Fixed. The requester is emailed (with rating links) and can reopen it by replying within the reopen window.</td></tr>
+<tr><td>Closed</td><td>Finished. Requesters can't reopen it from the portal. Tickets usually move here through an automation, for example some hours after they were resolved.</td></tr>
+</tbody>
+</table></div>
+<p>The targets come from the <a href="admin.html#sla">SLA policy</a> for the ticket's priority, counted in the business hours of the ticket's group when the policy uses business hours. Resolving a ticket that is already resolved changes nothing.</p>
+
+<h2 id="approvals">Approvals<a class="anchor" href="#approvals" aria-label="Link to this section">#</a></h2>
+<p>A request from a <a href="#catalog">catalog item</a> that needs approval arrives <strong>Pending</strong>, with a banner “Awaiting … approval”. The resolution clock starts when it is approved. Supervisors and administrators decide, but never on a request that is for them or that they raised:</p>
+<ul>
+<li><span class="ui">Approve</span>: the ticket opens, its SLA clock starts, and the requester is emailed (with your optional note).</li>
+<li><span class="ui">Reject</span>: the ticket is closed and the requester is emailed. Put the reason in the note first if you want it included. A rejected request can't be reopened.</li>
+</ul>
+<p>A request still awaiting approval can't be resolved or closed. Your reply goes out, but the ticket stays open.</p>
+
+<h2 id="problems">Problems<a class="anchor" href="#problems" aria-label="Link to this section">#</a></h2>
+<p>A problem records the recurring cause behind a cluster of incidents. <span class="ui">Raise problem</span> with a title, priority and the pattern you're seeing. On the problem page:</p>
+<ul>
+<li>Set the status (<em>Under investigation</em>, <em>Root cause identified</em>, <em>Known error</em>, <em>Resolved</em>), owner, root cause and workaround, and link a published <strong>known-error article</strong> so agents can send it.</li>
+<li><span class="ui">Link incidents</span> suggests unlinked tickets that match the problem or the ones already linked, and lets you search for more. A ticket belongs to one problem at a time; the ticket's sidebar shows it.</li>
+</ul>
+<p>Supervisors and administrators can delete a problem; linked incidents keep their history.</p>
+
+<h2 id="changes">Changes<a class="anchor" href="#changes" aria-label="Link to this section">#</a></h2>
+<p>Planned work, who signed it off, and how to back out. The list shows KPI tiles (awaiting approval, scheduled in the next 14 days, in progress, success rate over 90 days) and each change's window, impact and approvals.</p>
+<p><span class="ui">Raise change</span> with a title, what is changing, type (Standard, Normal, Emergency), risk, window, expected duration, who is affected, the implementation plan and the back-out plan, then <span class="ui">Submit for approval</span>. The lifecycle:</p>
+<div class="table-wrap"><table>
+<thead><tr><th>State</th><th>Next</th></tr></thead>
+<tbody>
+<tr><td>Awaiting approval</td><td>Approve → Scheduled, Reject → Rejected, or Cancel</td></tr>
+<tr><td>Scheduled</td><td>Start work → In progress, or Cancel</td></tr>
+<tr><td>In progress</td><td>Mark completed → Completed, or Cancel</td></tr>
+<tr><td>Rejected</td><td>Resubmit for approval, or Cancel</td></tr>
+</tbody>
+</table></div>
+<p>Any agent can raise a change and link tickets to it (the incidents it causes or resolves). Supervisors and administrators approve, reject, move it through its states, edit and delete it; nobody can approve their own change.</p>
+
+<h2 id="assets">Assets<a class="anchor" href="#assets" aria-label="Link to this section">#</a></h2>
+<p>Everything the service desk is accountable for, and who holds it. Tiles show the total, how many are in use, how many need repair, and warranties ending within 90 days. Search by name, model, serial or holder, and filter by type.</p>
+<ul>
+<li><span class="ui">Add asset</span>: name, type (Laptop, Mobile, Printer, Server, Switch, Dock, License, Desktop, Monitor, Other), status (In use, In stock, Needs repair, Retired), model, serial, site, operating system, holder and warranty date.</li>
+<li><span class="ui">Assign</span> / <span class="ui">Reassign</span> searches people, suggesting the current holder and people at the same site; “Nobody — return to stock” clears the holder.</li>
+<li><span class="ui">Raise a ticket</span> from an asset links it automatically, and the asset lists its tickets.</li>
+<li><span class="ui">Import</span> (supervisors and administrators) takes a CSV with a header row: <code>name,type,model,serial,status,site,holder_email</code>. Only <code>name</code> is required; existing assets are matched on serial, then name, and updated.</li>
+<li>With <a href="admin.html#pdq">PDQ Connect</a> set up, <span class="ui">Sync from PDQ</span> pulls devices in; synced assets carry a PDQ badge.</li>
+</ul>
+<p>Requesters see the assets assigned to them as <em>My devices</em> when they report a problem.</p>
+
+<h2 id="catalog">Service catalog<a class="anchor" href="#catalog" aria-label="Link to this section">#</a></h2>
+<p>What people can ask for, and what the desk promises in return. Requesters browse it in the portal; agents can <span class="ui">Request</span> an item on someone's behalf.</p>
+<p>Supervisors and administrators maintain the items: name, category, icon, description, <strong>fulfilment promise</strong> (used as the ticket's SLA), <strong>approval</strong> (<code>None</code>, or who must approve, e.g. <code>Manager</code>), fulfilling team (or automatic routing), and <strong>form fields</strong> as JSON:</p>
+<pre><code>[
+  {"k": "start_date", "label": "Start date", "type": "date", "required": true},
+  {"k": "model", "label": "Model", "type": "select", "options": ["13-inch", "15-inch"]},
+  {"k": "notes", "label": "Anything else", "type": "textarea", "required": false}
+]</code></pre>
+<p>Types are <code>text</code>, <code>select</code>, <code>textarea</code>, <code>date</code> and <code>number</code>; <code>options</code> is only for <code>select</code>; <code>[]</code> means no extra fields. A request becomes a <strong>Service request</strong> ticket whose description lists the answers; if the item needs approval it waits <a href="#approvals">Pending</a> until someone approves it.</p>
+
+<h2 id="kb">Knowledge<a class="anchor" href="#kb" aria-label="Link to this section">#</a></h2>
+<p>Articles that stop tickets being raised twice. <span class="ui">New article</span> with a title (written as the question people ask), category, status (<em>Draft</em> or <em>Published</em>), tags, and a body in HTML (headings, paragraphs, lists and code). Only published articles appear in the portal, where requesters vote “Did this solve it?” and see suggestions while they type a new ticket.</p>
+<p>Each article shows views and helpful votes, and <span class="ui">Share</span> copies its portal link. Any agent can write and edit articles; supervisors and administrators can delete them.</p>
+
+<h2 id="reports">Reports<a class="anchor" href="#reports" aria-label="Link to this section">#</a></h2>
+<p>Pick a period: the last 7, 30 or 90 days, 6 or 12 months, or <span class="ui">Custom…</span> with a From and To date (read in the display timezone, both days included, up to 3 years). The URL carries the range, so you can share it. You see:</p>
+<ul>
+<li>Median first response, median resolution, SLA attainment, tickets resolved, reopen rate, time logged and effort per ticket.</li>
+<li><strong>Raised and resolved</strong>, per day, week or month depending on the period.</li>
+<li>Time by agent and by category, where tickets come from, the category mix, and group performance (raised, resolved, average resolution, SLA attainment).</li>
+</ul>
+<p><span class="ui">Export</span> downloads the same figures as CSV for the same window. Reports cover the tickets you can see.</p>
+
+<h2 id="palette">Command palette and shortcuts<a class="anchor" href="#palette" aria-label="Link to this section">#</a></h2>
+<p>Press <kbd>Ctrl</kbd>+<kbd>K</kbd> (<kbd>⌘</kbd>+<kbd>K</kbd> on a Mac) anywhere in the workspace to <strong>jump to</strong> tickets, people, assets, articles and pages. Arrow keys move, <kbd>Enter</kbd> opens, <kbd>Esc</kbd> closes; results are grouped.</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Keys</th><th>Where</th><th>Does</th></tr></thead>
+<tbody>
+<tr><td><kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>K</kbd></td><td>Workspace</td><td>Command palette</td></tr>
+<tr><td><kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>Enter</kbd></td><td>Reply box</td><td>Send</td></tr>
+<tr><td><code>/shortcut</code> + <kbd>Tab</kbd></td><td>Reply box</td><td>Insert a canned response</td></tr>
+<tr><td><kbd>Esc</kbd></td><td>Dialogs and menus</td><td>Close (a half-filled form is kept)</td></tr>
+</tbody>
+</table></div>
+
+<h2 id="account">Your account and notifications<a class="anchor" href="#account" aria-label="Link to this section">#</a></h2>
+<p>The account menu shows who you are signed in as and offers:</p>
+<ul>
+<li><span class="ui">Agent workspace</span> / <span class="ui">Employee portal</span>: switch between the two views.</li>
+<li><span class="ui">Security &amp; 2FA</span>: turn on two-factor authentication. Scan the QR code with an authenticator app (Google or Microsoft Authenticator, Authy, 1Password…), confirm a code, and save the ten recovery codes, which are shown once. You can generate new recovery codes or turn 2FA off (unless your role requires it).</li>
+<li><span class="ui">Notification preferences</span>: one row per event (someone replies on my ticket, a ticket is assigned to me, a ticket I'm on is escalated, a request needs my approval, an SLA is about to breach…), each with an <strong>Email</strong> and an <strong>In-app bell</strong> switch, plus <span class="ui">Daily digest instead of instant email</span>.</li>
+<li><span class="ui">Change password</span>: applies immediately and signs out your other devices.</li>
+<li><span class="ui">Appearance</span> (light, dark or automatic) and <span class="ui">Language</span> (Automatic, English, Français).</li>
+</ul>
+<p>The <strong>bell</strong> lists in-app notifications, grouping repeats, with unread state and <span class="ui">Mark all read</span>.</p>
+<nav class="pager" aria-label="Previous and next page"><a href="admin.html"><span>Previous</span>Administrator guide</a><a href="portal.html" style="text-align:right"><span>Next</span>Requester guide</a></nav>
+<footer class="foot">TicketHub is open source under the MIT license · <a href="https://github.com/iamtherealtim/tickethub">github.com/iamtherealtim/tickethub</a> · Found a mistake in this guide? <a href="https://github.com/iamtherealtim/tickethub/issues">Open an issue</a>.</footer>
+</article>
+</main>
+</div>
+</body>
+</html>
