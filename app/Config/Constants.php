@@ -86,4 +86,4 @@ defined('EXIT__AUTO_MAX')      || define('EXIT__AUTO_MAX', 125);    // highest a
  | Application version, shown in the workspace sidebar, the account menu and
  | the sign-in page. Bump it with every tagged release (see docs/UPGRADING.md).
  */
-defined('TICKETHUB_VERSION') || define('TICKETHUB_VERSION', '1.2.1');
+defined('TICKETHUB_VERSION') || define('TICKETHUB_VERSION', '1.2.2');
