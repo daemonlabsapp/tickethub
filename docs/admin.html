@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Administrator guide · TicketHub guide</title>
 <meta name="description" content="Every tab of the Admin area, from agents and SLAs to single sign-on and data retention.">
+<meta name="color-scheme" content="light dark">
 <link rel="stylesheet" href="assets/guide.css">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <script>document.documentElement.classList.add('js')</script>
@@ -16,9 +17,10 @@
 <a class="brand" href="index.html"><span class="mark" aria-hidden="true">TH</span>TicketHub <small>guide</small></a>
 <button class="menu-btn" type="button" aria-controls="sidebar" aria-expanded="false">Menu</button>
 <nav class="top-links" aria-label="Project">
+<a href="intro.html">Guide</a>
 <a href="install.html">Install</a>
+<a href="api.html">API</a>
 <a href="https://github.com/iamtherealtim/tickethub">GitHub</a>
-<a href="https://github.com/iamtherealtim/tickethub/blob/main/CHANGELOG.md">Changelog</a>
 </nav>
 </header>
 <div class="layout">
@@ -27,12 +29,11 @@
 <input type="search" id="guide-search" placeholder="e.g. IMAP, SLA, 2FA" autocomplete="off">
 <p class="hit-none">No sections match.</p>
 <details>
-<summary><a href="index.html">Overview</a></summary>
+<summary><a href="intro.html">Introduction</a></summary>
 <ul>
-<li data-k="administrator supervisor agent requester permissions"><a href="index.html#roles">Roles: who sees what</a></li>
-<li data-k="screenshots"><a href="index.html#tour">A quick tour</a></li>
-<li data-k="french français locale translation dark mode theme"><a href="index.html#languages">Languages and appearance</a></li>
-<li><a href="index.html#conventions">How to read this guide</a></li>
+<li data-k="administrator supervisor agent requester permissions"><a href="intro.html#roles">Roles: who sees what</a></li>
+<li data-k="french français locale translation dark mode theme"><a href="intro.html#languages">Languages and appearance</a></li>
+<li><a href="intro.html#conventions">How to read this guide</a></li>
 </ul>
 </details>
 <details>
@@ -191,7 +192,7 @@
 <h2 id="agents">Agents &amp; roles<a class="anchor" href="#agents" aria-label="Link to this section">#</a></h2>
 <p>Lists every staff account with its role, group and ticket count. <span class="ui">Invite agent</span> creates an account with a full name, work email, role and group. The new person gets a random one-time password: emailed when outgoing email is set up, otherwise shown to you once. They must choose their own password at first sign-in.</p>
 <ul>
-<li><strong>Roles</strong> are Agent, Supervisor and Administrator (see <a href="index.html#roles">Roles</a>). You can't demote your own account.</li>
+<li><strong>Roles</strong> are Agent, Supervisor and Administrator (see <a href="intro.html#roles">Roles</a>). You can't demote your own account.</li>
 <li><strong>Active</strong> switch: deactivating someone signs them out everywhere. You're asked first, and the switch is disabled on your own account.</li>
 <li>People who arrive through single sign-on or LDAP start as Requesters unless a role mapping says otherwise; promote them here.</li>
 </ul>
@@ -240,6 +241,13 @@
 <p>A rule pointing at a team with no active agent is flagged. Every routing decision is written to the automation log (see <a href="#rules">Automations</a>).</p>
 
 <h2 id="sla">SLA policies<a class="anchor" href="#sla" aria-label="Link to this section">#</a></h2>
+<figure>
+<picture>
+<source srcset="screenshots/admin-sla-dark.webp" media="(prefers-color-scheme: dark)">
+<img src="screenshots/admin-sla.webp" width="1440" height="900" loading="lazy" alt="Admin → SLA policies: the Admin sections on the left and the policies table.">
+</picture>
+<figcaption>Admin → SLA policies. <a class="full" href="screenshots/admin-sla.webp">Full size</a></figcaption>
+</figure>
 <p>A policy sets a <strong>first response</strong> and a <strong>resolution</strong> target (for example “30 minutes” and “8 hours”), a <strong>clock</strong> (<span class="ui">Business hours</span> or <span class="ui">24×7</span>), an escalation note (who to notify), and <strong>Applies to priority</strong>.</p>
 <ul>
 <li>Tickets of the chosen priority (Urgent, High, Medium or Low) use the policy. A policy left on <span class="ui">Any (match by name)</span> applies when a priority word appears in its name, such as “P2 — High”. An explicit priority always beats a name match.</li>
@@ -258,6 +266,13 @@
 </ul>
 
 <h2 id="rules">Automations<a class="anchor" href="#rules" aria-label="Link to this section">#</a></h2>
+<figure>
+<picture>
+<source srcset="screenshots/admin-rules-dark.webp" media="(prefers-color-scheme: dark)">
+<img src="screenshots/admin-rules.webp" width="1440" height="900" loading="lazy" alt="Admin → Automations: the rule runner and a list of rules with their conditions, actions, run counts and switches.">
+</picture>
+<figcaption>Admin → Automations. <a class="full" href="screenshots/admin-rules.webp">Full size</a></figcaption>
+</figure>
 <p>A rule has a name, a trigger, conditions and actions:</p>
 <ul>
 <li><strong>Runs when</strong>: <span class="ui">Ticket is created</span>, <span class="ui">Ticket is updated</span> or <span class="ui">Time is reached</span>.</li>
@@ -339,6 +354,13 @@
 
 <!-- ============================================================ Platform & security -->
 <h2 id="branding">Branding<a class="anchor" href="#branding" aria-label="Link to this section">#</a></h2>
+<figure>
+<picture>
+<source srcset="screenshots/admin-branding-dark.webp" media="(prefers-color-scheme: dark)">
+<img src="screenshots/admin-branding.webp" width="1440" height="900" loading="lazy" alt="Admin → Branding: the service name, subtitle, sign-in wording and the logo and favicon fields.">
+</picture>
+<figcaption>Admin → Branding. <a class="full" href="screenshots/admin-branding.webp">Full size</a></figcaption>
+</figure>
 <ul>
 <li><strong>Name and wording</strong>: service name, subtitle (or hide it), sign-in headline and tagline. Empty fields use the defaults, translated for each language; custom text is shown as typed in every language. Once renamed, footers read “Powered by TicketHub v…”.</li>
 <li><strong>Logo and favicon</strong>: PNG, JPEG or WebP up to 512 KB, re-encoded on upload. SVG is refused because it can carry script. The logo shows at 28–32 px high on the dark sidebar and on light headers, so a transparent background that reads on both works best. Without a favicon the logo is used.</li>
@@ -425,7 +447,7 @@
 </ul>
 <p>A preview shows what the next run would purge, with the same numbers as <code>php spark tickethub:retention --dry-run</code>. The command applies the policy; schedule it daily. Upload files no ticket references for 7 days are always swept. The tab also points to the per-person <a href="#people">export and anonymize</a> actions.</p>
 <nav class="pager" aria-label="Previous and next page"><a href="install.html"><span>Previous</span>Install & operate</a><a href="agent.html" style="text-align:right"><span>Next</span>Agent guide</a></nav>
-<footer class="foot">TicketHub is open source under the MIT license · <a href="https://github.com/iamtherealtim/tickethub">github.com/iamtherealtim/tickethub</a> · Found a mistake in this guide? <a href="https://github.com/iamtherealtim/tickethub/issues">Open an issue</a>.</footer>
+<footer class="foot">TicketHub is open source under the MIT license · <a href="https://github.com/iamtherealtim/tickethub">github.com/iamtherealtim/tickethub</a> · <a href="https://github.com/iamtherealtim/tickethub/releases">Releases</a> · <a href="https://github.com/iamtherealtim/tickethub/blob/main/CHANGELOG.md">Changelog</a> · Found a mistake? <a href="https://github.com/iamtherealtim/tickethub/issues">Open an issue</a>.</footer>
 </article>
 </main>
 </div>
