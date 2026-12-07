@@ -8,6 +8,13 @@ Upgrade notes for operators live in [docs/UPGRADING.md](docs/UPGRADING.md).
 
 ## [Unreleased]
 
+## [1.2.1] - 2026-12-06
+
+Security fixes from a review of 1.2.0. **If you take email through the
+inbound webhook, fill in its new Trusted mail server field after
+upgrading**, or mail from staff addresses that arrives through it won't be
+filed (see [docs/UPGRADING.md](docs/UPGRADING.md)).
+
 ### Security
 
 - **The inbound email webhook trusts only the mail server you name.** Mail
@@ -30,6 +37,14 @@ Upgrade notes for operators live in [docs/UPGRADING.md](docs/UPGRADING.md).
   two-factor authentication can't download attachments until they have.
   API tokens are not covered by the browser 2FA rule: an administrator
   issues each one, and the Admin page and guide now say so.
+
+### Documentation
+
+- **`LICENSE` is now the plain MIT text**, so GitHub and other tools
+  recognise it. CodeIgniter's own MIT licence, which used to be appended
+  there, is in `system/LICENSE`.
+- **The website has Open Graph tags, a share image and a sitemap**, and the
+  README opens with a short summary and a screenshot.
 
 ## [1.2.0] - 2026-12-06
 
@@ -642,6 +657,7 @@ queue workers.
   every seeded account.
 - API responses never carry a session cookie; tokens are stored hashed.
 
-[Unreleased]: https://github.com/iamtherealtim/tickethub/compare/v1.2.0...HEAD
+[Unreleased]: https://github.com/iamtherealtim/tickethub/compare/v1.2.1...HEAD
+[1.2.1]: https://github.com/iamtherealtim/tickethub/compare/v1.2.0...v1.2.1
 [1.2.0]: https://github.com/iamtherealtim/tickethub/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/iamtherealtim/tickethub/releases/tag/v1.1.0
