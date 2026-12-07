@@ -30,6 +30,30 @@ Upgrade notes for operators live in [docs/UPGRADING.md](docs/UPGRADING.md).
   two-factor authentication can't download attachments until they have.
   API tokens are not covered by the browser 2FA rule: an administrator
   issues each one, and the Admin page and guide now say so.
+- **A stranger can no longer lock you out of your own account.** Ten wrong
+  passwords for an address, from anywhere, pause its sign-in for 15
+  minutes. That still holds, but a browser that has completed a sign-in to
+  the account before now keeps its own count of failures, so its owner
+  can still sign in, change the password and confirm 2FA changes while
+  the account is paused. Browsers that have never signed in to the
+  account (a new computer, a private window, cleared cookies) still wait
+  out the pause. The browser is remembered with a new `th_device` cookie
+  for 180 days, from its first sign-in after the upgrade. It skips no
+  password, 2FA or rate-limit check.
+
+### Fixed
+
+- **Apache no longer names its version on its own error pages.** The
+  image's `ServerTokens Prod` and `ServerSignature Off` loaded before
+  Debian's `security.conf`, which turned them back to `OS` and `On`.
+- **Requests with a disallowed character in the URL no longer fill the
+  log.** Each one wrote a critical entry with a stack trace; 400 responses
+  are now left out of the log, like 404s.
+- **The trailing-slash redirect stays on HTTPS behind a proxy.** Behind
+  the bundled Caddy or another TLS proxy, `/portal/` redirected to
+  `http://…/portal`.
+- **`/api/openapi.json` works in the Docker image.** The API description
+  was left out of the image, so the URL answered "not found".
 
 ## [1.2.0] - 2026-12-06
 

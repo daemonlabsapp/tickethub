@@ -28,6 +28,8 @@ writable/uploads/*
 # Tests, docs and repo tooling
 tests/
 docs/
+# ...except the API description, which /api/openapi.json serves.
+!docs/api/openapi.json
 .github/
 .git/
 .gitignore
