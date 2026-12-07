@@ -6,6 +6,7 @@ namespace App\Commands;
 
 use App\Enums\Role;
 use App\Libraries\PasswordPolicy;
+use App\Libraries\Settings;
 use App\Libraries\SiteAddress;
 use App\Libraries\Users;
 use App\Models\UserModel;
@@ -154,8 +155,11 @@ class Setup extends BaseCommand
         CLI::write('  3. Admin → Email settings: SMTP (needed for invites and password resets).');
         CLI::write('  4. Admin → Single sign-on: optional Microsoft Entra ID; Admin → Integrations: API tokens, PDQ.');
         CLI::write('  5. Cron: */5 * * * * php ' . ROOTPATH . 'spark tickets:cron');
-        if (trim((string) config('Encryption')->key) === '') {
+        if (! Settings::encryptionAvailable()) {
             CLI::write('  !  encryption.key is not set — run "php spark key:generate" so stored secrets are encrypted.', 'red');
+        } elseif (($encrypted = Settings::encryptPlaintextSecrets()) !== []) {
+            // Saved before the key existed (for example key:generate run after migrate).
+            CLI::write('  Encrypted stored secrets: ' . implode(', ', $encrypted) . '.');
         }
         CLI::newLine();
 

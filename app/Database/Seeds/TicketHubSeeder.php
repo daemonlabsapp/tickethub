@@ -359,5 +359,13 @@ class TicketHubSeeder extends Seeder
                 $db->table('ticket_assets')->insert(['ticket_id' => $tid, 'asset_id' => $aid]);
             }
         }
+
+        // The incidents whose conversations name a problem are linked to it.
+        // (ProductHardening tried this too, but migrations run before the
+        // seeder, so on a fresh database it never found the tickets.)
+        foreach (['INC-2098' => 'PRB-0044', 'INC-2090' => 'PRB-0041'] as $ticket => $problem) {
+            $problemId = $db->table('problems')->select('id')->where('code', $problem)->get()->getRow('id');
+            $db->table('tickets')->where('code', $ticket)->update(['problem_id' => (int) $problemId]);
+        }
     }
 }
