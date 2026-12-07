@@ -14,6 +14,11 @@ on MySQL/MariaDB**. No build step to deploy (the stylesheet ships prebuilt),
 no queue workers, no Composer at runtime. Clone it, point a web server at
 `public/`, run two `spark` commands.
 
+**Read the guide:** the [TicketHub guide](https://iamtherealtim.github.io/tickethub/)
+covers installing and running TicketHub and using it as an administrator, an
+agent or a requester, plus the API. Its source is plain HTML in
+[`docs/`](docs/index.html) (see [Publishing the guide](#publishing-the-guide)).
+
 ## Screenshots
 
 | Agent workspace | Ticket view |
@@ -465,6 +470,18 @@ composer test                                      # see tests/README.md for the
 composer cs                                        # coding style (dry run)
 composer analyse                                   # static analysis (PHPStan)
 ```
+
+### Publishing the guide
+
+The HTML guide lives in `docs/` (`index.html` and its sibling pages, with a
+shared stylesheet, script and self-hosted fonts in `docs/assets/`). It is
+static: no build step, no external requests. To publish it with GitHub Pages:
+**Settings → Pages → Build and deployment → Source: Deploy from a branch**,
+then pick the `main` branch and the `/docs` folder and save. GitHub serves it
+at `https://<owner>.github.io/tickethub/` a minute later, and republishes on
+every push to `main`. The empty `docs/.nojekyll` file tells Pages to serve
+the files as they are. To preview locally, open `docs/index.html` in a
+browser, or run `php -S localhost:8090 -t docs`.
 
 ## Contributing
 

@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Administrator guide · TicketHub guide</title>
+<meta name="description" content="Every tab of the Admin area, from agents and SLAs to single sign-on and data retention.">
+<link rel="stylesheet" href="assets/guide.css">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<script>document.documentElement.classList.add('js')</script>
+<script src="assets/guide.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header class="top">
+<a class="brand" href="index.html"><span class="mark" aria-hidden="true">TH</span>TicketHub <small>guide</small></a>
+<button class="menu-btn" type="button" aria-controls="sidebar" aria-expanded="false">Menu</button>
+<nav class="top-links" aria-label="Project">
+<a href="install.html">Install</a>
+<a href="https://github.com/iamtherealtim/tickethub">GitHub</a>
+<a href="https://github.com/iamtherealtim/tickethub/blob/main/CHANGELOG.md">Changelog</a>
+</nav>
+</header>
+<div class="layout">
+<nav class="side" id="sidebar" aria-label="Guide">
+<label class="search-label" for="guide-search">Search the guide</label>
+<input type="search" id="guide-search" placeholder="e.g. IMAP, SLA, 2FA" autocomplete="off">
+<p class="hit-none">No sections match.</p>
+<details>
+<summary><a href="index.html">Overview</a></summary>
+<ul>
+<li data-k="administrator supervisor agent requester permissions"><a href="index.html#roles">Roles: who sees what</a></li>
+<li data-k="screenshots"><a href="index.html#tour">A quick tour</a></li>
+<li data-k="french français locale translation dark mode theme"><a href="index.html#languages">Languages and appearance</a></li>
+<li><a href="index.html#conventions">How to read this guide</a></li>
+</ul>
+</details>
+<details>
+<summary><a href="install.html">Install & operate</a></summary>
+<ul>
+<li data-k="php version mysql mariadb browser extensions"><a href="install.html#requirements">Requirements</a></li>
+<li data-k="compose dockge portainer truenas quick start"><a href="install.html#docker">Docker Compose</a></li>
+<li class="lvl3"><a href="install.html#docker-services">What runs, and where data lives</a></li>
+<li class="lvl3" data-k="environment variables TICKETHUB_VERSION ENCRYPTION_KEY CRON_DAILY_AT"><a href="install.html#docker-env">The Docker .env</a></li>
+<li data-k="certificate tls caddy lets encrypt ssl TICKETHUB_TLS"><a href="install.html#https">HTTPS and the site address</a></li>
+<li class="lvl3"><a href="install.html#tls-modes">Docker: pick a certificate mode</a></li>
+<li class="lvl3"><a href="install.html#ports">Ports 80 and 443 already taken</a></li>
+<li class="lvl3" data-k="nginx apache certbot reverse proxy trust-proxy tickethub:url"><a href="install.html#https-manual">Manual install: address and HTTPS</a></li>
+<li data-k="git clone composer key:generate migrate setup"><a href="install.html#manual">Manual install</a></li>
+<li class="lvl3" data-k="production env encryption writable permissions"><a href="install.html#checklist">Production checklist</a></li>
+<li class="lvl3" data-k="seed seeder TicketHubSeeder php spark serve"><a href="install.html#demo">Demo data</a></li>
+<li data-k="getting started after install"><a href="install.html#first-steps">First steps after installing</a></li>
+<li data-k="crontab scheduler task scheduler tickets:cron digest retention webhooks"><a href="install.html#cron">Scheduled jobs</a></li>
+<li data-k="update upgrade migrate pull release"><a href="install.html#upgrading">Upgrading</a></li>
+<li class="lvl3"><a href="install.html#upgrade-docker">With Docker</a></li>
+<li class="lvl3"><a href="install.html#upgrade-manual">Manual install</a></li>
+<li data-k="backup restore encryption key mysqldump volume"><a href="install.html#backups">Backups and restore</a></li>
+<li class="lvl3"><a href="install.html#backup-manual">Manual install</a></li>
+<li class="lvl3"><a href="install.html#backup-docker">Docker</a></li>
+<li class="lvl3"><a href="install.html#restore">Restoring</a></li>
+</ul>
+</details>
+<details open>
+<summary><a href="admin.html" aria-current="page">Administrator guide</a></summary>
+<ul>
+<li data-k="invite staff role supervisor administrator deactivate"><a href="admin.html#agents">Agents &amp; roles</a></li>
+<li data-k="requesters add person export anonymize gdpr"><a href="admin.html#people">People</a></li>
+<li data-k="csv bulk upload people template"><a href="admin.html#import">Import people</a></li>
+<li data-k="organizations company domain sharing"><a href="admin.html#orgs">Organizations</a></li>
+<li data-k="teams queue default team unstaffed"><a href="admin.html#groups">Groups</a></li>
+<li data-k="routing rules default team fallback balance assign"><a href="admin.html#routing">Routing</a></li>
+<li data-k="service level agreement first response resolution priority clock"><a href="admin.html#sla">SLA policies</a></li>
+<li data-k="business hours calendar holidays timezone default language"><a href="admin.html#hours">Business hours</a></li>
+<li data-k="automations auto-close nudge escalate time based rules placeholders log run now"><a href="admin.html#rules">Automations</a></li>
+<li data-k="category rename reorder deactivate default types statuses"><a href="admin.html#categories">Categories</a></li>
+<li data-k="ticket templates recurring scheduled tickets tasks onboarding"><a href="admin.html#templates">Ticket templates</a></li>
+<li class="lvl3" data-k="schedule cron daily weekly monthly"><a href="admin.html#recurring">Recurring tickets</a></li>
+<li data-k="custom fields dropdown checkbox date lookup portal form"><a href="admin.html#fields">Ticket fields</a></li>
+<li data-k="canned responses macros shortcut placeholders"><a href="admin.html#canned">Canned responses</a></li>
+<li data-k="notification emails placeholders subject body"><a href="admin.html#email-templates">Email templates</a></li>
+<li data-k="smtp outgoing mail graph microsoft 365 imap gmail inbound webhook mailbox reopen window unknown senders"><a href="admin.html#email-settings">Email settings</a></li>
+<li class="lvl3" data-k="smtp send test from address"><a href="admin.html#smtp">Outgoing email: SMTP</a></li>
+<li class="lvl3" data-k="microsoft 365 graph mail.send application access policy"><a href="admin.html#graph-send">Outgoing email: Microsoft 365 (Graph API)</a></li>
+<li class="lvl3" data-k="microsoft 365 mailbox mail.readwrite poll shared mailbox"><a href="admin.html#graph-inbox">Incoming: Microsoft 365 mailbox</a></li>
+<li class="lvl3" data-k="imap gmail fastmail dovecot app password trusted mail server authentication-results"><a href="admin.html#imap">Incoming: IMAP mailbox</a></li>
+<li class="lvl3" data-k="inbound email webhook secret relay mailgun sendgrid postmark"><a href="admin.html#inbound-webhook">Incoming: inbound email webhook</a></li>
+<li class="lvl3" data-k="unknown senders reopen window threading cc auto-reply note"><a href="admin.html#mail-intake-rules">How incoming mail is handled</a></li>
+<li data-k="logo favicon colour color service name sign-in headline"><a href="admin.html#branding">Branding</a></li>
+<li data-k="site address https certificate root ca callback urls proxy"><a href="admin.html#address">Address &amp; HTTPS</a></li>
+<li data-k="microsoft entra id azure ad single sign-on groups claim tenant"><a href="admin.html#sso">Single sign-on (Microsoft Entra ID)</a></li>
+<li data-k="two-factor 2fa mfa totp require sso oidc google saml ldap active directory"><a href="admin.html#identity">Identity &amp; 2FA</a></li>
+<li class="lvl3" data-k="enforce sso"><a href="admin.html#require-sso">Require single sign-on</a></li>
+<li class="lvl3" data-k="authenticator recovery codes reset 2fa"><a href="admin.html#mfa">Two-factor authentication</a></li>
+<li class="lvl3" data-k="openid connect google workspace okta keycloak auth0 authentik jumpcloud"><a href="admin.html#oidc">OpenID Connect (Google, Okta, Keycloak…)</a></li>
+<li class="lvl3" data-k="saml 2.0 okta onelogin adfs pingfederate metadata acs entity id"><a href="admin.html#saml">SAML 2.0</a></li>
+<li class="lvl3" data-k="ldap active directory bind dn memberof user filter"><a href="admin.html#ldap">LDAP / Active Directory</a></li>
+<li data-k="api tokens pdq connect asset inventory sync"><a href="admin.html#integrations">Integrations</a></li>
+<li class="lvl3" data-k="bearer token create revoke expiry"><a href="admin.html#api-tokens">API tokens</a></li>
+<li class="lvl3" data-k="pdq connect devices assets sync api key"><a href="admin.html#pdq">PDQ Connect</a></li>
+<li data-k="outbound webhooks signing secret hmac events slack teams siem private networks"><a href="admin.html#webhooks">Webhooks</a></li>
+<li data-k="audit trail sign-ins admin changes"><a href="admin.html#audit">Audit log</a></li>
+<li data-k="data retention purge closed tickets logs gdpr"><a href="admin.html#data">Data retention</a></li>
+</ul>
+</details>
+<details>
+<summary><a href="agent.html">Agent guide</a></summary>
+<ul>
+<li data-k="sidebar navigation header search bell account menu past due"><a href="agent.html#workspace">Finding your way around</a></li>
+<li data-k="kpi breach horizon workload my queue claim announcements satisfaction csat"><a href="agent.html#dashboard">Dashboard</a></li>
+<li data-k="ticket list views filters sort bulk export csv compact"><a href="agent.html#queue">The ticket queue</a></li>
+<li class="lvl3"><a href="agent.html#views">Views</a></li>
+<li class="lvl3"><a href="agent.html#filters">Search, filters and sorting</a></li>
+<li class="lvl3" data-k="bulk actions merge delete assign"><a href="agent.html#bulk">Bulk actions and export</a></li>
+<li data-k="raise ticket on behalf phone walk-up template requester"><a href="agent.html#new-ticket">Raising a ticket</a></li>
+<li data-k="ticket page conversation sidebar details resolve reopen escalate merge delete"><a href="agent.html#ticket">The ticket page</a></li>
+<li class="lvl3" data-k="details properties requester history"><a href="agent.html#sidebar">The sidebar</a></li>
+<li data-k="reply private note markdown composer attach resolve on send ctrl enter"><a href="agent.html#replying">Replies and private notes</a></li>
+<li class="lvl3" data-k="presence someone else viewing replying collision held"><a href="agent.html#collision">When someone else is on the ticket</a></li>
+<li class="lvl3" data-k="reply by email note quoted"><a href="agent.html#email-replies">Replying by email</a></li>
+<li data-k="tasks watchers cc tags time logged linked tickets assets custom fields"><a href="agent.html#collaboration">Tasks, watchers, Cc, time and links</a></li>
+<li class="lvl3" data-k="merge duplicate"><a href="agent.html#merge">Merging</a></li>
+<li data-k="status new open pending resolved closed sla clock pause reopen"><a href="agent.html#statuses">Statuses and the SLA clock</a></li>
+<li data-k="approval approve reject service request catalog supervisor"><a href="agent.html#approvals">Approvals</a></li>
+<li data-k="problem root cause known error workaround link incidents"><a href="agent.html#problems">Problems</a></li>
+<li data-k="change request risk window backout plan approval cab scheduled"><a href="agent.html#changes">Changes</a></li>
+<li data-k="asset inventory laptop assign warranty pdq import csv"><a href="agent.html#assets">Assets</a></li>
+<li data-k="service catalog items form fields json approval fulfilment request on behalf"><a href="agent.html#catalog">Service catalog</a></li>
+<li data-k="knowledge base articles draft published votes helpful share"><a href="agent.html#kb">Knowledge</a></li>
+<li data-k="reports period custom range csv export sla attainment median first response reopen rate"><a href="agent.html#reports">Reports</a></li>
+<li data-k="command palette ctrl k keyboard shortcuts jump to search"><a href="agent.html#palette">Command palette and shortcuts</a></li>
+<li data-k="notifications bell digest preferences password security 2fa language appearance portal switch"><a href="agent.html#account">Your account and notifications</a></li>
+</ul>
+</details>
+<details>
+<summary><a href="portal.html">Requester guide</a></summary>
+<ul>
+<li data-k="login password forgot reset microsoft sso two-factor"><a href="portal.html#sign-in">Signing in</a></li>
+<li data-k="portal home search service notices popular answers"><a href="portal.html#home">The portal home</a></li>
+<li data-k="report a problem new ticket impact area attachments screenshot"><a href="portal.html#report">Reporting a problem</a></li>
+<li data-k="service catalog request equipment software access approval"><a href="portal.html#catalog">Requesting something from the catalog</a></li>
+<li data-k="my tickets track status open resolved organization"><a href="portal.html#my-tickets">Following your requests</a></li>
+<li data-k="reply add to request attach markdown formatting reopen"><a href="portal.html#replying">Replying and reopening</a></li>
+<li data-k="csat satisfaction rate feedback stars"><a href="portal.html#rating">Rating a resolved ticket</a></li>
+<li data-k="knowledge base articles answers search helpful"><a href="portal.html#kb">Finding answers in the knowledge base</a></li>
+<li data-k="organization sharing colleagues mine my organization"><a href="portal.html#organization">Your organization's tickets</a></li>
+<li data-k="language french français dark mode notifications security 2fa password"><a href="portal.html#settings">Language, appearance and account</a></li>
+</ul>
+</details>
+<details>
+<summary><a href="api.html">API & webhooks</a></summary>
+<ul>
+<li data-k="swagger openapi spec interactive"><a href="api.html#docs">Interactive docs</a></li>
+<li data-k="bearer token authentication scope rate limit"><a href="api.html#tokens">Tokens and scope</a></li>
+<li data-k="pagination errors status codes timestamps patch"><a href="api.html#conventions">Conventions</a></li>
+<li data-k="tickets users organizations kb articles assets changes problems me"><a href="api.html#endpoints">Endpoints</a></li>
+<li data-k="curl examples"><a href="api.html#examples">Examples</a></li>
+<li data-k="outbound webhooks hmac signature events retry"><a href="api.html#webhooks">Outbound webhooks</a></li>
+<li data-k="inbound email webhook json relay x-inbound-secret 415"><a href="api.html#inbound-email">Inbound email webhook</a></li>
+</ul>
+</details>
+<details>
+<summary><a href="faq.html">Troubleshooting & FAQ</a></summary>
+<ul>
+<li data-k="redirect loop too many redirects certificate not private caddy restarting"><a href="faq.html#https-problems">Address, HTTPS and sign-in</a></li>
+<li data-k="email not sending notifications smtp graph imap mailbox not polling"><a href="faq.html#mail-problems">Email</a></li>
+<li data-k="locked out 2fa lost phone recovery codes password paused"><a href="faq.html#account-problems">Accounts and sign-in</a></li>
+<li data-k="sla not set due date approval cannot resolve reply not sent"><a href="faq.html#ticket-problems">Tickets</a></li>
+<li data-k="questions multi-tenant languages mobile composer queue workers"><a href="faq.html#faq">Frequently asked questions</a></li>
+</ul>
+</details>
+</nav>
+<main id="content">
+<article class="doc">
+<h1>Administrator guide</h1>
+<p class="lede">Everything an administrator configures lives in the Admin area at <code>/app/admin</code> and is stored in the database. Only Administrators can open it. Secrets are encrypted at rest when <code>encryption.key</code> is set.</p>
+
+<p>The Admin area groups its tabs into five sections; on a phone a section picker replaces the side navigation. Each tab has its own address, <code>/app/admin/&lt;tab&gt;</code>, so you can bookmark one.</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Section</th><th>Tabs</th></tr></thead>
+<tbody>
+<tr><td>People &amp; access</td><td><a href="#agents">Agents &amp; roles</a>, <a href="#people">People</a>, <a href="#import">Import people</a>, <a href="#orgs">Organizations</a>, <a href="#groups">Groups</a></td></tr>
+<tr><td>Service levels</td><td><a href="#routing">Routing</a>, <a href="#sla">SLA policies</a>, <a href="#hours">Business hours</a>, <a href="#rules">Automations</a></td></tr>
+<tr><td>Ticket setup</td><td><a href="#categories">Categories</a>, <a href="#templates">Ticket templates</a>, <a href="#fields">Ticket fields</a>, <a href="#canned">Canned responses</a></td></tr>
+<tr><td>Email</td><td><a href="#email-templates">Email templates</a>, <a href="#email-settings">Email settings</a></td></tr>
+<tr><td>Platform &amp; security</td><td><a href="#branding">Branding</a>, <a href="#address">Address &amp; HTTPS</a>, <a href="#sso">Single sign-on</a>, <a href="#identity">Identity &amp; 2FA</a>, <a href="#integrations">Integrations</a>, <a href="#webhooks">Webhooks</a>, <a href="#audit">Audit log</a>, <a href="#data">Data retention</a></td></tr>
+</tbody>
+</table></div>
+<div class="callout warn"><strong>“Stored secrets are not encrypted”</strong><p>This warning appears in Admin until <code>encryption.key</code> is set in <code>.env</code> (<code>php spark key:generate</code>). Secrets saved before the key existed stay plaintext until you save them again; the warning lists which.</p></div>
+
+<!-- ============================================================ People & access -->
+<h2 id="agents">Agents &amp; roles<a class="anchor" href="#agents" aria-label="Link to this section">#</a></h2>
+<p>Lists every staff account with its role, group and ticket count. <span class="ui">Invite agent</span> creates an account with a full name, work email, role and group. The new person gets a random one-time password: emailed when outgoing email is set up, otherwise shown to you once. They must choose their own password at first sign-in.</p>
+<ul>
+<li><strong>Roles</strong> are Agent, Supervisor and Administrator (see <a href="index.html#roles">Roles</a>). You can't demote your own account.</li>
+<li><strong>Active</strong> switch: deactivating someone signs them out everywhere. You're asked first, and the switch is disabled on your own account.</li>
+<li>People who arrive through single sign-on or LDAP start as Requesters unless a role mapping says otherwise; promote them here.</li>
+</ul>
+
+<h2 id="people">People<a class="anchor" href="#people" aria-label="Link to this section">#</a></h2>
+<p>The requesters: everyone who raises tickets. Columns show organization, department, site and phone. <span class="ui">Add person</span> works like an agent invite (one-time password, own password at first sign-in). The edit dialog sets name, email, organization and contact details, and under <span class="ui">Their data</span> offers:</p>
+<ul>
+<li><span class="ui">Export data (JSON)</span>: their profile, the tickets they requested with messages and attachment lists, KB votes and time entries.</li>
+<li><span class="ui">Anonymize</span>: erases name, email, contact details and sign-in, and deactivates the account. Tickets are kept under “Deleted user #id”. This cannot be undone, and you can't anonymize yourself.</li>
+</ul>
+<p>Both are recorded in the audit log.</p>
+
+<h2 id="import">Import people<a class="anchor" href="#import" aria-label="Link to this section">#</a></h2>
+<p>Adds people from a CSV file (UTF-8, comma or semicolon separated, header row, up to 2 MB and 5,000 rows), or from rows pasted into the page. <span class="ui">Download template</span> gives a ready-made file.</p>
+<ul>
+<li>Only <code>email</code> is required, and <code>name</code> for new people. Optional columns: <code>role</code>, <code>organization</code>, <code>phone</code>, <code>title</code>, <code>department</code>, <code>site</code>. Headers match in any case and order; other columns are ignored and listed in the preview.</li>
+<li><strong>Role</strong> is Requester (when blank), Agent or Supervisor. Administrators are still added one at a time under Agents &amp; roles.</li>
+<li><span class="ui">Update existing people</span>: matched by exact email, filled-in cells replace name, title, department, site, phone and organization. Roles and passwords are never changed. Off: existing people are skipped.</li>
+<li><span class="ui">Create missing organizations</span>: off means a row naming an unknown organization is an error.</li>
+<li><span class="ui">Email each new person a one-time password</span>: otherwise new people use “Forgot password” or single sign-on.</li>
+</ul>
+<p>Step 1 uploads and previews: every row is marked Create, Update, Skip or Error, with a filter for errors. Nothing is saved until you confirm in step 2. Rows with errors are left out; fix them and import those again.</p>
+
+<h2 id="orgs">Organizations<a class="anchor" href="#orgs" aria-label="Link to this section">#</a></h2>
+<p>Groups requesters by company or department, so you can filter the ticket list and a requester's history by organization. An organization has a name, an email domain and notes.</p>
+<ul>
+<li><strong>Auto-assign by email domain on save</strong> attaches every person whose email ends in the domain and who is not in an organization yet. The People dialog also has an Organization select.</li>
+<li><strong>Members can see each other's tickets</strong> (off by default): each member can view and reply to every ticket raised by someone in the organization, in the portal, by email and with the API. Internal notes stay hidden, only the person who raised a ticket can rate or reopen it, and they are emailed when a colleague replies. Turning it off removes the access on the next request.</li>
+<li>Deleting an organization keeps its members and simply detaches them.</li>
+</ul>
+<p>Organizations are not a tenant boundary for agents: what an agent sees is set by <a href="#groups">groups</a>.</p>
+
+<h2 id="groups">Groups<a class="anchor" href="#groups" aria-label="Link to this section">#</a></h2>
+<p>Groups are the teams tickets are filed into, and they define what agents see: agents and supervisors see their own group's queue plus anything assigned to them. Each group has a name, a description of what it covers, and the <a href="#hours">business-hours calendar</a> its SLA clock runs on. The list shows open tickets per group and marks a group <strong>Unstaffed</strong> when no active agent belongs to it.</p>
+<p>A group that is still in use can't be deleted; the message lists what uses it (tickets, people, routing rules, catalog items, canned responses, ticket templates, automations, or the default team). A new desk with no groups gets a “Service Desk” group when its first ticket arrives.</p>
+
+<!-- ============================================================ Service levels -->
+<h2 id="routing">Routing<a class="anchor" href="#routing" aria-label="Link to this section">#</a></h2>
+<p>Routing rules decide the team for portal, email and catalog tickets that arrive without one. They run in order (lower position first) and the first match wins; agents can still pick a team by hand.</p>
+<ul>
+<li><strong>Match type</strong>: <span class="ui">Category</span>, <span class="ui">Subject contains</span> or <span class="ui">Source</span>, with a match value (for example <code>Network</code>, or <code>vpn</code>).</li>
+<li><strong>Route to team</strong>, and optionally <strong>Also assign to</strong> a person and <strong>Also set priority</strong>.</li>
+<li><strong>Fallback team</strong>: where a ticket lands when no rule matches.</li>
+<li><strong>Balance new tickets across the team</strong>: when a rule names a team but not a person, the ticket goes to whoever in the team has the fewest open tickets. Off, it stays unassigned.</li>
+</ul>
+<p>A rule pointing at a team with no active agent is flagged. Every routing decision is written to the automation log (see <a href="#rules">Automations</a>).</p>
+
+<h2 id="sla">SLA policies<a class="anchor" href="#sla" aria-label="Link to this section">#</a></h2>
+<p>A policy sets a <strong>first response</strong> and a <strong>resolution</strong> target (for example “30 minutes” and “8 hours”), a <strong>clock</strong> (<span class="ui">Business hours</span> or <span class="ui">24×7</span>), an escalation note (who to notify), and <strong>Applies to priority</strong>.</p>
+<ul>
+<li>Tickets of the chosen priority (Urgent, High, Medium or Low) use the policy. A policy left on <span class="ui">Any (match by name)</span> applies when a priority word appears in its name, such as “P2 — High”. An explicit priority always beats a name match.</li>
+<li>On a business-hours clock, only time inside the calendar of the ticket's group counts, and that calendar's holiday dates are skipped.</li>
+<li>While a ticket is <strong>Pending</strong> (waiting on the requester or an approver) the clock stops; the waited working time is added back to the targets when it leaves Pending.</li>
+<li>A catalog item's fulfilment promise is used for the requests raised from it.</li>
+</ul>
+<p>Warnings before a breach come from an automation: installs include the time rule <em>Warn assignee at 80% of resolution SLA</em>, which sends the <span class="ui">80% of SLA</span> email template. Edit or switch it off under <a href="#rules">Automations</a>.</p>
+
+<h2 id="hours">Business hours<a class="anchor" href="#hours" aria-label="Link to this section">#</a></h2>
+<p>Calendars for the SLA clock. Each has a timezone, days (for example <code>Mon-Fri</code>), hours, a holiday label and <strong>holiday dates</strong> (<code>YYYY-MM-DD</code>, comma or line separated; these are the days the clock skips, the label is only a description). Each <a href="#groups">group</a> picks its calendar.</p>
+<p>The same tab holds two site-wide settings:</p>
+<ul>
+<li><strong>Display timezone</strong>: dates and times across the workspace and portal. Storage stays UTC.</li>
+<li><strong>Default language</strong> (English or French): used when a visitor's browser language isn't available and they haven't picked one. Notification emails use it too.</li>
+</ul>
+
+<h2 id="rules">Automations<a class="anchor" href="#rules" aria-label="Link to this section">#</a></h2>
+<p>A rule has a name, a trigger, conditions and actions:</p>
+<ul>
+<li><strong>Runs when</strong>: <span class="ui">Ticket is created</span>, <span class="ui">Ticket is updated</span> or <span class="ui">Time is reached</span>.</li>
+<li><strong>Conditions</strong> (all must match; none = every ticket) on Subject, Description, Category, Priority, Status, Type, Source, Group, Tags, Requester email, Hours since created, Hours since last update, Hours since resolved, or % of SLA used. Comparisons: contains, does not contain, is, is not, starts with; number fields pair with ≥.</li>
+<li><strong>Actions</strong>: Set status, Set priority, Move to team, Assign to agent, Add tag, Escalate, Add private note, Email requester, Email assignee, Send email template, Call a webhook. Message bodies accept placeholders such as <code>{{ticket.id}}</code>, <code>{{requester.first}}</code> and <code>{{ticket.url}}</code>.</li>
+</ul>
+<p>“Time is reached” rules run from the scheduler (<code>php spark tickets:cron</code>, every 5–15 minutes) or from <span class="ui">Run now</span>, and fire <strong>once per ticket</strong>. Typical uses: close tickets some hours after they were resolved, nudge requesters on tickets Pending for 72 hours, escalate on % of SLA used. A time rule also sends the <code>ticket.time_reached</code> webhook (and <code>ticket.sla_warning</code> when it tests % of SLA used).</p>
+<p>The <strong>Automation log</strong> below the rules lists every routing decision and rule execution, searchable by ticket code, rule or action and filterable to routing or rules only. Rule runs also appear on the ticket's timeline as plain sentences, including when an email could not be sent.</p>
+
+<!-- ============================================================ Ticket setup -->
+<h2 id="categories">Categories<a class="anchor" href="#categories" aria-label="Link to this section">#</a></h2>
+<p>Add, rename, reorder (move up/down), deactivate and delete ticket categories, and choose the default used when a ticket arrives without one.</p>
+<ul>
+<li>Names may use letters, numbers, spaces and <code>&amp; / . , ( ) + -</code>. New ones go to the end of the list.</li>
+<li><strong>Renaming</strong> updates existing tickets, ticket templates, routing rules and automation conditions.</li>
+<li>A <strong>deactivated</strong> category stays on its tickets and in the filters, but new tickets can't use it. At least one must stay active.</li>
+<li>Only a category no ticket uses can be deleted.</li>
+</ul>
+<p><strong>Types and statuses are fixed.</strong> The types (Incident, Service request) drive the INC/SR ticket codes, the catalog and approvals; the statuses (New, Open, Pending, Resolved, Closed) drive the SLA clock, reopen rules and automations.</p>
+
+<h2 id="templates">Ticket templates<a class="anchor" href="#templates" aria-label="Link to this section">#</a></h2>
+<p>A template pre-fills a new ticket: subject, type, priority, category, group (or automatic routing), assignee, description, and a <strong>task list</strong> (one task per line). Agents pick one with <span class="ui">Start from template</span> at the top of the New ticket form; supervisors can also save any ticket as a template from its page.</p>
+<h3 id="recurring">Recurring tickets<a class="anchor" href="#recurring" aria-label="Link to this section">#</a></h3>
+<p>A schedule raises a ticket from a template on a cadence: every N days, weeks or months, at a time, on a weekday (weekly) or a day of the month (monthly, clamped to short months), in a chosen timezone so 09:00 stays 09:00 across daylight-saving changes. Pick who it is raised on behalf of. Schedules can be switched off; editing one recomputes the next run from now. Removing a template removes its schedules. They need <code>php spark tickets:cron</code>.</p>
+
+<h2 id="fields">Ticket fields<a class="anchor" href="#fields" aria-label="Link to this section">#</a></h2>
+<p>Custom fields shown on the ticket forms. Each has a label, a type (<span class="ui">Text</span>, <span class="ui">Paragraph</span>, <span class="ui">Dropdown</span>, <span class="ui">Checkbox</span>, <span class="ui">Date</span> or <span class="ui">Lookup</span>), required or optional, and whether it is <strong>shown to agents</strong> and/or <strong>shown in the portal</strong>. Dropdown and Lookup fields take comma-separated options. Agents edit the values in the ticket sidebar.</p>
+
+<h2 id="canned">Canned responses<a class="anchor" href="#canned" aria-label="Link to this section">#</a></h2>
+<p>Ready-made replies agents insert from the reply box. Each has a title, a body (Markdown is fine), an optional <code>/shortcut</code>, and a scope: <strong>Everyone</strong> or <strong>One group</strong>. Personal responses that agents save from the reply box are listed here for reference.</p>
+<p>Placeholders filled in on insert: <code>{{requester_first_name}}</code>, <code>{{requester_name}}</code>, <code>{{agent_name}}</code>, <code>{{ticket_code}}</code>, <code>{{ticket_subject}}</code>.</p>
+
+<!-- ============================================================ Email -->
+<h2 id="email-templates">Email templates<a class="anchor" href="#email-templates" aria-label="Link to this section">#</a></h2>
+<p>The notification emails, each with a subject and a body, a recipient (requester, agent or group) and a trigger: <span class="ui">Ticket created</span>, <span class="ui">Public reply sent</span>, <span class="ui">Status → Resolved</span>, <span class="ui">Ticket assigned</span> and <span class="ui">80% of SLA</span>. The page warns when sending is off.</p>
+<p>Placeholders include <code>{{ticket.id}}</code>, <code>{{ticket.subject}}</code>, <code>{{ticket.status}}</code>, <code>{{ticket.priority}}</code>, <code>{{ticket.due}}</code>, <code>{{ticket.url}}</code> (portal link), <code>{{ticket.agent_url}}</code> (workspace link), <code>{{requester.name}}</code>, <code>{{requester.first}}</code>, <code>{{agent.name}}</code>, <code>{{agent.first}}</code>, <code>{{service.name}}</code> and <code>{{message}}</code>; the resolution email can carry <code>{{rate_links}}</code> (five one-tap rating links) or <code>{{rate_url}}</code>. The edit dialog lists the placeholders. Templates can also be sent by an automation's <span class="ui">Send email template</span> action.</p>
+<p>Each person chooses which events reach them by email or in the app, and can switch to a daily digest; see <a href="agent.html#account">Your account</a>.</p>
+
+<h2 id="email-settings">Email settings<a class="anchor" href="#email-settings" aria-label="Link to this section">#</a></h2>
+<p>One tab for mail in both directions. When outgoing mail is off or fails, it is logged to <code>writable/logs</code> and never blocks ticket work.</p>
+
+<h3 id="smtp">Outgoing email: SMTP<a class="anchor" href="#smtp" aria-label="Link to this section">#</a></h3>
+<p>Turn on <span class="ui">Send notification emails</span> and choose <span class="ui">Send through → SMTP server</span>: host, port, encryption, username, password, from address and from name. Saving refuses an invalid From address. <span class="ui">Send test</span> delivers to your own address using the saved settings.</p>
+
+<h3 id="graph-send">Outgoing email: Microsoft 365 (Graph API)<a class="anchor" href="#graph-send" aria-label="Link to this section">#</a></h3>
+<p>Choose <span class="ui">Send through → Microsoft 365 (Graph API)</span> to send without an SMTP password, using the app registration from <a href="#sso">Single sign-on</a>:</p>
+<ol class="steps">
+<li>In the app registration, <span class="ui">API permissions</span> → add the <strong>Application</strong> permission <code>Mail.Send</code> → Grant admin consent.</li>
+<li>Set the From address to a real mailbox in your tenant (a user or shared mailbox, not an alias or group).</li>
+<li>Strongly recommended: <code>Mail.Send</code> lets the app send as any mailbox, so limit it to the service mailbox with an Exchange application access policy (or RBAC for Applications).</li>
+</ol>
+<p>Sent mail isn't saved to Sent Items, and HTML messages go out without a plain-text part. The SMTP fields are kept in case you switch back. A failed test shows Microsoft's error message.</p>
+
+<h3 id="graph-inbox">Incoming: Microsoft 365 mailbox<a class="anchor" href="#graph-inbox" aria-label="Link to this section">#</a></h3>
+<p>Polls a shared mailbox and turns unread mail into tickets. It uses the Single sign-on app registration with the <strong>Application</strong> permission <code>Mail.ReadWrite</code>; restrict the app to this mailbox with an Exchange application access policy. Polling runs with <code>tickets:cron</code>, and processed mail is marked read. <span class="ui">Fetch now</span> polls once and reports what happened.</p>
+
+<h3 id="imap">Incoming: IMAP mailbox<a class="anchor" href="#imap" aria-label="Link to this section">#</a></h3>
+<p>Works with any IMAP server: Gmail, Fastmail, Dovecot and so on. Set the server, port, encryption (SSL/TLS, STARTTLS, or none for a server on the same machine), username, password (an app password, where the provider has them) and folder (default <code>INBOX</code>). Save first, then <span class="ui">Test connection</span>; <span class="ui">Fetch mail</span> polls once.</p>
+<ul>
+<li>Unread mail in the folder becomes tickets, or replies when the subject has an INC-/SR- code or the mail answers one of TicketHub's. Processed mail is marked read and stays in the mailbox; nothing is deleted.</li>
+<li>Connections check the server's certificate. Messages over 25 MB are left unread.</li>
+<li>Gmail: <code>imap.gmail.com</code>, port 993, an app password, trusted server <code>mx.google.com</code>.</li>
+<li>Microsoft 365 no longer accepts passwords over IMAP: use the Microsoft 365 mailbox option instead.</li>
+</ul>
+<p><strong>Trusted mail server (for staff replies).</strong> Mail claiming to come from a staff address is filed only when the receiving server vouches for the sender (DMARC or aligned DKIM pass), and anyone can write an <code>Authentication-Results</code> header into mail they send. So TicketHub reads only the topmost such header stamped with the name you enter: the first word of that header in mail your mailbox receives (<code>mx.google.com</code> for Gmail). Left blank, mail from staff addresses is not filed; requesters are unaffected.</p>
+
+<h3 id="inbound-webhook">Incoming: inbound email webhook<a class="anchor" href="#inbound-webhook" aria-label="Link to this section">#</a></h3>
+<p><span class="ui">Accept email through the inbound webhook</span> lets something you run POST mail to <code>&lt;base&gt;/api/inbound-email</code> with the <code>X-Inbound-Secret</code> header shown on the page. It accepts TicketHub's own JSON format only; a mail provider's inbound parse (Mailgun routes, SendGrid Inbound Parse, Postmark) needs a small relay. The format is in the <a href="api.html#inbound-email">API guide</a>. <span class="ui">Save &amp; regenerate secret</span> issues a new secret.</p>
+
+<h3 id="mail-intake-rules">How incoming mail is handled<a class="anchor" href="#mail-intake-rules" aria-label="Link to this section">#</a></h3>
+<ul>
+<li><strong>Unknown senders</strong>: <span class="ui">Create a requester account</span> or <span class="ui">Drop the message (logged)</span>.</li>
+<li><strong>Reopen window (days)</strong>: a reply to a ticket resolved longer ago than this opens a new linked ticket instead of reopening it. The portal uses the same window.</li>
+<li>Replies are matched by the INC-/SR- code in the subject or by message id. The quoted conversation below a reply is cut off; forwards (<code>Fwd:</code>/<code>FW:</code> or a forwarded-message divider) are kept whole. Agents can start an emailed reply with <code>#note</code> to file it as a private note.</li>
+<li>When an email opens a ticket, the other people on its To and Cc lines become the ticket's <a href="agent.html#cc">Cc list</a> (up to 10), except the desk's own addresses, staff, the sender and invalid addresses. Auto-replies add no one.</li>
+<li>Auto-replies are recognised by <code>Auto-Submitted</code>, <code>Precedence</code> and <code>X-Auto-Response-Suppress</code>.</li>
+<li>An attachment that is too large, empty, unreadable or of a blocked type is not stored; the ticket gets a system note naming the file and why.</li>
+</ul>
+
+<!-- ============================================================ Platform & security -->
+<h2 id="branding">Branding<a class="anchor" href="#branding" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>Name and wording</strong>: service name, subtitle (or hide it), sign-in headline and tagline. Empty fields use the defaults, translated for each language; custom text is shown as typed in every language. Once renamed, footers read “Powered by TicketHub v…”.</li>
+<li><strong>Logo and favicon</strong>: PNG, JPEG or WebP up to 512 KB, re-encoded on upload. SVG is refused because it can carry script. The logo shows at 28–32 px high on the dark sidebar and on light headers, so a transparent background that reads on both works best. Without a favicon the logo is used.</li>
+<li><strong>Brand colour</strong>: buttons, links, the selected tab and focus rings, in both themes and in notification emails. A colour below 3:1 contrast on the page background is refused; button text switches between white and dark to stay readable, and dark mode uses a lighter shade automatically.</li>
+</ul>
+<p><span class="ui">Restore defaults</span> resets the wording, colour and mark and deletes uploaded images. Uploaded images live in <code>writable/uploads/branding</code>: include it in backups.</p>
+
+<h2 id="address">Address &amp; HTTPS<a class="anchor" href="#address" aria-label="Link to this section">#</a></h2>
+<p>A status page, not a settings form: it shows the configured address compared with how you reached the page, whether HTTPS is on (http redirected, HSTS, Secure cookies), whether a proxy is trusted, the certificate's issuer and days left, and the <strong>addresses to give other systems</strong> (the sign-in callback URLs). Problems come with a fix to copy, and <span class="ui">Check again</span> re-tests. With Docker's <code>internal</code> mode it offers <span class="ui">Download root certificate</span> and the steps to install it.</p>
+<p>The address itself is deliberately not editable here (a typo would leave no working page to fix it from). Change it with <code>TICKETHUB_DOMAIN</code> in the Docker <code>.env</code> or <code>php spark tickethub:url</code>; see <a href="install.html#https">HTTPS and the site address</a>.</p>
+
+<h2 id="sso">Single sign-on (Microsoft Entra ID)<a class="anchor" href="#sso" aria-label="Link to this section">#</a></h2>
+<p>Shows <span class="ui">Sign in with Microsoft</span> on the login page. The same app registration is used for Microsoft 365 mail.</p>
+<ol class="steps">
+<li>Azure Portal → Entra ID → App registrations → New registration.</li>
+<li>Add a <strong>Web</strong> redirect URI: <code>&lt;base&gt;/auth/azure/callback</code>.</li>
+<li>Certificates &amp; secrets → new client secret → paste its <strong>Value</strong>.</li>
+<li>Paste the <strong>Directory (tenant) ID</strong> (a GUID from Entra → Overview) and the <strong>Application (client) ID</strong>. Multi-tenant <code>common</code>/<code>organizations</code> are refused, because they would let any outside tenant claim your users' email addresses.</li>
+<li>Optional role mapping: Token configuration → Add groups claim → Security groups (emitted as Group ID in the ID token), then paste the object ids of your <strong>Agent group</strong> and <strong>Administrator group</strong>.</li>
+</ol>
+<ul>
+<li><span class="ui">Create an account on first sign-in</span>: new people join as Requesters unless a group matches. Off: only existing accounts can sign in.</li>
+<li>With either group set, everyone else becomes a Requester on their next Microsoft sign-in. Supervisors and the last Administrator are never demoted.</li>
+<li>Matching is by email; deactivated accounts stay blocked. A local Administrator is never linked to an SSO identity with the same email: it stays the break-glass account and signs in with its password.</li>
+</ul>
+
+<h2 id="identity">Identity &amp; 2FA<a class="anchor" href="#identity" aria-label="Link to this section">#</a></h2>
+<p>Sign-in policy, two-factor authentication, and the other identity providers.</p>
+
+<h3 id="require-sso">Require single sign-on<a class="anchor" href="#require-sso" aria-label="Link to this section">#</a></h3>
+<p>Who must sign in through SSO or the directory: <span class="ui">Optional</span>, <span class="ui">Required for Agents and Supervisors</span>, or <span class="ui">Required for everyone, including requesters</span>. For accounts in scope a correct local password stops working; they use a button on the login page or the directory. <strong>Administrators are always exempt</strong>, so a broken identity provider can never lock every admin out. If no SSO method is enabled yet, the page warns that people in scope won't be able to sign in.</p>
+
+<h3 id="mfa">Two-factor authentication<a class="anchor" href="#mfa" aria-label="Link to this section">#</a></h3>
+<p>Policy: <span class="ui">Optional — anyone may enrol</span> or <span class="ui">Required for Agents, Supervisors and Administrators</span>. People in scope without 2FA are held on <span class="ui">Account → Security</span> until they enrol. Codes are TOTP (6 digits, 30-second step, ±30 s of clock drift); each enrolment issues 10 one-time recovery codes. The <strong>Enrolled accounts</strong> list has <span class="ui">Reset 2FA</span> for someone who lost their phone and their recovery codes; they then sign in with their password alone until they enrol again.</p>
+
+<h3 id="oidc">OpenID Connect (Google, Okta, Keycloak…)<a class="anchor" href="#oidc" aria-label="Link to this section">#</a></h3>
+<ol class="steps">
+<li>Create a Web OAuth client at the provider (Google: Cloud Console → APIs &amp; Services → Credentials) with the redirect URI <code>&lt;base&gt;/auth/oidc/callback</code>.</li>
+<li>Click the <span class="ui">Google Workspace</span> preset (issuer <code>https://accounts.google.com</code>) or enter any issuer URL with a discovery document. <span class="ui">Test discovery</span> checks it.</li>
+<li>Paste the client ID and secret; adjust the scopes and the button label if needed.</li>
+<li>Set <strong>Allowed email domains</strong>. With Google as the issuer and no domain, any Google account in the world could create a portal account.</li>
+</ol>
+<p>Existing accounts are matched by email (only when the provider confirms the email) and bound to the provider's subject on first sign-in, so a later email change at the provider still finds the same account. <span class="ui">Create an account on first sign-in</span> creates new people as Requesters; off, only existing accounts can use OIDC. Optional role mapping takes a claim and value for Agent and Administrator (for example <code>groups</code> contains <code>it-admins</code>), with the same never-demote rules as Entra. Sign-in uses the authorization code flow with PKCE, and ID tokens are verified against the provider's keys.</p>
+
+<h3 id="saml">SAML 2.0<a class="anchor" href="#saml" aria-label="Link to this section">#</a></h3>
+<p>Requires the <code>onelogin/php-saml</code> package (<code>composer install</code>; already in the Docker image). Without it the section says so and disables itself.</p>
+<ol class="steps">
+<li>Give the identity provider TicketHub's metadata at <code>&lt;base&gt;/auth/saml/metadata</code>, or its ACS (Reply) URL and entity ID by hand.</li>
+<li>Paste the provider's metadata URL and click <span class="ui">Fetch &amp; fill in</span> (fetched over HTTPS with certificate validation), or fill in the entity ID, SSO URL and signing certificate yourself.</li>
+<li>Send the email in the NameID (format emailAddress), or map an <strong>email attribute</strong>; optionally map a name attribute.</li>
+</ol>
+<p>Every assertion must be signed; an unsigned or tampered response is always rejected, and only the certificate saved here is trusted. Allowed email domains, account creation on first sign-in and role mapping from attributes work as for OIDC. <span class="ui">Allow sign-in started from the identity provider's app dashboard</span> is off by default (unsolicited responses are refused); turn it on only if people launch TicketHub from an IdP tile.</p>
+
+<h3 id="ldap">LDAP / Active Directory<a class="anchor" href="#ldap" aria-label="Link to this section">#</a></h3>
+<p>Requires the <code>php-ldap</code> extension (the form is disabled without it). With <span class="ui">Check the directory when someone signs in with a password</span> on, unknown emails and directory-linked accounts are verified against the directory; local accounts keep their local password.</p>
+<ul>
+<li>Host, port, encryption, a read-only service account (bind DN or UPN; blank for anonymous bind), base DN and user filter. <code>{login}</code> in the filter is what the person typed; the default matches <code>mail</code>, <code>sAMAccountName</code> or <code>uid</code>. <span class="ui">Test connection</span> checks it.</li>
+<li>Attributes copied to the profile: email, name, job title, phone and department (you choose the attribute names).</li>
+<li>Optional role mapping from direct <code>memberOf</code> membership: an Agent group DN and an Administrator group DN.</li>
+<li><span class="ui">Create a TicketHub account on first directory sign-in</span>; otherwise only invited people can sign in.</li>
+</ul>
+<p>People are bound with their own password each time; TicketHub never stores it, and 2FA still applies afterwards. When an existing local account first signs in through the directory, its old local password is removed.</p>
+
+<h2 id="integrations">Integrations<a class="anchor" href="#integrations" aria-label="Link to this section">#</a></h2>
+<h3 id="api-tokens">API tokens<a class="anchor" href="#api-tokens" aria-label="Link to this section">#</a></h3>
+<p><span class="ui">Create token</span> with a name, the person it <strong>acts as</strong> (an agent, supervisor or administrator; among administrators only yourself) and an optional expiry in days. The token is shown once; copy it then, as it is stored hashed. A call sees exactly what that person would see, and the audit log names them. The list shows when each token was created, last used and when it expires; <span class="ui">Revoke</span> stops it immediately. Limit: 120 requests per minute per token. See the <a href="api.html">API guide</a>.</p>
+<h3 id="pdq">PDQ Connect<a class="anchor" href="#pdq" aria-label="Link to this section">#</a></h3>
+<p>Pulls the PDQ Connect device inventory into <a href="agent.html#assets">Assets</a>. Paste an API key (PDQ Connect → Settings → API keys), leave the API base URL at its default, and optionally tick <span class="ui">Auto-sync hourly</span> (runs inside <code>tickets:cron</code>). <span class="ui">Test</span> checks the key; <span class="ui">Sync now</span> pulls every device. Devices are matched to existing assets by previous sync id, then serial number, then hostname. Nothing is deleted, and assignments and sites you set by hand are kept. New devices arrive tagged with a PDQ badge.</p>
+
+<h2 id="webhooks">Webhooks<a class="anchor" href="#webhooks" aria-label="Link to this section">#</a></h2>
+<p>Pushes ticket events to Slack, Teams, a SIEM or your own service. A webhook has a name, a URL, an event list (or all events) and a signing secret, shown once after saving; <span class="ui">Rotate the signing secret</span> issues a new one. Each endpoint shows when it last delivered and whether it is failing; <span class="ui">Send test</span> sends a sample.</p>
+<p>Deliveries are JSON with a 5-second timeout. Failures retry after 1m, 5m, 30m, 2h and 12h via <code>php spark tickethub:webhooks</code>, and an endpoint that fails 20 times in a row is switched off. <strong>Recent deliveries</strong> shows each attempt with <span class="ui">Retry</span>. The payload and signature are described in the <a href="api.html#webhooks">API guide</a>.</p>
+<p><strong>Allow integrations to reach private networks</strong> is off by default: webhooks, automation webhooks and PDQ may only call public internet addresses. Turn it on only if a target lives on your internal network. Loopback and cloud-metadata addresses stay blocked either way.</p>
+
+<h2 id="audit">Audit log<a class="anchor" href="#audit" aria-label="Link to this section">#</a></h2>
+<p>The latest 100 events: sign-ins, admin changes and rule runs, with when, who, the action and details. Older rows are kept until <a href="#data">Data retention</a> purges them.</p>
+
+<h2 id="data">Data retention<a class="anchor" href="#data" aria-label="Link to this section">#</a></h2>
+<p>How long to keep things (0 keeps them forever):</p>
+<ul>
+<li><strong>Closed tickets</strong>: closed tickets not touched for this many days are deleted with their messages, tasks, time, links, watchers, approvals, custom values, notifications and automation history. Tick <span class="ui">Also delete their attachment files</span> to remove the files too.</li>
+<li><strong>Audit log</strong>, <strong>Webhook deliveries</strong> and <strong>Read notifications</strong> (unread ones stay).</li>
+<li><strong>Application logs</strong>: daily files in <code>writable/logs</code> (default 30 days). <code>cron.log</code> starts afresh after 5 MB.</li>
+</ul>
+<p>A preview shows what the next run would purge, with the same numbers as <code>php spark tickethub:retention --dry-run</code>. The command applies the policy; schedule it daily. Upload files no ticket references for 7 days are always swept. The tab also points to the per-person <a href="#people">export and anonymize</a> actions.</p>
+<nav class="pager" aria-label="Previous and next page"><a href="install.html"><span>Previous</span>Install & operate</a><a href="agent.html" style="text-align:right"><span>Next</span>Agent guide</a></nav>
+<footer class="foot">TicketHub is open source under the MIT license · <a href="https://github.com/iamtherealtim/tickethub">github.com/iamtherealtim/tickethub</a> · Found a mistake in this guide? <a href="https://github.com/iamtherealtim/tickethub/issues">Open an issue</a>.</footer>
+</article>
+</main>
+</div>
+</body>
+</html>

@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>API & webhooks · TicketHub guide</title>
+<meta name="description" content="API tokens, endpoints, the OpenAPI docs the app serves, outbound webhooks and the inbound email webhook.">
+<link rel="stylesheet" href="assets/guide.css">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<script>document.documentElement.classList.add('js')</script>
+<script src="assets/guide.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header class="top">
+<a class="brand" href="index.html"><span class="mark" aria-hidden="true">TH</span>TicketHub <small>guide</small></a>
+<button class="menu-btn" type="button" aria-controls="sidebar" aria-expanded="false">Menu</button>
+<nav class="top-links" aria-label="Project">
+<a href="install.html">Install</a>
+<a href="https://github.com/iamtherealtim/tickethub">GitHub</a>
+<a href="https://github.com/iamtherealtim/tickethub/blob/main/CHANGELOG.md">Changelog</a>
+</nav>
+</header>
+<div class="layout">
+<nav class="side" id="sidebar" aria-label="Guide">
+<label class="search-label" for="guide-search">Search the guide</label>
+<input type="search" id="guide-search" placeholder="e.g. IMAP, SLA, 2FA" autocomplete="off">
+<p class="hit-none">No sections match.</p>
+<details>
+<summary><a href="index.html">Overview</a></summary>
+<ul>
+<li data-k="administrator supervisor agent requester permissions"><a href="index.html#roles">Roles: who sees what</a></li>
+<li data-k="screenshots"><a href="index.html#tour">A quick tour</a></li>
+<li data-k="french français locale translation dark mode theme"><a href="index.html#languages">Languages and appearance</a></li>
+<li><a href="index.html#conventions">How to read this guide</a></li>
+</ul>
+</details>
+<details>
+<summary><a href="install.html">Install & operate</a></summary>
+<ul>
+<li data-k="php version mysql mariadb browser extensions"><a href="install.html#requirements">Requirements</a></li>
+<li data-k="compose dockge portainer truenas quick start"><a href="install.html#docker">Docker Compose</a></li>
+<li class="lvl3"><a href="install.html#docker-services">What runs, and where data lives</a></li>
+<li class="lvl3" data-k="environment variables TICKETHUB_VERSION ENCRYPTION_KEY CRON_DAILY_AT"><a href="install.html#docker-env">The Docker .env</a></li>
+<li data-k="certificate tls caddy lets encrypt ssl TICKETHUB_TLS"><a href="install.html#https">HTTPS and the site address</a></li>
+<li class="lvl3"><a href="install.html#tls-modes">Docker: pick a certificate mode</a></li>
+<li class="lvl3"><a href="install.html#ports">Ports 80 and 443 already taken</a></li>
+<li class="lvl3" data-k="nginx apache certbot reverse proxy trust-proxy tickethub:url"><a href="install.html#https-manual">Manual install: address and HTTPS</a></li>
+<li data-k="git clone composer key:generate migrate setup"><a href="install.html#manual">Manual install</a></li>
+<li class="lvl3" data-k="production env encryption writable permissions"><a href="install.html#checklist">Production checklist</a></li>
+<li class="lvl3" data-k="seed seeder TicketHubSeeder php spark serve"><a href="install.html#demo">Demo data</a></li>
+<li data-k="getting started after install"><a href="install.html#first-steps">First steps after installing</a></li>
+<li data-k="crontab scheduler task scheduler tickets:cron digest retention webhooks"><a href="install.html#cron">Scheduled jobs</a></li>
+<li data-k="update upgrade migrate pull release"><a href="install.html#upgrading">Upgrading</a></li>
+<li class="lvl3"><a href="install.html#upgrade-docker">With Docker</a></li>
+<li class="lvl3"><a href="install.html#upgrade-manual">Manual install</a></li>
+<li data-k="backup restore encryption key mysqldump volume"><a href="install.html#backups">Backups and restore</a></li>
+<li class="lvl3"><a href="install.html#backup-manual">Manual install</a></li>
+<li class="lvl3"><a href="install.html#backup-docker">Docker</a></li>
+<li class="lvl3"><a href="install.html#restore">Restoring</a></li>
+</ul>
+</details>
+<details>
+<summary><a href="admin.html">Administrator guide</a></summary>
+<ul>
+<li data-k="invite staff role supervisor administrator deactivate"><a href="admin.html#agents">Agents &amp; roles</a></li>
+<li data-k="requesters add person export anonymize gdpr"><a href="admin.html#people">People</a></li>
+<li data-k="csv bulk upload people template"><a href="admin.html#import">Import people</a></li>
+<li data-k="organizations company domain sharing"><a href="admin.html#orgs">Organizations</a></li>
+<li data-k="teams queue default team unstaffed"><a href="admin.html#groups">Groups</a></li>
+<li data-k="routing rules default team fallback balance assign"><a href="admin.html#routing">Routing</a></li>
+<li data-k="service level agreement first response resolution priority clock"><a href="admin.html#sla">SLA policies</a></li>
+<li data-k="business hours calendar holidays timezone default language"><a href="admin.html#hours">Business hours</a></li>
+<li data-k="automations auto-close nudge escalate time based rules placeholders log run now"><a href="admin.html#rules">Automations</a></li>
+<li data-k="category rename reorder deactivate default types statuses"><a href="admin.html#categories">Categories</a></li>
+<li data-k="ticket templates recurring scheduled tickets tasks onboarding"><a href="admin.html#templates">Ticket templates</a></li>
+<li class="lvl3" data-k="schedule cron daily weekly monthly"><a href="admin.html#recurring">Recurring tickets</a></li>
+<li data-k="custom fields dropdown checkbox date lookup portal form"><a href="admin.html#fields">Ticket fields</a></li>
+<li data-k="canned responses macros shortcut placeholders"><a href="admin.html#canned">Canned responses</a></li>
+<li data-k="notification emails placeholders subject body"><a href="admin.html#email-templates">Email templates</a></li>
+<li data-k="smtp outgoing mail graph microsoft 365 imap gmail inbound webhook mailbox reopen window unknown senders"><a href="admin.html#email-settings">Email settings</a></li>
+<li class="lvl3" data-k="smtp send test from address"><a href="admin.html#smtp">Outgoing email: SMTP</a></li>
+<li class="lvl3" data-k="microsoft 365 graph mail.send application access policy"><a href="admin.html#graph-send">Outgoing email: Microsoft 365 (Graph API)</a></li>
+<li class="lvl3" data-k="microsoft 365 mailbox mail.readwrite poll shared mailbox"><a href="admin.html#graph-inbox">Incoming: Microsoft 365 mailbox</a></li>
+<li class="lvl3" data-k="imap gmail fastmail dovecot app password trusted mail server authentication-results"><a href="admin.html#imap">Incoming: IMAP mailbox</a></li>
+<li class="lvl3" data-k="inbound email webhook secret relay mailgun sendgrid postmark"><a href="admin.html#inbound-webhook">Incoming: inbound email webhook</a></li>
+<li class="lvl3" data-k="unknown senders reopen window threading cc auto-reply note"><a href="admin.html#mail-intake-rules">How incoming mail is handled</a></li>
+<li data-k="logo favicon colour color service name sign-in headline"><a href="admin.html#branding">Branding</a></li>
+<li data-k="site address https certificate root ca callback urls proxy"><a href="admin.html#address">Address &amp; HTTPS</a></li>
+<li data-k="microsoft entra id azure ad single sign-on groups claim tenant"><a href="admin.html#sso">Single sign-on (Microsoft Entra ID)</a></li>
+<li data-k="two-factor 2fa mfa totp require sso oidc google saml ldap active directory"><a href="admin.html#identity">Identity &amp; 2FA</a></li>
+<li class="lvl3" data-k="enforce sso"><a href="admin.html#require-sso">Require single sign-on</a></li>
+<li class="lvl3" data-k="authenticator recovery codes reset 2fa"><a href="admin.html#mfa">Two-factor authentication</a></li>
+<li class="lvl3" data-k="openid connect google workspace okta keycloak auth0 authentik jumpcloud"><a href="admin.html#oidc">OpenID Connect (Google, Okta, Keycloak…)</a></li>
+<li class="lvl3" data-k="saml 2.0 okta onelogin adfs pingfederate metadata acs entity id"><a href="admin.html#saml">SAML 2.0</a></li>
+<li class="lvl3" data-k="ldap active directory bind dn memberof user filter"><a href="admin.html#ldap">LDAP / Active Directory</a></li>
+<li data-k="api tokens pdq connect asset inventory sync"><a href="admin.html#integrations">Integrations</a></li>
+<li class="lvl3" data-k="bearer token create revoke expiry"><a href="admin.html#api-tokens">API tokens</a></li>
+<li class="lvl3" data-k="pdq connect devices assets sync api key"><a href="admin.html#pdq">PDQ Connect</a></li>
+<li data-k="outbound webhooks signing secret hmac events slack teams siem private networks"><a href="admin.html#webhooks">Webhooks</a></li>
+<li data-k="audit trail sign-ins admin changes"><a href="admin.html#audit">Audit log</a></li>
+<li data-k="data retention purge closed tickets logs gdpr"><a href="admin.html#data">Data retention</a></li>
+</ul>
+</details>
+<details>
+<summary><a href="agent.html">Agent guide</a></summary>
+<ul>
+<li data-k="sidebar navigation header search bell account menu past due"><a href="agent.html#workspace">Finding your way around</a></li>
+<li data-k="kpi breach horizon workload my queue claim announcements satisfaction csat"><a href="agent.html#dashboard">Dashboard</a></li>
+<li data-k="ticket list views filters sort bulk export csv compact"><a href="agent.html#queue">The ticket queue</a></li>
+<li class="lvl3"><a href="agent.html#views">Views</a></li>
+<li class="lvl3"><a href="agent.html#filters">Search, filters and sorting</a></li>
+<li class="lvl3" data-k="bulk actions merge delete assign"><a href="agent.html#bulk">Bulk actions and export</a></li>
+<li data-k="raise ticket on behalf phone walk-up template requester"><a href="agent.html#new-ticket">Raising a ticket</a></li>
+<li data-k="ticket page conversation sidebar details resolve reopen escalate merge delete"><a href="agent.html#ticket">The ticket page</a></li>
+<li class="lvl3" data-k="details properties requester history"><a href="agent.html#sidebar">The sidebar</a></li>
+<li data-k="reply private note markdown composer attach resolve on send ctrl enter"><a href="agent.html#replying">Replies and private notes</a></li>
+<li class="lvl3" data-k="presence someone else viewing replying collision held"><a href="agent.html#collision">When someone else is on the ticket</a></li>
+<li class="lvl3" data-k="reply by email note quoted"><a href="agent.html#email-replies">Replying by email</a></li>
+<li data-k="tasks watchers cc tags time logged linked tickets assets custom fields"><a href="agent.html#collaboration">Tasks, watchers, Cc, time and links</a></li>
+<li class="lvl3" data-k="merge duplicate"><a href="agent.html#merge">Merging</a></li>
+<li data-k="status new open pending resolved closed sla clock pause reopen"><a href="agent.html#statuses">Statuses and the SLA clock</a></li>
+<li data-k="approval approve reject service request catalog supervisor"><a href="agent.html#approvals">Approvals</a></li>
+<li data-k="problem root cause known error workaround link incidents"><a href="agent.html#problems">Problems</a></li>
+<li data-k="change request risk window backout plan approval cab scheduled"><a href="agent.html#changes">Changes</a></li>
+<li data-k="asset inventory laptop assign warranty pdq import csv"><a href="agent.html#assets">Assets</a></li>
+<li data-k="service catalog items form fields json approval fulfilment request on behalf"><a href="agent.html#catalog">Service catalog</a></li>
+<li data-k="knowledge base articles draft published votes helpful share"><a href="agent.html#kb">Knowledge</a></li>
+<li data-k="reports period custom range csv export sla attainment median first response reopen rate"><a href="agent.html#reports">Reports</a></li>
+<li data-k="command palette ctrl k keyboard shortcuts jump to search"><a href="agent.html#palette">Command palette and shortcuts</a></li>
+<li data-k="notifications bell digest preferences password security 2fa language appearance portal switch"><a href="agent.html#account">Your account and notifications</a></li>
+</ul>
+</details>
+<details>
+<summary><a href="portal.html">Requester guide</a></summary>
+<ul>
+<li data-k="login password forgot reset microsoft sso two-factor"><a href="portal.html#sign-in">Signing in</a></li>
+<li data-k="portal home search service notices popular answers"><a href="portal.html#home">The portal home</a></li>
+<li data-k="report a problem new ticket impact area attachments screenshot"><a href="portal.html#report">Reporting a problem</a></li>
+<li data-k="service catalog request equipment software access approval"><a href="portal.html#catalog">Requesting something from the catalog</a></li>
+<li data-k="my tickets track status open resolved organization"><a href="portal.html#my-tickets">Following your requests</a></li>
+<li data-k="reply add to request attach markdown formatting reopen"><a href="portal.html#replying">Replying and reopening</a></li>
+<li data-k="csat satisfaction rate feedback stars"><a href="portal.html#rating">Rating a resolved ticket</a></li>
+<li data-k="knowledge base articles answers search helpful"><a href="portal.html#kb">Finding answers in the knowledge base</a></li>
+<li data-k="organization sharing colleagues mine my organization"><a href="portal.html#organization">Your organization's tickets</a></li>
+<li data-k="language french français dark mode notifications security 2fa password"><a href="portal.html#settings">Language, appearance and account</a></li>
+</ul>
+</details>
+<details open>
+<summary><a href="api.html" aria-current="page">API & webhooks</a></summary>
+<ul>
+<li data-k="swagger openapi spec interactive"><a href="api.html#docs">Interactive docs</a></li>
+<li data-k="bearer token authentication scope rate limit"><a href="api.html#tokens">Tokens and scope</a></li>
+<li data-k="pagination errors status codes timestamps patch"><a href="api.html#conventions">Conventions</a></li>
+<li data-k="tickets users organizations kb articles assets changes problems me"><a href="api.html#endpoints">Endpoints</a></li>
+<li data-k="curl examples"><a href="api.html#examples">Examples</a></li>
+<li data-k="outbound webhooks hmac signature events retry"><a href="api.html#webhooks">Outbound webhooks</a></li>
+<li data-k="inbound email webhook json relay x-inbound-secret 415"><a href="api.html#inbound-email">Inbound email webhook</a></li>
+</ul>
+</details>
+<details>
+<summary><a href="faq.html">Troubleshooting & FAQ</a></summary>
+<ul>
+<li data-k="redirect loop too many redirects certificate not private caddy restarting"><a href="faq.html#https-problems">Address, HTTPS and sign-in</a></li>
+<li data-k="email not sending notifications smtp graph imap mailbox not polling"><a href="faq.html#mail-problems">Email</a></li>
+<li data-k="locked out 2fa lost phone recovery codes password paused"><a href="faq.html#account-problems">Accounts and sign-in</a></li>
+<li data-k="sla not set due date approval cannot resolve reply not sent"><a href="faq.html#ticket-problems">Tickets</a></li>
+<li data-k="questions multi-tenant languages mobile composer queue workers"><a href="faq.html#faq">Frequently asked questions</a></li>
+</ul>
+</details>
+</nav>
+<main id="content">
+<article class="doc">
+<h1>API &amp; webhooks</h1>
+<p class="lede">TicketHub has a bearer-token JSON API, interactive documentation served by the app itself, signed outbound webhooks, and an inbound webhook that turns mail into tickets.</p>
+
+<h2 id="docs">Interactive docs<a class="anchor" href="#docs" aria-label="Link to this section">#</a></h2>
+<p>Every installation serves its own API description, with no token needed to read it:</p>
+<ul>
+<li><code>&lt;base&gt;/api/docs</code>: Swagger UI, self-hosted (no CDN), where you can paste a token and try calls. The page does not keep your token in the browser's storage.</li>
+<li><code>&lt;base&gt;/api/openapi.json</code>: the OpenAPI 3 specification, for code generators and API clients.</li>
+</ul>
+<p>The same spec and more curl examples are in the repository: <a href="https://github.com/iamtherealtim/tickethub/blob/main/docs/api/README.md">docs/api/README.md</a>.</p>
+
+<h2 id="tokens">Tokens and scope<a class="anchor" href="#tokens" aria-label="Link to this section">#</a></h2>
+<p>An administrator creates tokens under <span class="ui">Admin → Integrations → API tokens</span>. Each token <strong>acts as one person</strong>, an agent, supervisor or administrator (an administrator can only create administrator tokens for themselves), and every call is scoped exactly as that person's screens are:</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Token acts as</th><th>Sees and may change</th></tr></thead>
+<tbody>
+<tr><td>Administrator</td><td>Everything; can create users and organizations, change roles, assign to any agent or team.</td></tr>
+<tr><td>Supervisor / Agent</td><td>Their own team's queue plus tickets assigned to them; can assign only within their team. Supervisors can approve and reject changes.</td></tr>
+</tbody>
+</table></div>
+<p>Tokens are shown once and stored hashed, can expire after a number of days, and can be revoked at any time. The audit log names the person a token acts as. The limit is <strong>120 requests per minute per token</strong>; beyond it you get <code>429</code> with a <code>Retry-After</code> header. API calls never receive a session cookie.</p>
+<pre><code>Authorization: Bearer &lt;token&gt;
+Content-Type: application/json</code></pre>
+
+<h2 id="conventions">Conventions<a class="anchor" href="#conventions" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Lists return <code>{"data": [...], "page": 1, "per_page": 25, "total": 123}</code>. Use <code>?page=</code> and <code>?per_page=</code> (at most 100).</li>
+<li>Errors return <code>{"error": "reason"}</code> with <code>400</code> (bad JSON), <code>401</code> (token), <code>403</code> (not allowed for this token), <code>404</code> (missing or out of scope; the API never confirms that an out-of-scope ticket exists), <code>422</code> (validation, with the allowed values), or <code>429</code> (rate limit).</li>
+<li>Timestamps are <code>YYYY-MM-DD HH:MM:SS</code> in UTC.</li>
+<li><code>PATCH</code> bodies are partial: send only the fields to change.</li>
+</ul>
+
+<h2 id="endpoints">Endpoints<a class="anchor" href="#endpoints" aria-label="Link to this section">#</a></h2>
+<p>All under <code>&lt;base&gt;/api</code>.</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Resource</th><th>Endpoints</th></tr></thead>
+<tbody>
+<tr><td>Me</td><td><code>GET /me</code></td></tr>
+<tr><td>Tickets</td><td><code>GET /tickets</code>, <code>POST /tickets</code>, <code>GET /tickets/{code}</code>, <code>PATCH /tickets/{code}</code>, <code>GET /tickets/{code}/messages</code>, <code>POST /tickets/{code}/reply</code></td></tr>
+<tr><td>Users</td><td><code>GET /users?q=&amp;role=&amp;org=</code>, <code>GET /users/{id}</code>, <code>POST /users</code> (admin; creates a requester), <code>PATCH /users/{id}</code></td></tr>
+<tr><td>Organizations</td><td><code>GET /organizations</code>, <code>GET /organizations/{id}</code>, <code>POST /organizations</code> (admin), <code>PATCH /organizations/{id}</code> (admin)</td></tr>
+<tr><td>Knowledge base</td><td><code>GET /kb/articles</code>, <code>GET /kb/articles/{id}</code>, <code>POST /kb/articles</code>, <code>PATCH /kb/articles/{id}</code></td></tr>
+<tr><td>Assets</td><td><code>GET /assets</code>, <code>GET /assets/{id}</code>, <code>POST /assets</code>, <code>PATCH /assets/{id}</code></td></tr>
+<tr><td>Changes</td><td><code>GET /changes</code>, <code>GET /changes/{id}</code>, <code>POST /changes</code>, <code>POST /changes/{id}/approve</code>, <code>POST /changes/{id}/reject</code></td></tr>
+<tr><td>Problems</td><td><code>GET /problems</code>, <code>GET /problems/{id}</code>, <code>POST /problems</code></td></tr>
+</tbody>
+</table></div>
+<p>Tickets created through the API get the source <code>API</code>, and routing rules, SLA targets, notifications and automations apply exactly as in the interface. Tickets carry a <code>cc</code> list, which agent tokens can set on <code>POST</code> and <code>PATCH</code>. A reply from an agent counts as the first response.</p>
+
+<h2 id="examples">Examples<a class="anchor" href="#examples" aria-label="Link to this section">#</a></h2>
+<pre><code># Who am I?
+curl -s https://desk.example.com/api/me -H "Authorization: Bearer $TOKEN"
+
+# Open tickets, filtered
+curl -s "https://desk.example.com/api/tickets?status=Open&amp;open=1&amp;page=1&amp;per_page=25" \
+  -H "Authorization: Bearer $TOKEN"
+
+# Raise a ticket for someone
+curl -s https://desk.example.com/api/tickets \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"subject":"VPN drops every 10 minutes","body":"Started after the client update.","requester_id":42,"priority":"High","category":"Network"}'
+
+# Assign, re-prioritise and tag in one call
+curl -s -X PATCH https://desk.example.com/api/tickets/INC-2107 \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"agent_id":3,"priority":"Urgent","tags":["vpn"]}'
+
+# Reply (or "kind":"note" for a private note)
+curl -s -X POST https://desk.example.com/api/tickets/INC-2107/reply \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"body":"Fixed by rolling the client back.","kind":"reply"}'</code></pre>
+
+<h2 id="webhooks">Outbound webhooks<a class="anchor" href="#webhooks" aria-label="Link to this section">#</a></h2>
+<p>Configured under <a href="admin.html#webhooks">Admin → Webhooks</a>. TicketHub POSTs JSON to your URL with a 5-second timeout:</p>
+<pre><code>POST &lt;your url&gt;
+Content-Type: application/json
+X-TicketHub-Event: ticket.updated
+X-TicketHub-Delivery: 1234
+X-TicketHub-Signature: sha256=&lt;hex HMAC-SHA256 of the raw body, keyed with the endpoint secret&gt;
+
+{"event": "ticket.updated", "occurred_at": "…", "data": {"ticket": {"code": "INC-2107", "status": "Open", …}}}</code></pre>
+<p>Verify the signature before trusting a payload, for example in PHP: <code>hash_equals($header, 'sha256=' . hash_hmac('sha256', $rawBody, $secret))</code>. Use <code>X-TicketHub-Delivery</code> to de-duplicate retries. Answer with any 2xx within 5 seconds; anything else is retried after 1 min, 5 min, 30 min, 2 h and 12 h, and an endpoint that fails 20 times in a row is disabled (re-enable it from Admin).</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Event</th><th>When</th></tr></thead>
+<tbody>
+<tr><td><code>ticket.created</code></td><td>A ticket is created (workspace, portal, email, catalog or API)</td></tr>
+<tr><td><code>ticket.updated</code></td><td>Any change, reply or note</td></tr>
+<tr><td><code>ticket.assigned</code></td><td>The assignee changed</td></tr>
+<tr><td><code>ticket.replied</code></td><td>A public reply was posted</td></tr>
+<tr><td><code>ticket.resolved</code></td><td>Status became Resolved</td></tr>
+<tr><td><code>ticket.closed</code></td><td>Status became Closed</td></tr>
+<tr><td><code>ticket.escalated</code></td><td>The ticket was escalated</td></tr>
+<tr><td><code>ticket.approved</code>, <code>ticket.rejected</code></td><td>A service-request approval was decided</td></tr>
+<tr><td><code>ticket.sla_warning</code></td><td>A time rule testing “% of SLA used” fired</td></tr>
+<tr><td><code>ticket.time_reached</code></td><td>Any time-based automation fired</td></tr>
+<tr><td><code>webhook.test</code></td><td><span class="ui">Send test</span> in Admin</td></tr>
+</tbody>
+</table></div>
+<p>Automations can also call a URL directly with the <span class="ui">Call a webhook</span> action. By default webhooks may only reach public internet addresses; see <a href="admin.html#webhooks">Allow integrations to reach private networks</a>.</p>
+
+<h2 id="inbound-email">Inbound email webhook<a class="anchor" href="#inbound-email" aria-label="Link to this section">#</a></h2>
+<p>Turn it on under <span class="ui">Admin → Email settings → Inbound email → tickets</span>, then POST TicketHub's own JSON format to <code>&lt;base&gt;/api/inbound-email</code> with the <code>X-Inbound-Secret</code> header shown there and <code>Content-Type: application/json</code>:</p>
+<pre><code>{
+  "from": "Name &lt;user@example.com&gt;",
+  "subject": "Printer jammed",
+  "text": "Plain-text body",
+  "from_name": "optional",
+  "message_id": "&lt;optional@id&gt;",
+  "in_reply_to": "&lt;optional@id&gt;",
+  "references": "&lt;optional@id&gt; &lt;...&gt;",
+  "to": ["desk@example.com", "Name &lt;colleague@example.com&gt;"],
+  "cc": ["manager@example.com"],
+  "headers": { "Authentication-Results": "...", "Auto-Submitted": "..." },
+  "attachments": [{ "name": "log.txt", "content": "&lt;base64&gt;" }]
+}</code></pre>
+<ul>
+<li><code>from</code>, and <code>subject</code> or <code>text</code>, are required; the rest is optional.</li>
+<li>An INC-/SR- code in the subject, or a known message id, appends a reply (and reopens the ticket if needed); anything else opens a new incident for the sender. Unknown senders follow the policy in Email settings.</li>
+<li>On a new ticket, <code>to</code> and <code>cc</code> become its Cc list; they are ignored on replies.</li>
+<li><code>headers</code> feeds the auto-reply guard and the staff check: mail claiming to come from an agent is dropped unless <code>Authentication-Results</code> shows a DMARC or aligned DKIM pass.</li>
+<li>Mail providers' inbound webhooks (Mailgun routes, SendGrid Inbound Parse, Postmark) post their own formats, mostly <code>multipart/form-data</code>, which gets a <code>415</code>. Put a small relay, such as a serverless function, in between to map their fields onto this JSON.</li>
+</ul>
+<p>For most desks the <a href="admin.html#imap">IMAP</a> or <a href="admin.html#graph-inbox">Microsoft 365</a> mailbox is simpler than a webhook.</p>
+<nav class="pager" aria-label="Previous and next page"><a href="portal.html"><span>Previous</span>Requester guide</a><a href="faq.html" style="text-align:right"><span>Next</span>Troubleshooting & FAQ</a></nav>
+<footer class="foot">TicketHub is open source under the MIT license · <a href="https://github.com/iamtherealtim/tickethub">github.com/iamtherealtim/tickethub</a> · Found a mistake in this guide? <a href="https://github.com/iamtherealtim/tickethub/issues">Open an issue</a>.</footer>
+</article>
+</main>
+</div>
+</body>
+</html>

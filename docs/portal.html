@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Requester guide · TicketHub guide</title>
+<meta name="description" content="The self-service portal: raising and following requests, the catalog and the knowledge base.">
+<link rel="stylesheet" href="assets/guide.css">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<script>document.documentElement.classList.add('js')</script>
+<script src="assets/guide.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header class="top">
+<a class="brand" href="index.html"><span class="mark" aria-hidden="true">TH</span>TicketHub <small>guide</small></a>
+<button class="menu-btn" type="button" aria-controls="sidebar" aria-expanded="false">Menu</button>
+<nav class="top-links" aria-label="Project">
+<a href="install.html">Install</a>
+<a href="https://github.com/iamtherealtim/tickethub">GitHub</a>
+<a href="https://github.com/iamtherealtim/tickethub/blob/main/CHANGELOG.md">Changelog</a>
+</nav>
+</header>
+<div class="layout">
+<nav class="side" id="sidebar" aria-label="Guide">
+<label class="search-label" for="guide-search">Search the guide</label>
+<input type="search" id="guide-search" placeholder="e.g. IMAP, SLA, 2FA" autocomplete="off">
+<p class="hit-none">No sections match.</p>
+<details>
+<summary><a href="index.html">Overview</a></summary>
+<ul>
+<li data-k="administrator supervisor agent requester permissions"><a href="index.html#roles">Roles: who sees what</a></li>
+<li data-k="screenshots"><a href="index.html#tour">A quick tour</a></li>
+<li data-k="french français locale translation dark mode theme"><a href="index.html#languages">Languages and appearance</a></li>
+<li><a href="index.html#conventions">How to read this guide</a></li>
+</ul>
+</details>
+<details>
+<summary><a href="install.html">Install & operate</a></summary>
+<ul>
+<li data-k="php version mysql mariadb browser extensions"><a href="install.html#requirements">Requirements</a></li>
+<li data-k="compose dockge portainer truenas quick start"><a href="install.html#docker">Docker Compose</a></li>
+<li class="lvl3"><a href="install.html#docker-services">What runs, and where data lives</a></li>
+<li class="lvl3" data-k="environment variables TICKETHUB_VERSION ENCRYPTION_KEY CRON_DAILY_AT"><a href="install.html#docker-env">The Docker .env</a></li>
+<li data-k="certificate tls caddy lets encrypt ssl TICKETHUB_TLS"><a href="install.html#https">HTTPS and the site address</a></li>
+<li class="lvl3"><a href="install.html#tls-modes">Docker: pick a certificate mode</a></li>
+<li class="lvl3"><a href="install.html#ports">Ports 80 and 443 already taken</a></li>
+<li class="lvl3" data-k="nginx apache certbot reverse proxy trust-proxy tickethub:url"><a href="install.html#https-manual">Manual install: address and HTTPS</a></li>
+<li data-k="git clone composer key:generate migrate setup"><a href="install.html#manual">Manual install</a></li>
+<li class="lvl3" data-k="production env encryption writable permissions"><a href="install.html#checklist">Production checklist</a></li>
+<li class="lvl3" data-k="seed seeder TicketHubSeeder php spark serve"><a href="install.html#demo">Demo data</a></li>
+<li data-k="getting started after install"><a href="install.html#first-steps">First steps after installing</a></li>
+<li data-k="crontab scheduler task scheduler tickets:cron digest retention webhooks"><a href="install.html#cron">Scheduled jobs</a></li>
+<li data-k="update upgrade migrate pull release"><a href="install.html#upgrading">Upgrading</a></li>
+<li class="lvl3"><a href="install.html#upgrade-docker">With Docker</a></li>
+<li class="lvl3"><a href="install.html#upgrade-manual">Manual install</a></li>
+<li data-k="backup restore encryption key mysqldump volume"><a href="install.html#backups">Backups and restore</a></li>
+<li class="lvl3"><a href="install.html#backup-manual">Manual install</a></li>
+<li class="lvl3"><a href="install.html#backup-docker">Docker</a></li>
+<li class="lvl3"><a href="install.html#restore">Restoring</a></li>
+</ul>
+</details>
+<details>
+<summary><a href="admin.html">Administrator guide</a></summary>
+<ul>
+<li data-k="invite staff role supervisor administrator deactivate"><a href="admin.html#agents">Agents &amp; roles</a></li>
+<li data-k="requesters add person export anonymize gdpr"><a href="admin.html#people">People</a></li>
+<li data-k="csv bulk upload people template"><a href="admin.html#import">Import people</a></li>
+<li data-k="organizations company domain sharing"><a href="admin.html#orgs">Organizations</a></li>
+<li data-k="teams queue default team unstaffed"><a href="admin.html#groups">Groups</a></li>
+<li data-k="routing rules default team fallback balance assign"><a href="admin.html#routing">Routing</a></li>
+<li data-k="service level agreement first response resolution priority clock"><a href="admin.html#sla">SLA policies</a></li>
+<li data-k="business hours calendar holidays timezone default language"><a href="admin.html#hours">Business hours</a></li>
+<li data-k="automations auto-close nudge escalate time based rules placeholders log run now"><a href="admin.html#rules">Automations</a></li>
+<li data-k="category rename reorder deactivate default types statuses"><a href="admin.html#categories">Categories</a></li>
+<li data-k="ticket templates recurring scheduled tickets tasks onboarding"><a href="admin.html#templates">Ticket templates</a></li>
+<li class="lvl3" data-k="schedule cron daily weekly monthly"><a href="admin.html#recurring">Recurring tickets</a></li>
+<li data-k="custom fields dropdown checkbox date lookup portal form"><a href="admin.html#fields">Ticket fields</a></li>
+<li data-k="canned responses macros shortcut placeholders"><a href="admin.html#canned">Canned responses</a></li>
+<li data-k="notification emails placeholders subject body"><a href="admin.html#email-templates">Email templates</a></li>
+<li data-k="smtp outgoing mail graph microsoft 365 imap gmail inbound webhook mailbox reopen window unknown senders"><a href="admin.html#email-settings">Email settings</a></li>
+<li class="lvl3" data-k="smtp send test from address"><a href="admin.html#smtp">Outgoing email: SMTP</a></li>
+<li class="lvl3" data-k="microsoft 365 graph mail.send application access policy"><a href="admin.html#graph-send">Outgoing email: Microsoft 365 (Graph API)</a></li>
+<li class="lvl3" data-k="microsoft 365 mailbox mail.readwrite poll shared mailbox"><a href="admin.html#graph-inbox">Incoming: Microsoft 365 mailbox</a></li>
+<li class="lvl3" data-k="imap gmail fastmail dovecot app password trusted mail server authentication-results"><a href="admin.html#imap">Incoming: IMAP mailbox</a></li>
+<li class="lvl3" data-k="inbound email webhook secret relay mailgun sendgrid postmark"><a href="admin.html#inbound-webhook">Incoming: inbound email webhook</a></li>
+<li class="lvl3" data-k="unknown senders reopen window threading cc auto-reply note"><a href="admin.html#mail-intake-rules">How incoming mail is handled</a></li>
+<li data-k="logo favicon colour color service name sign-in headline"><a href="admin.html#branding">Branding</a></li>
+<li data-k="site address https certificate root ca callback urls proxy"><a href="admin.html#address">Address &amp; HTTPS</a></li>
+<li data-k="microsoft entra id azure ad single sign-on groups claim tenant"><a href="admin.html#sso">Single sign-on (Microsoft Entra ID)</a></li>
+<li data-k="two-factor 2fa mfa totp require sso oidc google saml ldap active directory"><a href="admin.html#identity">Identity &amp; 2FA</a></li>
+<li class="lvl3" data-k="enforce sso"><a href="admin.html#require-sso">Require single sign-on</a></li>
+<li class="lvl3" data-k="authenticator recovery codes reset 2fa"><a href="admin.html#mfa">Two-factor authentication</a></li>
+<li class="lvl3" data-k="openid connect google workspace okta keycloak auth0 authentik jumpcloud"><a href="admin.html#oidc">OpenID Connect (Google, Okta, Keycloak…)</a></li>
+<li class="lvl3" data-k="saml 2.0 okta onelogin adfs pingfederate metadata acs entity id"><a href="admin.html#saml">SAML 2.0</a></li>
+<li class="lvl3" data-k="ldap active directory bind dn memberof user filter"><a href="admin.html#ldap">LDAP / Active Directory</a></li>
+<li data-k="api tokens pdq connect asset inventory sync"><a href="admin.html#integrations">Integrations</a></li>
+<li class="lvl3" data-k="bearer token create revoke expiry"><a href="admin.html#api-tokens">API tokens</a></li>
+<li class="lvl3" data-k="pdq connect devices assets sync api key"><a href="admin.html#pdq">PDQ Connect</a></li>
+<li data-k="outbound webhooks signing secret hmac events slack teams siem private networks"><a href="admin.html#webhooks">Webhooks</a></li>
+<li data-k="audit trail sign-ins admin changes"><a href="admin.html#audit">Audit log</a></li>
+<li data-k="data retention purge closed tickets logs gdpr"><a href="admin.html#data">Data retention</a></li>
+</ul>
+</details>
+<details>
+<summary><a href="agent.html">Agent guide</a></summary>
+<ul>
+<li data-k="sidebar navigation header search bell account menu past due"><a href="agent.html#workspace">Finding your way around</a></li>
+<li data-k="kpi breach horizon workload my queue claim announcements satisfaction csat"><a href="agent.html#dashboard">Dashboard</a></li>
+<li data-k="ticket list views filters sort bulk export csv compact"><a href="agent.html#queue">The ticket queue</a></li>
+<li class="lvl3"><a href="agent.html#views">Views</a></li>
+<li class="lvl3"><a href="agent.html#filters">Search, filters and sorting</a></li>
+<li class="lvl3" data-k="bulk actions merge delete assign"><a href="agent.html#bulk">Bulk actions and export</a></li>
+<li data-k="raise ticket on behalf phone walk-up template requester"><a href="agent.html#new-ticket">Raising a ticket</a></li>
+<li data-k="ticket page conversation sidebar details resolve reopen escalate merge delete"><a href="agent.html#ticket">The ticket page</a></li>
+<li class="lvl3" data-k="details properties requester history"><a href="agent.html#sidebar">The sidebar</a></li>
+<li data-k="reply private note markdown composer attach resolve on send ctrl enter"><a href="agent.html#replying">Replies and private notes</a></li>
+<li class="lvl3" data-k="presence someone else viewing replying collision held"><a href="agent.html#collision">When someone else is on the ticket</a></li>
+<li class="lvl3" data-k="reply by email note quoted"><a href="agent.html#email-replies">Replying by email</a></li>
+<li data-k="tasks watchers cc tags time logged linked tickets assets custom fields"><a href="agent.html#collaboration">Tasks, watchers, Cc, time and links</a></li>
+<li class="lvl3" data-k="merge duplicate"><a href="agent.html#merge">Merging</a></li>
+<li data-k="status new open pending resolved closed sla clock pause reopen"><a href="agent.html#statuses">Statuses and the SLA clock</a></li>
+<li data-k="approval approve reject service request catalog supervisor"><a href="agent.html#approvals">Approvals</a></li>
+<li data-k="problem root cause known error workaround link incidents"><a href="agent.html#problems">Problems</a></li>
+<li data-k="change request risk window backout plan approval cab scheduled"><a href="agent.html#changes">Changes</a></li>
+<li data-k="asset inventory laptop assign warranty pdq import csv"><a href="agent.html#assets">Assets</a></li>
+<li data-k="service catalog items form fields json approval fulfilment request on behalf"><a href="agent.html#catalog">Service catalog</a></li>
+<li data-k="knowledge base articles draft published votes helpful share"><a href="agent.html#kb">Knowledge</a></li>
+<li data-k="reports period custom range csv export sla attainment median first response reopen rate"><a href="agent.html#reports">Reports</a></li>
+<li data-k="command palette ctrl k keyboard shortcuts jump to search"><a href="agent.html#palette">Command palette and shortcuts</a></li>
+<li data-k="notifications bell digest preferences password security 2fa language appearance portal switch"><a href="agent.html#account">Your account and notifications</a></li>
+</ul>
+</details>
+<details open>
+<summary><a href="portal.html" aria-current="page">Requester guide</a></summary>
+<ul>
+<li data-k="login password forgot reset microsoft sso two-factor"><a href="portal.html#sign-in">Signing in</a></li>
+<li data-k="portal home search service notices popular answers"><a href="portal.html#home">The portal home</a></li>
+<li data-k="report a problem new ticket impact area attachments screenshot"><a href="portal.html#report">Reporting a problem</a></li>
+<li data-k="service catalog request equipment software access approval"><a href="portal.html#catalog">Requesting something from the catalog</a></li>
+<li data-k="my tickets track status open resolved organization"><a href="portal.html#my-tickets">Following your requests</a></li>
+<li data-k="reply add to request attach markdown formatting reopen"><a href="portal.html#replying">Replying and reopening</a></li>
+<li data-k="csat satisfaction rate feedback stars"><a href="portal.html#rating">Rating a resolved ticket</a></li>
+<li data-k="knowledge base articles answers search helpful"><a href="portal.html#kb">Finding answers in the knowledge base</a></li>
+<li data-k="organization sharing colleagues mine my organization"><a href="portal.html#organization">Your organization's tickets</a></li>
+<li data-k="language french français dark mode notifications security 2fa password"><a href="portal.html#settings">Language, appearance and account</a></li>
+</ul>
+</details>
+<details>
+<summary><a href="api.html">API & webhooks</a></summary>
+<ul>
+<li data-k="swagger openapi spec interactive"><a href="api.html#docs">Interactive docs</a></li>
+<li data-k="bearer token authentication scope rate limit"><a href="api.html#tokens">Tokens and scope</a></li>
+<li data-k="pagination errors status codes timestamps patch"><a href="api.html#conventions">Conventions</a></li>
+<li data-k="tickets users organizations kb articles assets changes problems me"><a href="api.html#endpoints">Endpoints</a></li>
+<li data-k="curl examples"><a href="api.html#examples">Examples</a></li>
+<li data-k="outbound webhooks hmac signature events retry"><a href="api.html#webhooks">Outbound webhooks</a></li>
+<li data-k="inbound email webhook json relay x-inbound-secret 415"><a href="api.html#inbound-email">Inbound email webhook</a></li>
+</ul>
+</details>
+<details>
+<summary><a href="faq.html">Troubleshooting & FAQ</a></summary>
+<ul>
+<li data-k="redirect loop too many redirects certificate not private caddy restarting"><a href="faq.html#https-problems">Address, HTTPS and sign-in</a></li>
+<li data-k="email not sending notifications smtp graph imap mailbox not polling"><a href="faq.html#mail-problems">Email</a></li>
+<li data-k="locked out 2fa lost phone recovery codes password paused"><a href="faq.html#account-problems">Accounts and sign-in</a></li>
+<li data-k="sla not set due date approval cannot resolve reply not sent"><a href="faq.html#ticket-problems">Tickets</a></li>
+<li data-k="questions multi-tenant languages mobile composer queue workers"><a href="faq.html#faq">Frequently asked questions</a></li>
+</ul>
+</details>
+</nav>
+<main id="content">
+<article class="doc">
+<h1>Requester guide</h1>
+<p class="lede">The self-service portal at <code>/portal</code> is where employees ask for help: report a problem, request something from the catalog, follow their requests and find answers in the knowledge base. This page is written so you can share it with your users.</p>
+
+<h2 id="sign-in">Signing in<a class="anchor" href="#sign-in" aria-label="Link to this section">#</a></h2>
+<p>Open your service desk's address and sign in with your work email and password, or with a single sign-on button such as <span class="ui">Sign in with Microsoft</span> if your organization has set one up. Tick <span class="ui">Keep me signed in for 30 days</span> on your own computer.</p>
+<ul>
+<li><strong>First sign-in:</strong> if you were given a one-time password, you are asked to choose your own (at least 12 characters).</li>
+<li><strong>Forgot your password?</strong> Enter your work email to get a reset link, valid for one hour.</li>
+<li><strong>Two-factor:</strong> if you turned it on, type the 6-digit code from your authenticator app after your password, or one of your recovery codes.</li>
+</ul>
+<p>You can also reach the service desk by email if your organization has connected a mailbox: an email to the desk's address opens a ticket, and replying to any notification adds to the same ticket.</p>
+
+<h2 id="home">The portal home<a class="anchor" href="#home" aria-label="Link to this section">#</a></h2>
+<figure>
+<picture>
+<source srcset="screenshots/portal-dark.png" media="(prefers-color-scheme: dark)">
+<img src="screenshots/portal.png" width="1440" height="900" loading="lazy" alt="The portal home: a search box, three quick actions, service notices and your open requests.">
+</picture>
+</figure>
+<ul>
+<li>A <strong>search box</strong> across answers, services and your tickets. Press <kbd>Enter</kbd> for a full results page.</li>
+<li>Three quick actions: <span class="ui">Something is broken</span>, <span class="ui">Request something</span> and <span class="ui">Track a request</span>.</li>
+<li><strong>Service notices</strong>: announcements from the service desk, such as a known outage.</li>
+<li><strong>Your open requests</strong> and the <strong>answers people use most</strong>.</li>
+</ul>
+<p>On a phone the navigation is a bar at the bottom of the screen: Home, Service catalog, Knowledge and My tickets.</p>
+
+<h2 id="report">Reporting a problem<a class="anchor" href="#report" aria-label="Link to this section">#</a></h2>
+<p><span class="ui">Something is broken</span> opens <strong>Report a problem</strong>:</p>
+<ol class="steps">
+<li><strong>What is happening?</strong> One line, such as “Cannot connect to VPN from home”. While you type, matching knowledge articles are suggested; one may already answer it.</li>
+<li><strong>Area</strong>: the category that fits best.</li>
+<li><strong>How much is it blocking you?</strong> From <em>I can work around it</em> to <em>My whole team is blocked</em>. This sets the priority, and with it how quickly the desk aims to respond.</li>
+<li><strong>My devices</strong>: pick the device it's about, if it's listed, or <em>Not listed / not sure</em>.</li>
+<li><strong>Details</strong>: when it started, what you have tried, the exact error text, and whether anyone else is affected. The more specific the first message, the fewer rounds it takes.</li>
+<li>Attach screenshots or files (choose them or drop them on the box; up to 10 MB each), then <span class="ui">Send to the service desk</span>.</li>
+</ol>
+<p>You get a ticket code such as <strong>INC-2101</strong>, and an email confirming it was received. Your organization may also have added extra fields to this form.</p>
+
+<h2 id="catalog">Requesting something from the catalog<a class="anchor" href="#catalog" aria-label="Link to this section">#</a></h2>
+<p><span class="ui">Request something</span> or <span class="ui">Service catalog</span> lists what you can ask for: equipment, software, access and onboarding, grouped by category. Each item shows how long it usually takes and whether someone has to approve it.</p>
+<p>Pick an item, fill in its form and any notes, and submit. The request becomes a ticket with an <strong>SR-</strong> code. If it needs approval, it waits until a supervisor approves it; you are emailed when it is approved or rejected.</p>
+
+<h2 id="my-tickets">Following your requests<a class="anchor" href="#my-tickets" aria-label="Link to this section">#</a></h2>
+<p><span class="ui">My tickets</span> lists everything you have raised, split into <strong>Open</strong> and <strong>Resolved</strong>. A ticket waiting on you is marked <em>Needs your reply</em>.</p>
+<p>A ticket page shows when it was opened, who is handling it, the date the desk aims to resolve it by, any addresses copied on it (<em>Copied (Cc)</em>, read-only), and the whole conversation. If it is taking longer than planned, the page says so.</p>
+
+<h2 id="replying">Replying and reopening<a class="anchor" href="#replying" aria-label="Link to this section">#</a></h2>
+<p>Use <span class="ui">Add to this request</span> at the bottom of the ticket to send anything new: an error message, a screenshot (paste it straight into the box or drag it in), or a nudge if it is now urgent. Simple formatting works: <code>**bold**</code>, <code>*italic*</code>, <code>- item</code> for a list, <code>`text`</code> for an exact error or command, <code>[words](https://…)</code> for a link. If the desk was waiting on you, your reply puts the ticket back in their queue.</p>
+<p><strong>Reopening:</strong> a resolved ticket can be reopened by replying, within the number of days your service desk allows (the page shows how long is left). After that, or once a ticket is <em>Closed</em>, raise a new request and mention the old ticket's code. A rejected request can't be reopened.</p>
+<p>You can also reply to any notification email; your reply is added to the ticket and the quoted history below it is trimmed.</p>
+
+<h2 id="rating">Rating a resolved ticket<a class="anchor" href="#rating" aria-label="Link to this section">#</a></h2>
+<p>When a ticket is resolved, the email has five one-tap rating links, from <em>Poor</em> to <em>Excellent</em>, that need no sign-in. Each link works once. You can add a comment afterwards, once, within seven days. You can also rate from the ticket page under <span class="ui">How did we do?</span>.</p>
+
+<h2 id="kb">Finding answers in the knowledge base<a class="anchor" href="#kb" aria-label="Link to this section">#</a></h2>
+<p><span class="ui">Knowledge</span> has step-by-step answers written by the people who fix these things, browsable by category and searchable. At the end of an article, tell the desk whether it solved your problem (<span class="ui">Yes</span> / <span class="ui">Not quite</span>), copy a link to share it, or <span class="ui">Raise a ticket</span> if you're still stuck.</p>
+
+<h2 id="organization">Your organization's tickets<a class="anchor" href="#organization" aria-label="Link to this section">#</a></h2>
+<p>If your service desk has switched on ticket sharing for your organization, <span class="ui">My tickets</span> gets a <span class="ui">Mine</span> / <span class="ui">My organization</span> switch. You can then read and reply to requests raised by your colleagues; your replies are sent as you, and the person who raised the ticket is emailed. Only that person can rate or reopen it, and the desk's internal notes are never shown.</p>
+
+<h2 id="settings">Language, appearance and account<a class="anchor" href="#settings" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>Language:</strong> the portal is available in English and French. Choose <span class="ui">Automatic</span>, <span class="ui">English</span> or <span class="ui">Français</span> under <span class="ui">Language</span> in the account menu, or use the EN/FR links in the footer.</li>
+<li><strong>Appearance:</strong> the portal follows your device's light or dark setting; the theme button switches it.</li>
+<li><strong>Notifications:</strong> in the account menu, choose which emails you get (ticket received, an agent replies, ticket resolved, request approved or rejected), or a daily digest instead.</li>
+<li><strong>Security:</strong> turn on two-factor authentication with an authenticator app, and keep the recovery codes somewhere safe. Change your password from the account menu; it signs out your other devices.</li>
+</ul>
+<nav class="pager" aria-label="Previous and next page"><a href="agent.html"><span>Previous</span>Agent guide</a><a href="api.html" style="text-align:right"><span>Next</span>API & webhooks</a></nav>
+<footer class="foot">TicketHub is open source under the MIT license · <a href="https://github.com/iamtherealtim/tickethub">github.com/iamtherealtim/tickethub</a> · Found a mistake in this guide? <a href="https://github.com/iamtherealtim/tickethub/issues">Open an issue</a>.</footer>
+</article>
+</main>
+</div>
+</body>
+</html>
