@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Agent guide · TicketHub guide</title>
 <meta name="description" content="The queue, the ticket page, approvals, problems, changes, assets, the catalog, knowledge and reports.">
+<meta name="color-scheme" content="light dark">
 <link rel="stylesheet" href="assets/guide.css">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <script>document.documentElement.classList.add('js')</script>
@@ -16,9 +17,10 @@
 <a class="brand" href="index.html"><span class="mark" aria-hidden="true">TH</span>TicketHub <small>guide</small></a>
 <button class="menu-btn" type="button" aria-controls="sidebar" aria-expanded="false">Menu</button>
 <nav class="top-links" aria-label="Project">
+<a href="intro.html">Guide</a>
 <a href="install.html">Install</a>
+<a href="api.html">API</a>
 <a href="https://github.com/iamtherealtim/tickethub">GitHub</a>
-<a href="https://github.com/iamtherealtim/tickethub/blob/main/CHANGELOG.md">Changelog</a>
 </nav>
 </header>
 <div class="layout">
@@ -27,12 +29,11 @@
 <input type="search" id="guide-search" placeholder="e.g. IMAP, SLA, 2FA" autocomplete="off">
 <p class="hit-none">No sections match.</p>
 <details>
-<summary><a href="index.html">Overview</a></summary>
+<summary><a href="intro.html">Introduction</a></summary>
 <ul>
-<li data-k="administrator supervisor agent requester permissions"><a href="index.html#roles">Roles: who sees what</a></li>
-<li data-k="screenshots"><a href="index.html#tour">A quick tour</a></li>
-<li data-k="french français locale translation dark mode theme"><a href="index.html#languages">Languages and appearance</a></li>
-<li><a href="index.html#conventions">How to read this guide</a></li>
+<li data-k="administrator supervisor agent requester permissions"><a href="intro.html#roles">Roles: who sees what</a></li>
+<li data-k="french français locale translation dark mode theme"><a href="intro.html#languages">Languages and appearance</a></li>
+<li><a href="intro.html#conventions">How to read this guide</a></li>
 </ul>
 </details>
 <details>
@@ -180,6 +181,13 @@
 <p><strong>What you see.</strong> Agents and supervisors see their own group's queue plus anything assigned to them directly; administrators see every ticket. The dashboard, reports, search and the API follow the same rule.</p>
 
 <h2 id="dashboard">Dashboard<a class="anchor" href="#dashboard" aria-label="Link to this section">#</a></h2>
+<figure>
+<picture>
+<source srcset="screenshots/dashboard-dark.webp" media="(prefers-color-scheme: dark)">
+<img src="screenshots/dashboard.webp" width="1440" height="900" loading="lazy" alt="The dashboard: announcements, KPI tiles, the agent's own queue, the unassigned pool and the breach horizon.">
+</picture>
+<figcaption>The dashboard. <a class="full" href="screenshots/dashboard.webp">Full size</a></figcaption>
+</figure>
 <ul>
 <li><strong>Announcements</strong> at the top. Supervisors and administrators post them with a headline, severity, message and optional expiry day; requesters see them as <em>Service notices</em> on the portal home.</li>
 <li><strong>KPI tiles</strong>: Unassigned, Open (and raised today), Due within 4h, Past due, Resolved in the last 24h (with the first-contact rate).</li>
@@ -190,6 +198,13 @@
 </ul>
 
 <h2 id="queue">The ticket queue<a class="anchor" href="#queue" aria-label="Link to this section">#</a></h2>
+<figure>
+<picture>
+<source srcset="screenshots/queue-dark.webp" media="(prefers-color-scheme: dark)">
+<img src="screenshots/queue.webp" width="1440" height="900" loading="lazy" alt="The ticket list with saved views, filters, SLA timers and coloured edge markers on late tickets.">
+</picture>
+<figcaption>The ticket list. A coloured edge marks tickets at risk (amber) or past due (red). <a class="full" href="screenshots/queue.webp">Full size</a></figcaption>
+</figure>
 <p><span class="ui">Tickets</span> lists incidents and service requests. Each row shows the code, subject, requester, assignee, status and priority, and a line with the latest activity (“Reply from … · 2h ago”). The SLA column says “Due in 2h 10m” or “Breached 3d ago”; tickets close to their resolution target get an amber left edge and past-due ones a red edge.</p>
 <h3 id="views">Views<a class="anchor" href="#views" aria-label="Link to this section">#</a></h3>
 <p>Built-in views: <span class="ui">All open</span>, <span class="ui">Assigned to me</span>, <span class="ui">My group</span>, <span class="ui">Unassigned</span>, <span class="ui">Past due</span>, <span class="ui">Escalated</span>, <span class="ui">Resolved &amp; closed</span> and <span class="ui">Everything</span>. <span class="ui">Save view</span> keeps the filters you have applied right now under a name; tick <span class="ui">Share with the whole team</span> to show it to everyone. You can remove your own views.</p>
@@ -206,9 +221,10 @@
 <h2 id="ticket">The ticket page<a class="anchor" href="#ticket" aria-label="Link to this section">#</a></h2>
 <figure>
 <picture>
-<source srcset="screenshots/ticket-dark.png" media="(prefers-color-scheme: dark)">
-<img src="screenshots/ticket.png" width="1440" height="900" loading="lazy" alt="A ticket page with the conversation on the left and the SLA, requester and details cards on the right.">
+<source srcset="screenshots/ticket-dark.webp" media="(prefers-color-scheme: dark)">
+<img src="screenshots/ticket.webp" width="1440" height="900" loading="lazy" alt="A ticket page with the conversation, a private note, the reply editor, and the service level, requester and properties cards.">
 </picture>
+<figcaption>A ticket: the conversation, the reply editor and the details sidebar. <a class="full" href="screenshots/ticket.webp">Full size</a></figcaption>
 </figure>
 <p>The header shows the code, the subject (click to edit it), who opened it and through which source. Its buttons:</p>
 <ul>
@@ -278,6 +294,13 @@
 <p>A request still awaiting approval can't be resolved or closed. Your reply goes out, but the ticket stays open.</p>
 
 <h2 id="problems">Problems<a class="anchor" href="#problems" aria-label="Link to this section">#</a></h2>
+<figure>
+<picture>
+<source srcset="screenshots/problems-dark.webp" media="(prefers-color-scheme: dark)">
+<img src="screenshots/problems.webp" width="1440" height="900" loading="lazy" alt="The problems list with status, priority, root cause, workaround and linked-incident counts.">
+</picture>
+<figcaption>Problems, each with its root cause, workaround and linked incidents. <a class="full" href="screenshots/problems.webp">Full size</a></figcaption>
+</figure>
 <p>A problem records the recurring cause behind a cluster of incidents. <span class="ui">Raise problem</span> with a title, priority and the pattern you're seeing. On the problem page:</p>
 <ul>
 <li>Set the status (<em>Under investigation</em>, <em>Root cause identified</em>, <em>Known error</em>, <em>Resolved</em>), owner, root cause and workaround, and link a published <strong>known-error article</strong> so agents can send it.</li>
@@ -286,6 +309,13 @@
 <p>Supervisors and administrators can delete a problem; linked incidents keep their history.</p>
 
 <h2 id="changes">Changes<a class="anchor" href="#changes" aria-label="Link to this section">#</a></h2>
+<figure>
+<picture>
+<source srcset="screenshots/changes-dark.webp" media="(prefers-color-scheme: dark)">
+<img src="screenshots/changes.webp" width="1440" height="900" loading="lazy" alt="The changes page: KPI tiles and change cards with risk, window, impact, approvals and actions.">
+</picture>
+<figcaption>Changes, with their window, impact and approvals. <a class="full" href="screenshots/changes.webp">Full size</a></figcaption>
+</figure>
 <p>Planned work, who signed it off, and how to back out. The list shows KPI tiles (awaiting approval, scheduled in the next 14 days, in progress, success rate over 90 days) and each change's window, impact and approvals.</p>
 <p><span class="ui">Raise change</span> with a title, what is changing, type (Standard, Normal, Emergency), risk, window, expected duration, who is affected, the implementation plan and the back-out plan, then <span class="ui">Submit for approval</span>. The lifecycle:</p>
 <div class="table-wrap"><table>
@@ -300,6 +330,13 @@
 <p>Any agent can raise a change and link tickets to it (the incidents it causes or resolves). Supervisors and administrators approve, reject, move it through its states, edit and delete it; nobody can approve their own change.</p>
 
 <h2 id="assets">Assets<a class="anchor" href="#assets" aria-label="Link to this section">#</a></h2>
+<figure>
+<picture>
+<source srcset="screenshots/assets-dark.webp" media="(prefers-color-scheme: dark)">
+<img src="screenshots/assets.webp" width="1440" height="900" loading="lazy" alt="The assets list with KPI tiles, type, holder, site, status and warranty.">
+</picture>
+<figcaption>Assets. <a class="full" href="screenshots/assets.webp">Full size</a></figcaption>
+</figure>
 <p>Everything the service desk is accountable for, and who holds it. Tiles show the total, how many are in use, how many need repair, and warranties ending within 90 days. Search by name, model, serial or holder, and filter by type.</p>
 <ul>
 <li><span class="ui">Add asset</span>: name, type (Laptop, Mobile, Printer, Server, Switch, Dock, License, Desktop, Monitor, Other), status (In use, In stock, Needs repair, Retired), model, serial, site, operating system, holder and warranty date.</li>
@@ -321,10 +358,24 @@
 <p>Types are <code>text</code>, <code>select</code>, <code>textarea</code>, <code>date</code> and <code>number</code>; <code>options</code> is only for <code>select</code>; <code>[]</code> means no extra fields. A request becomes a <strong>Service request</strong> ticket whose description lists the answers; if the item needs approval it waits <a href="#approvals">Pending</a> until someone approves it.</p>
 
 <h2 id="kb">Knowledge<a class="anchor" href="#kb" aria-label="Link to this section">#</a></h2>
+<figure>
+<picture>
+<source srcset="screenshots/kb-dark.webp" media="(prefers-color-scheme: dark)">
+<img src="screenshots/kb.webp" width="1440" height="900" loading="lazy" alt="The knowledge base in the workspace: categories on the left and article cards with views and helpful votes.">
+</picture>
+<figcaption>The knowledge base, as staff see it. <a class="full" href="screenshots/kb.webp">Full size</a></figcaption>
+</figure>
 <p>Articles that stop tickets being raised twice. <span class="ui">New article</span> with a title (written as the question people ask), category, status (<em>Draft</em> or <em>Published</em>), tags, and a body in HTML (headings, paragraphs, lists and code). Only published articles appear in the portal, where requesters vote “Did this solve it?” and see suggestions while they type a new ticket.</p>
 <p>Each article shows views and helpful votes, and <span class="ui">Share</span> copies its portal link. Any agent can write and edit articles; supervisors and administrators can delete them.</p>
 
 <h2 id="reports">Reports<a class="anchor" href="#reports" aria-label="Link to this section">#</a></h2>
+<figure>
+<picture>
+<source srcset="screenshots/reports-dark.webp" media="(prefers-color-scheme: dark)">
+<img src="screenshots/reports.webp" width="1440" height="900" loading="lazy" alt="The reports page: KPI tiles, raised and resolved per day, sources and the category mix.">
+</picture>
+<figcaption>Reports for the last 30 days. <a class="full" href="screenshots/reports.webp">Full size</a></figcaption>
+</figure>
 <p>Pick a period: the last 7, 30 or 90 days, 6 or 12 months, or <span class="ui">Custom…</span> with a From and To date (read in the display timezone, both days included, up to 3 years). The URL carries the range, so you can share it. You see:</p>
 <ul>
 <li>Median first response, median resolution, SLA attainment, tickets resolved, reopen rate, time logged and effort per ticket.</li>
@@ -334,6 +385,13 @@
 <p><span class="ui">Export</span> downloads the same figures as CSV for the same window. Reports cover the tickets you can see.</p>
 
 <h2 id="palette">Command palette and shortcuts<a class="anchor" href="#palette" aria-label="Link to this section">#</a></h2>
+<figure>
+<picture>
+<source srcset="screenshots/palette-dark.webp" media="(prefers-color-scheme: dark)">
+<img src="screenshots/palette.webp" width="1440" height="900" loading="lazy" alt="The Ctrl+K palette showing a ticket, an asset and an article matching &quot;vpn&quot;.">
+</picture>
+<figcaption>The Ctrl+K palette. <a class="full" href="screenshots/palette.webp">Full size</a></figcaption>
+</figure>
 <p>Press <kbd>Ctrl</kbd>+<kbd>K</kbd> (<kbd>⌘</kbd>+<kbd>K</kbd> on a Mac) anywhere in the workspace to <strong>jump to</strong> tickets, people, assets, articles and pages. Arrow keys move, <kbd>Enter</kbd> opens, <kbd>Esc</kbd> closes; results are grouped.</p>
 <div class="table-wrap"><table>
 <thead><tr><th>Keys</th><th>Where</th><th>Does</th></tr></thead>
@@ -356,7 +414,7 @@
 </ul>
 <p>The <strong>bell</strong> lists in-app notifications, grouping repeats, with unread state and <span class="ui">Mark all read</span>.</p>
 <nav class="pager" aria-label="Previous and next page"><a href="admin.html"><span>Previous</span>Administrator guide</a><a href="portal.html" style="text-align:right"><span>Next</span>Requester guide</a></nav>
-<footer class="foot">TicketHub is open source under the MIT license · <a href="https://github.com/iamtherealtim/tickethub">github.com/iamtherealtim/tickethub</a> · Found a mistake in this guide? <a href="https://github.com/iamtherealtim/tickethub/issues">Open an issue</a>.</footer>
+<footer class="foot">TicketHub is open source under the MIT license · <a href="https://github.com/iamtherealtim/tickethub">github.com/iamtherealtim/tickethub</a> · <a href="https://github.com/iamtherealtim/tickethub/releases">Releases</a> · <a href="https://github.com/iamtherealtim/tickethub/blob/main/CHANGELOG.md">Changelog</a> · Found a mistake? <a href="https://github.com/iamtherealtim/tickethub/issues">Open an issue</a>.</footer>
 </article>
 </main>
 </div>

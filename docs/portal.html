@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Requester guide · TicketHub guide</title>
 <meta name="description" content="The self-service portal: raising and following requests, the catalog and the knowledge base.">
+<meta name="color-scheme" content="light dark">
 <link rel="stylesheet" href="assets/guide.css">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <script>document.documentElement.classList.add('js')</script>
@@ -16,9 +17,10 @@
 <a class="brand" href="index.html"><span class="mark" aria-hidden="true">TH</span>TicketHub <small>guide</small></a>
 <button class="menu-btn" type="button" aria-controls="sidebar" aria-expanded="false">Menu</button>
 <nav class="top-links" aria-label="Project">
+<a href="intro.html">Guide</a>
 <a href="install.html">Install</a>
+<a href="api.html">API</a>
 <a href="https://github.com/iamtherealtim/tickethub">GitHub</a>
-<a href="https://github.com/iamtherealtim/tickethub/blob/main/CHANGELOG.md">Changelog</a>
 </nav>
 </header>
 <div class="layout">
@@ -27,12 +29,11 @@
 <input type="search" id="guide-search" placeholder="e.g. IMAP, SLA, 2FA" autocomplete="off">
 <p class="hit-none">No sections match.</p>
 <details>
-<summary><a href="index.html">Overview</a></summary>
+<summary><a href="intro.html">Introduction</a></summary>
 <ul>
-<li data-k="administrator supervisor agent requester permissions"><a href="index.html#roles">Roles: who sees what</a></li>
-<li data-k="screenshots"><a href="index.html#tour">A quick tour</a></li>
-<li data-k="french français locale translation dark mode theme"><a href="index.html#languages">Languages and appearance</a></li>
-<li><a href="index.html#conventions">How to read this guide</a></li>
+<li data-k="administrator supervisor agent requester permissions"><a href="intro.html#roles">Roles: who sees what</a></li>
+<li data-k="french français locale translation dark mode theme"><a href="intro.html#languages">Languages and appearance</a></li>
+<li><a href="intro.html#conventions">How to read this guide</a></li>
 </ul>
 </details>
 <details>
@@ -186,9 +187,17 @@
 <h2 id="home">The portal home<a class="anchor" href="#home" aria-label="Link to this section">#</a></h2>
 <figure>
 <picture>
-<source srcset="screenshots/portal-dark.png" media="(prefers-color-scheme: dark)">
-<img src="screenshots/portal.png" width="1440" height="900" loading="lazy" alt="The portal home: a search box, three quick actions, service notices and your open requests.">
+<source srcset="screenshots/portal-dark.webp" media="(prefers-color-scheme: dark)">
+<img src="screenshots/portal.webp" width="1440" height="900" loading="lazy" alt="The portal home: a search box, three quick actions, service notices and your open requests.">
 </picture>
+<figcaption>The portal home. <a class="full" href="screenshots/portal.webp">Full size</a></figcaption>
+</figure>
+<figure class="phone">
+<picture>
+<source srcset="screenshots/portal-phone-dark.webp" media="(prefers-color-scheme: dark)">
+<img src="screenshots/portal-phone.webp" width="780" height="1688" loading="lazy" alt="The portal home on a phone, with the navigation as a bar along the bottom.">
+</picture>
+<figcaption>The same page on a phone.</figcaption>
 </figure>
 <ul>
 <li>A <strong>search box</strong> across answers, services and your tickets. Press <kbd>Enter</kbd> for a full results page.</li>
@@ -211,10 +220,24 @@
 <p>You get a ticket code such as <strong>INC-2101</strong>, and an email confirming it was received. Your organization may also have added extra fields to this form.</p>
 
 <h2 id="catalog">Requesting something from the catalog<a class="anchor" href="#catalog" aria-label="Link to this section">#</a></h2>
+<figure>
+<picture>
+<source srcset="screenshots/portal-catalog-dark.webp" media="(prefers-color-scheme: dark)">
+<img src="screenshots/portal-catalog.webp" width="1440" height="900" loading="lazy" alt="A catalog item's request form in the portal, with its delivery time, approval note and fields.">
+</picture>
+<figcaption>Requesting a catalog item. <a class="full" href="screenshots/portal-catalog.webp">Full size</a></figcaption>
+</figure>
 <p><span class="ui">Request something</span> or <span class="ui">Service catalog</span> lists what you can ask for: equipment, software, access and onboarding, grouped by category. Each item shows how long it usually takes and whether someone has to approve it.</p>
 <p>Pick an item, fill in its form and any notes, and submit. The request becomes a ticket with an <strong>SR-</strong> code. If it needs approval, it waits until a supervisor approves it; you are emailed when it is approved or rejected.</p>
 
 <h2 id="my-tickets">Following your requests<a class="anchor" href="#my-tickets" aria-label="Link to this section">#</a></h2>
+<figure>
+<picture>
+<source srcset="screenshots/portal-ticket-dark.webp" media="(prefers-color-scheme: dark)">
+<img src="screenshots/portal-ticket.webp" width="1440" height="900" loading="lazy" alt="A request as its requester sees it: status, who handles it, the target date, the conversation and the reply box.">
+</picture>
+<figcaption>A request, as the requester sees it. <a class="full" href="screenshots/portal-ticket.webp">Full size</a></figcaption>
+</figure>
 <p><span class="ui">My tickets</span> lists everything you have raised, split into <strong>Open</strong> and <strong>Resolved</strong>. A ticket waiting on you is marked <em>Needs your reply</em>.</p>
 <p>A ticket page shows when it was opened, who is handling it, the date the desk aims to resolve it by, any addresses copied on it (<em>Copied (Cc)</em>, read-only), and the whole conversation. If it is taking longer than planned, the page says so.</p>
 
@@ -227,6 +250,13 @@
 <p>When a ticket is resolved, the email has five one-tap rating links, from <em>Poor</em> to <em>Excellent</em>, that need no sign-in. Each link works once. You can add a comment afterwards, once, within seven days. You can also rate from the ticket page under <span class="ui">How did we do?</span>.</p>
 
 <h2 id="kb">Finding answers in the knowledge base<a class="anchor" href="#kb" aria-label="Link to this section">#</a></h2>
+<figure>
+<picture>
+<source srcset="screenshots/portal-kb-dark.webp" media="(prefers-color-scheme: dark)">
+<img src="screenshots/portal-kb.webp" width="1440" height="900" loading="lazy" alt="A knowledge article in the portal with Yes and Not quite feedback buttons.">
+</picture>
+<figcaption>A knowledge article in the portal. <a class="full" href="screenshots/portal-kb.webp">Full size</a></figcaption>
+</figure>
 <p><span class="ui">Knowledge</span> has step-by-step answers written by the people who fix these things, browsable by category and searchable. At the end of an article, tell the desk whether it solved your problem (<span class="ui">Yes</span> / <span class="ui">Not quite</span>), copy a link to share it, or <span class="ui">Raise a ticket</span> if you're still stuck.</p>
 
 <h2 id="organization">Your organization's tickets<a class="anchor" href="#organization" aria-label="Link to this section">#</a></h2>
@@ -240,7 +270,7 @@
 <li><strong>Security:</strong> turn on two-factor authentication with an authenticator app, and keep the recovery codes somewhere safe. Change your password from the account menu; it signs out your other devices.</li>
 </ul>
 <nav class="pager" aria-label="Previous and next page"><a href="agent.html"><span>Previous</span>Agent guide</a><a href="api.html" style="text-align:right"><span>Next</span>API & webhooks</a></nav>
-<footer class="foot">TicketHub is open source under the MIT license · <a href="https://github.com/iamtherealtim/tickethub">github.com/iamtherealtim/tickethub</a> · Found a mistake in this guide? <a href="https://github.com/iamtherealtim/tickethub/issues">Open an issue</a>.</footer>
+<footer class="foot">TicketHub is open source under the MIT license · <a href="https://github.com/iamtherealtim/tickethub">github.com/iamtherealtim/tickethub</a> · <a href="https://github.com/iamtherealtim/tickethub/releases">Releases</a> · <a href="https://github.com/iamtherealtim/tickethub/blob/main/CHANGELOG.md">Changelog</a> · Found a mistake? <a href="https://github.com/iamtherealtim/tickethub/issues">Open an issue</a>.</footer>
 </article>
 </main>
 </div>
