@@ -8,6 +8,41 @@ Upgrade notes for operators live in [docs/UPGRADING.md](docs/UPGRADING.md).
 
 ## [Unreleased]
 
+## [1.2.2] - 2026-12-07
+
+Fixes from an audit of the public demo: a stranger can no longer keep an
+account's owner locked out. Four smaller fixes: Apache's version on its
+error pages, rejected URLs filling the log, a redirect that dropped HTTPS,
+and the API description missing from the Docker image. No migrations and
+no settings to change.
+
+### Security
+
+- **A stranger can no longer lock you out of your own account.** Ten wrong
+  passwords for an address, from anywhere, pause its sign-in for 15
+  minutes. That still holds, but a browser that has completed a sign-in to
+  the account before now keeps its own count of failures, so its owner
+  can still sign in, change the password and confirm 2FA changes while
+  the account is paused. Browsers that have never signed in to the
+  account (a new computer, a private window, cleared cookies) still wait
+  out the pause. The browser is remembered with a new `th_device` cookie
+  for 180 days, from its first sign-in after the upgrade. It skips no
+  password, 2FA or rate-limit check.
+
+### Fixed
+
+- **Apache no longer names its version on its own error pages.** The
+  image's `ServerTokens Prod` and `ServerSignature Off` loaded before
+  Debian's `security.conf`, which turned them back to `OS` and `On`.
+- **Requests with a disallowed character in the URL no longer fill the
+  log.** Each one wrote a critical entry with a stack trace; 400 responses
+  are now left out of the log, like 404s.
+- **The trailing-slash redirect stays on HTTPS behind a proxy.** Behind
+  the bundled Caddy or another TLS proxy, `/portal/` redirected to
+  `http://…/portal`.
+- **`/api/openapi.json` works in the Docker image.** The API description
+  was left out of the image, so the URL answered "not found".
+
 ## [1.2.1] - 2026-12-06
 
 Security fixes from a review of 1.2.0. **If you take email through the
@@ -37,30 +72,6 @@ filed (see [docs/UPGRADING.md](docs/UPGRADING.md)).
   two-factor authentication can't download attachments until they have.
   API tokens are not covered by the browser 2FA rule: an administrator
   issues each one, and the Admin page and guide now say so.
-- **A stranger can no longer lock you out of your own account.** Ten wrong
-  passwords for an address, from anywhere, pause its sign-in for 15
-  minutes. That still holds, but a browser that has completed a sign-in to
-  the account before now keeps its own count of failures, so its owner
-  can still sign in, change the password and confirm 2FA changes while
-  the account is paused. Browsers that have never signed in to the
-  account (a new computer, a private window, cleared cookies) still wait
-  out the pause. The browser is remembered with a new `th_device` cookie
-  for 180 days, from its first sign-in after the upgrade. It skips no
-  password, 2FA or rate-limit check.
-
-### Fixed
-
-- **Apache no longer names its version on its own error pages.** The
-  image's `ServerTokens Prod` and `ServerSignature Off` loaded before
-  Debian's `security.conf`, which turned them back to `OS` and `On`.
-- **Requests with a disallowed character in the URL no longer fill the
-  log.** Each one wrote a critical entry with a stack trace; 400 responses
-  are now left out of the log, like 404s.
-- **The trailing-slash redirect stays on HTTPS behind a proxy.** Behind
-  the bundled Caddy or another TLS proxy, `/portal/` redirected to
-  `http://…/portal`.
-- **`/api/openapi.json` works in the Docker image.** The API description
-  was left out of the image, so the URL answered "not found".
 
 ### Documentation
 
@@ -681,7 +692,8 @@ queue workers.
   every seeded account.
 - API responses never carry a session cookie; tokens are stored hashed.
 
-[Unreleased]: https://github.com/iamtherealtim/tickethub/compare/v1.2.1...HEAD
+[Unreleased]: https://github.com/iamtherealtim/tickethub/compare/v1.2.2...HEAD
+[1.2.2]: https://github.com/iamtherealtim/tickethub/compare/v1.2.1...v1.2.2
 [1.2.1]: https://github.com/iamtherealtim/tickethub/compare/v1.2.0...v1.2.1
 [1.2.0]: https://github.com/iamtherealtim/tickethub/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/iamtherealtim/tickethub/releases/tag/v1.1.0
