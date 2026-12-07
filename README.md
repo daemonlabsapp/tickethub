@@ -5,19 +5,32 @@
 [![PHP 8.3+](https://img.shields.io/badge/php-8.3%2B-777bb4.svg)](composer.json)
 [![CodeIgniter 4](https://img.shields.io/badge/CodeIgniter-4.7-ef4223.svg)](https://codeigniter.com)
 
-TicketHub is a self-hosted IT service desk for teams that want ITSM without
-the enterprise price tag: tickets with real SLAs and business hours, problems,
-changes and assets, a self-service portal with a knowledge base and service
-catalog, automations, email in and out, single sign-on, two-factor
-authentication, webhooks and a JSON API — in **one CodeIgniter 4 application
-on MySQL/MariaDB**. No build step to deploy (the stylesheet ships prebuilt),
-no queue workers, no Composer at runtime. Clone it, point a web server at
-`public/`, run two `spark` commands.
+**A self-hosted IT service desk: tickets with SLAs, a self-service portal, and
+problems, changes and assets, in one PHP app you run yourself.**
 
-**Website and guide:** [iamtherealtim.github.io/tickethub](https://iamtherealtim.github.io/tickethub/)
-has a tour of the features and a guide to installing and running TicketHub
-and using it as an administrator, an agent or a requester, plus the API. Its
-source is plain HTML in [`docs/`](docs/index.html) (see
+[Website](https://iamtherealtim.github.io/tickethub/) ·
+[Guide](https://iamtherealtim.github.io/tickethub/intro.html) ·
+[Install with Docker](#quick-start-with-docker) ·
+[Tour](https://iamtherealtim.github.io/tickethub/#tour) ·
+[Changelog](CHANGELOG.md)
+
+![The TicketHub agent dashboard: KPI tiles, the queue with SLA timers and the breach horizon](docs/screenshots/dashboard.webp)
+
+- **ITSM without a per-agent bill.** Incidents and requests with SLAs on
+  business-hours calendars, problems, changes with approvals, assets, a
+  knowledge base and a service catalog. All of it is MIT-licensed; there is
+  no paid edition.
+- **Fits a Microsoft 365 desk or any other.** Sign in with Entra ID, OIDC,
+  SAML or LDAP. Mail in from Microsoft 365 or any IMAP mailbox, mail out by
+  SMTP or Microsoft Graph.
+- **Small to run.** One CodeIgniter 4 app on MySQL or MariaDB with a file
+  cache and cron: no Elasticsearch, Redis or queue workers, and no Composer
+  at runtime. Docker images for amd64 and arm64 bring their own HTTPS.
+
+The [website](https://iamtherealtim.github.io/tickethub/) has a tour of the
+features and a guide to installing and running TicketHub and using it as an
+administrator, an agent or a requester, plus the API. Its source is plain
+HTML in [`docs/`](docs/index.html) (see
 [Publishing the guide](#publishing-the-guide)).
 
 ## Screenshots
@@ -506,4 +519,5 @@ and our 90-day disclosure policy.
 ## License
 
 The application code is released under the MIT license (see [`LICENSE`](LICENSE)).
-CodeIgniter is © the CodeIgniter Foundation, MIT licensed.
+The CodeIgniter 4 framework bundled in `system/` keeps its own MIT license,
+© the CodeIgniter Foundation (see [`system/LICENSE`](system/LICENSE)).
