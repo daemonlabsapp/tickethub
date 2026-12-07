@@ -80,8 +80,11 @@ RUN set -eux; \
     sed -ri -e 's!/var/www/html!${APACHE_DOCUMENT_ROOT}!g' /etc/apache2/sites-available/*.conf; \
     sed -ri -e 's!/var/www/!${APACHE_DOCUMENT_ROOT}!g' /etc/apache2/apache2.conf /etc/apache2/conf-available/*.conf; \
     sed -ri -e 's!AllowOverride None!AllowOverride All!g' /etc/apache2/apache2.conf; \
-    printf 'ServerTokens Prod\nServerSignature Off\n' > /etc/apache2/conf-available/hardening.conf; \
-    a2enconf hardening
+    # zz- so it loads after Debian's security.conf, which sets ServerTokens OS
+    # and ServerSignature On and would otherwise win: Apache's own error pages
+    # would then name its version and the container's address.
+    printf 'ServerTokens Prod\nServerSignature Off\n' > /etc/apache2/conf-available/zz-hardening.conf; \
+    a2enconf zz-hardening
 
 WORKDIR /var/www/html
 

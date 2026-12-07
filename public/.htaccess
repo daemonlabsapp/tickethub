@@ -17,6 +17,14 @@ Options -Indexes
 	# RewriteBase /
 
 	# Redirect Trailing Slashes...
+	# Behind a TLS proxy (the bundled Caddy, Cloudflare...) Apache itself sees
+	# plain http, so it would send the browser to http://. Keep https when the
+	# proxy says the request came in over it.
+	RewriteCond %{HTTP:X-Forwarded-Proto} =https [NC]
+	RewriteCond %{REQUEST_FILENAME} !-d
+	RewriteCond %{REQUEST_URI} (.+)/$
+	RewriteRule ^ https://%{HTTP_HOST}%1 [L,R=301]
+
 	RewriteCond %{REQUEST_FILENAME} !-d
 	RewriteCond %{REQUEST_URI} (.+)/$
 	RewriteRule ^ %1 [L,R=301]
