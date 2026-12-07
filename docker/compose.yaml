@@ -123,7 +123,7 @@ services:
     # not a downgrade (MariaDB cannot start on files written by a newer
     # release). Dependabot proposes newer tags; move to a new line by hand,
     # after a backup (docs/backup.md).
-    image: mariadb:11.8
+    image: mariadb:13.1
     restart: unless-stopped
     environment:
       MARIADB_DATABASE: ${DB_NAME:-tickethub}
