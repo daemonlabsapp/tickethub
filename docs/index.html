@@ -5,18 +5,18 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TicketHub · Self-hosted, open-source IT service desk</title>
 <meta name="description" content="MIT-licensed IT service desk you host yourself: SLAs, a self-service portal, knowledge base, service catalog, problems, changes and assets. Runs in Docker.">
-<link rel="canonical" href="https://iamtherealtim.github.io/tickethub/">
+<link rel="canonical" href="https://tickethub.daemonlabs.app/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="TicketHub">
 <meta property="og:title" content="TicketHub: a self-hosted IT service desk">
 <meta property="og:description" content="Tickets with SLAs, a self-service portal, knowledge base, service catalog, problems, changes and assets. MIT-licensed, runs in Docker.">
-<meta property="og:url" content="https://iamtherealtim.github.io/tickethub/">
-<meta property="og:image" content="https://iamtherealtim.github.io/tickethub/assets/og.png">
+<meta property="og:url" content="https://tickethub.daemonlabs.app/">
+<meta property="og:image" content="https://tickethub.daemonlabs.app/assets/og.png">
 <meta property="og:image:width" content="1280">
 <meta property="og:image:height" content="640">
 <meta property="og:image:alt" content="TicketHub, a self-hosted IT service desk: the agent dashboard with SLA timers">
 <meta name="twitter:card" content="summary_large_image">
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"TicketHub","description":"Tickets with SLAs, a self-service portal, knowledge base, service catalog, problems, changes and assets. MIT-licensed, runs in Docker.","applicationCategory":"BusinessApplication","operatingSystem":"Linux, Docker","softwareVersion":"1.2.0","license":"https://opensource.org/license/mit","url":"https://iamtherealtim.github.io/tickethub/","codeRepository":"https://github.com/iamtherealtim/tickethub","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"TicketHub","description":"Tickets with SLAs, a self-service portal, knowledge base, service catalog, problems, changes and assets. MIT-licensed, runs in Docker.","applicationCategory":"BusinessApplication","operatingSystem":"Linux, Docker","softwareVersion":"1.2.0","license":"https://opensource.org/license/mit","url":"https://tickethub.daemonlabs.app/","codeRepository":"https://github.com/daemonlabsapp/tickethub","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}</script>
 <meta name="color-scheme" content="light dark">
 <link rel="stylesheet" href="assets/guide.css">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
@@ -31,7 +31,7 @@
 <a href="intro.html">Guide</a>
 <a href="install.html">Install</a>
 <a href="api.html">API</a>
-<a href="https://github.com/iamtherealtim/tickethub">GitHub</a>
+<a href="https://github.com/daemonlabsapp/tickethub">GitHub</a>
 </nav>
 </header>
 <main id="content">
@@ -42,8 +42,9 @@
 <p class="pitch">TicketHub is a service desk you host yourself. It brings together incidents and requests with SLAs, a self-service portal, a service catalog with approvals, and problems, changes and assets in one PHP application on MySQL or MariaDB.</p>
 <p class="actions">
 <a class="btn primary" href="install.html">Install TicketHub</a>
+<a class="btn" href="https://th-demo.daemonlabs.app/">Try the live demo</a>
 <a class="btn" href="intro.html">Read the guide</a>
-<a class="btn ghost" href="https://github.com/iamtherealtim/tickethub">View on GitHub</a>
+<a class="btn ghost" href="https://github.com/daemonlabsapp/tickethub">View on GitHub</a>
 </p>
 <ul class="facts">
 <li>MIT licensed</li>
@@ -233,8 +234,8 @@
 </div>
 <div>
 <pre><code>mkdir tickethub &amp;&amp; cd tickethub
-curl -fsSLO https://raw.githubusercontent.com/iamtherealtim/tickethub/main/docker/compose.yaml
-curl -fsSL  https://raw.githubusercontent.com/iamtherealtim/tickethub/main/docker/.env.example -o .env
+curl -fsSLO https://raw.githubusercontent.com/daemonlabsapp/tickethub/main/docker/compose.yaml
+curl -fsSL  https://raw.githubusercontent.com/daemonlabsapp/tickethub/main/docker/.env.example -o .env
 nano .env       # set DB_PASSWORD and TICKETHUB_DOMAIN
 docker compose up -d
 docker compose exec app php spark tickethub:setup --email you@company.com --name "Your Name"</code></pre>
@@ -256,7 +257,7 @@ docker compose exec app php spark tickethub:setup --email you@company.com --name
 </ul>
 </div>
 </section>
-<div class="wrap"><footer class="foot">TicketHub is open source under the MIT license · <a href="https://github.com/iamtherealtim/tickethub">github.com/iamtherealtim/tickethub</a> · <a href="https://github.com/iamtherealtim/tickethub/releases">Releases</a> · <a href="https://github.com/iamtherealtim/tickethub/blob/main/CHANGELOG.md">Changelog</a> · Found a mistake? <a href="https://github.com/iamtherealtim/tickethub/issues">Open an issue</a>.</footer></div>
+<div class="wrap"><footer class="foot">TicketHub is open source under the MIT license, made by <a href="https://www.daemonlabs.app/">Daemon Labs</a> · <a href="https://github.com/daemonlabsapp/tickethub">github.com/daemonlabsapp/tickethub</a> · <a href="https://github.com/daemonlabsapp/tickethub/releases">Releases</a> · <a href="https://github.com/daemonlabsapp/tickethub/blob/main/CHANGELOG.md">Changelog</a> · Found a mistake? <a href="https://github.com/daemonlabsapp/tickethub/issues">Open an issue</a>.</footer></div>
 </main>
 </body>
 </html>

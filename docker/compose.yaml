@@ -13,7 +13,7 @@
 # Then open https://<TICKETHUB_DOMAIN>/ — or http://localhost/ with no domain.
 # Change .env and run `docker compose up -d` again to apply it. Updating:
 # `docker compose pull && docker compose up -d` (or Dockge's Update button).
-# HTTPS options: https://github.com/iamtherealtim/tickethub/blob/main/docs/https.md
+# HTTPS options: https://github.com/daemonlabsapp/tickethub/blob/main/docs/https.md
 #
 # caddy  the front door: ports 80 + 443 and the HTTPS certificates
 # app    Apache + PHP serving TicketHub; runs database migrations on start
@@ -50,7 +50,7 @@ x-app-env: &app-env
 
 services:
   caddy:
-    image: ghcr.io/iamtherealtim/tickethub-caddy:${TICKETHUB_VERSION:-latest}
+    image: ghcr.io/daemonlabsapp/tickethub-caddy:${TICKETHUB_VERSION:-latest}
     restart: unless-stopped
     ports:
       # "443" = every address on the host; "192.168.1.51:443" = only that one
@@ -89,7 +89,7 @@ services:
       - ./certs:/certs:ro
 
   app:
-    image: ghcr.io/iamtherealtim/tickethub:${TICKETHUB_VERSION:-latest}
+    image: ghcr.io/daemonlabsapp/tickethub:${TICKETHUB_VERSION:-latest}
     restart: unless-stopped
     # No published ports: everything arrives through caddy, which is why the
     # app trusts X-Forwarded-* from the private ranges (docker/env-sync.php).
@@ -148,7 +148,7 @@ services:
       start_period: 30s
 
   cron:
-    image: ghcr.io/iamtherealtim/tickethub:${TICKETHUB_VERSION:-latest}
+    image: ghcr.io/daemonlabsapp/tickethub:${TICKETHUB_VERSION:-latest}
     restart: unless-stopped
     environment:
       <<: *app-env

@@ -1,15 +1,15 @@
 {
-    "name": "iamtherealtim/tickethub",
+    "name": "daemonlabsapp/tickethub",
     "description": "Self-hosted, open-source IT service desk: tickets, SLAs, self-service portal, knowledge base, problems, changes and assets. Built on CodeIgniter 4.",
     "license": "MIT",
     "type": "project",
     "keywords": ["help desk", "service desk", "itsm", "ticketing", "codeigniter4"],
-    "homepage": "https://github.com/iamtherealtim/tickethub",
+    "homepage": "https://github.com/daemonlabsapp/tickethub",
     "support": {
-        "issues": "https://github.com/iamtherealtim/tickethub/issues",
-        "source": "https://github.com/iamtherealtim/tickethub",
-        "docs": "https://github.com/iamtherealtim/tickethub#readme",
-        "security": "https://github.com/iamtherealtim/tickethub/blob/main/SECURITY.md"
+        "issues": "https://github.com/daemonlabsapp/tickethub/issues",
+        "source": "https://github.com/daemonlabsapp/tickethub",
+        "docs": "https://github.com/daemonlabsapp/tickethub#readme",
+        "security": "https://github.com/daemonlabsapp/tickethub/blob/main/SECURITY.md"
     },
     "require": {
         "php": "^8.3",

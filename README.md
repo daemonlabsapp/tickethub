@@ -1,17 +1,19 @@
 # TicketHub
 
-[![CI](https://github.com/iamtherealtim/tickethub/actions/workflows/ci.yml/badge.svg)](https://github.com/iamtherealtim/tickethub/actions/workflows/ci.yml)
+[![CI](https://github.com/daemonlabsapp/tickethub/actions/workflows/ci.yml/badge.svg)](https://github.com/daemonlabsapp/tickethub/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![PHP 8.3+](https://img.shields.io/badge/php-8.3%2B-777bb4.svg)](composer.json)
 [![CodeIgniter 4](https://img.shields.io/badge/CodeIgniter-4.7-ef4223.svg)](https://codeigniter.com)
 
 **A self-hosted IT service desk: tickets with SLAs, a self-service portal, and
-problems, changes and assets, in one PHP app you run yourself.**
+problems, changes and assets, in one PHP app you run yourself.** Built and
+maintained by [Daemon Labs](https://www.daemonlabs.app/).
 
-[Website](https://iamtherealtim.github.io/tickethub/) ·
-[Guide](https://iamtherealtim.github.io/tickethub/intro.html) ·
+[Live demo](https://th-demo.daemonlabs.app/) ·
+[Website](https://tickethub.daemonlabs.app/) ·
+[Guide](https://tickethub.daemonlabs.app/intro.html) ·
 [Install with Docker](#quick-start-with-docker) ·
-[Tour](https://iamtherealtim.github.io/tickethub/#tour) ·
+[Tour](https://tickethub.daemonlabs.app/#tour) ·
 [Changelog](CHANGELOG.md)
 
 ![The TicketHub agent dashboard: KPI tiles, the queue with SLA timers and the breach horizon](docs/screenshots/dashboard.webp)
@@ -27,7 +29,13 @@ problems, changes and assets, in one PHP app you run yourself.**
   cache and cron: no Elasticsearch, Redis or queue workers, and no Composer
   at runtime. Docker images for amd64 and arm64 bring their own HTTPS.
 
-The [website](https://iamtherealtim.github.io/tickethub/) has a tour of the
+**Try it without installing anything:** the
+[live demo](https://th-demo.daemonlabs.app/) signs you in with one click as
+an agent, a requester or an administrator. You can raise and work tickets
+there; settings can't be saved, and everything resets at the top of every
+hour.
+
+The [website](https://tickethub.daemonlabs.app/) has a tour of the
 features and a guide to installing and running TicketHub and using it as an
 administrator, an agent or a requester, plus the API. Its source is plain
 HTML in [`docs/`](docs/index.html) (see
@@ -58,7 +66,7 @@ HTML in [`docs/`](docs/index.html) (see
 
 More screens (the queue, changes, assets, reports, the service catalog, the
 Ctrl+K palette and the portal on a phone) are on the
-[website](https://iamtherealtim.github.io/tickethub/#tour) and throughout the guide.
+[website](https://tickethub.daemonlabs.app/#tour) and throughout the guide.
 
 ## Features
 
@@ -105,8 +113,8 @@ GitHub Container Registry for amd64 and arm64, so nothing needs building.
 
 ```bash
 mkdir tickethub && cd tickethub
-curl -fsSLO https://raw.githubusercontent.com/iamtherealtim/tickethub/main/docker/compose.yaml
-curl -fsSL  https://raw.githubusercontent.com/iamtherealtim/tickethub/main/docker/.env.example -o .env
+curl -fsSLO https://raw.githubusercontent.com/daemonlabsapp/tickethub/main/docker/compose.yaml
+curl -fsSL  https://raw.githubusercontent.com/daemonlabsapp/tickethub/main/docker/.env.example -o .env
 nano .env                       # set DB_PASSWORD and TICKETHUB_DOMAIN
 docker compose up -d
 docker compose exec app php spark tickethub:setup --email you@company.com --name "Your Name"
@@ -176,7 +184,7 @@ does). Everything else works without ever running Composer.
 Supported browsers: current Chrome, Edge and Firefox (128+), and Safari 16.4+.
 
 ```bash
-git clone https://github.com/iamtherealtim/tickethub.git tickethub && cd tickethub
+git clone https://github.com/daemonlabsapp/tickethub.git tickethub && cd tickethub
 composer install --no-dev           # optional — only needed for SAML sign-in
 cp env.production.example .env      # then edit: database.default.*
 php spark key:generate              # writes encryption.key into .env
@@ -504,7 +512,8 @@ external requests. The screenshots in `docs/screenshots/` are regenerated with
 then pick the `main` branch and the `/docs` folder and save. GitHub serves it
 at `https://<owner>.github.io/tickethub/` a minute later, and republishes on
 every push to `main`. The empty `docs/.nojekyll` file tells Pages to serve
-the files as they are. To preview locally, open `docs/index.html` in a
+the files as they are. `docs/CNAME` puts the project's own site on
+`tickethub.daemonlabs.app`; delete it in a fork. To preview locally, open `docs/index.html` in a
 browser, or run `php -S localhost:8090 -t docs`.
 
 ## Contributing
