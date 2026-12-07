@@ -16,7 +16,7 @@ and try to make reporting easy.
 **Please do not open a public issue or pull request for security problems.**
 
 Use GitHub's private reporting instead:
-[github.com/iamtherealtim/tickethub/security/advisories/new](https://github.com/iamtherealtim/tickethub/security/advisories/new).
+[github.com/daemonlabsapp/tickethub/security/advisories/new](https://github.com/daemonlabsapp/tickethub/security/advisories/new).
 It reaches the maintainer directly, stays private until a fix ships, and
 needs no email address on your end.
 

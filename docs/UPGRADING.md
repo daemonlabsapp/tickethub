@@ -36,6 +36,12 @@ reads `X.Y.Z` and `docker/.env.example` pins `TICKETHUB_VERSION=X.Y`.
    This is also a good moment to put the key into `ENCRYPTION_KEY` in the
    Docker `.env` (see [backup.md](backup.md)).
 
+   **Docker users moving to 1.2.2 or later:** the images moved to
+   `ghcr.io/daemonlabsapp/`. Replace your `compose.yaml` with the new
+   [`docker/compose.yaml`](../docker/compose.yaml), or change
+   `ghcr.io/iamtherealtim/` to `ghcr.io/daemonlabsapp/` in its three
+   `image:` lines. With the old file, `docker compose pull` stays on 1.2.1.
+
    **If you use the inbound email webhook (upgrading to 1.2.1 or later):** mail from staff
    addresses sent through the webhook is filed only once **Trusted mail
    server** is filled in (Admin → Email settings → Inbound email), and only

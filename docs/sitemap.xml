@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://iamtherealtim.github.io/tickethub/</loc></url>
-  <url><loc>https://iamtherealtim.github.io/tickethub/intro.html</loc></url>
-  <url><loc>https://iamtherealtim.github.io/tickethub/install.html</loc></url>
-  <url><loc>https://iamtherealtim.github.io/tickethub/admin.html</loc></url>
-  <url><loc>https://iamtherealtim.github.io/tickethub/agent.html</loc></url>
-  <url><loc>https://iamtherealtim.github.io/tickethub/portal.html</loc></url>
-  <url><loc>https://iamtherealtim.github.io/tickethub/api.html</loc></url>
-  <url><loc>https://iamtherealtim.github.io/tickethub/faq.html</loc></url>
+  <url><loc>https://tickethub.daemonlabs.app/</loc></url>
+  <url><loc>https://tickethub.daemonlabs.app/intro.html</loc></url>
+  <url><loc>https://tickethub.daemonlabs.app/install.html</loc></url>
+  <url><loc>https://tickethub.daemonlabs.app/admin.html</loc></url>
+  <url><loc>https://tickethub.daemonlabs.app/agent.html</loc></url>
+  <url><loc>https://tickethub.daemonlabs.app/portal.html</loc></url>
+  <url><loc>https://tickethub.daemonlabs.app/api.html</loc></url>
+  <url><loc>https://tickethub.daemonlabs.app/faq.html</loc></url>
 </urlset>

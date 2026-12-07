@@ -5,13 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Introduction · TicketHub guide</title>
 <meta name="description" content="Who uses which part of TicketHub, its languages, and how this guide is organised.">
-<link rel="canonical" href="https://iamtherealtim.github.io/tickethub/intro.html">
+<link rel="canonical" href="https://tickethub.daemonlabs.app/intro.html">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="TicketHub">
 <meta property="og:title" content="Introduction · TicketHub guide">
 <meta property="og:description" content="Who uses which part of TicketHub, its languages, and how this guide is organised.">
-<meta property="og:url" content="https://iamtherealtim.github.io/tickethub/intro.html">
-<meta property="og:image" content="https://iamtherealtim.github.io/tickethub/assets/og.png">
+<meta property="og:url" content="https://tickethub.daemonlabs.app/intro.html">
+<meta property="og:image" content="https://tickethub.daemonlabs.app/assets/og.png">
 <meta property="og:image:width" content="1280">
 <meta property="og:image:height" content="640">
 <meta property="og:image:alt" content="TicketHub, a self-hosted IT service desk: the agent dashboard with SLA timers">
@@ -31,7 +31,7 @@
 <a href="intro.html">Guide</a>
 <a href="install.html">Install</a>
 <a href="api.html">API</a>
-<a href="https://github.com/iamtherealtim/tickethub">GitHub</a>
+<a href="https://github.com/daemonlabsapp/tickethub">GitHub</a>
 </nav>
 </header>
 <div class="layout">
@@ -186,7 +186,7 @@
 <h1>Introduction</h1>
 <p class="lede">TicketHub is a self-hosted IT service desk: tickets with SLAs and business hours, problems, changes and assets, a self-service portal with a knowledge base and service catalog, automations, email in and out, single sign-on, two-factor authentication, webhooks and a JSON API. It is one CodeIgniter 4 application on MySQL or MariaDB.</p>
 
-<p>This guide covers installing and running TicketHub, and using it as an administrator, an agent or a requester. It describes the current code on the <code>main</code> branch (the 1.2 line). Release notes are in the <a href="https://github.com/iamtherealtim/tickethub/blob/main/CHANGELOG.md">changelog</a>.</p>
+<p>This guide covers installing and running TicketHub, and using it as an administrator, an agent or a requester. It describes the current code on the <code>main</code> branch (the 1.2 line). Release notes are in the <a href="https://github.com/daemonlabsapp/tickethub/blob/main/CHANGELOG.md">changelog</a>.</p>
 
 <h2 id="roles">Roles: who sees what<a class="anchor" href="#roles" aria-label="Link to this section">#</a></h2>
 <p>Every account has one of four roles. Staff (administrators, supervisors and agents) work in the <strong>agent workspace</strong> at <code>/app</code>; requesters use the <strong>self-service portal</strong> at <code>/portal</code>. After signing in at <code>/login</code>, agents land in the workspace and everyone else in the portal.</p>
@@ -203,7 +203,7 @@
 
 <h2 id="languages">Languages and appearance<a class="anchor" href="#languages" aria-label="Link to this section">#</a></h2>
 <p>The whole interface ships in <strong>English and French</strong>: the portal, the sign-in pages, every agent screen and the Admin area. This guide is in English and uses the English labels. Each person picks <span class="ui">Automatic</span>, <span class="ui">English</span> or <span class="ui">Français</span> under <span class="ui">Language</span> in the account menu; the choice is saved to their account. The EN/FR links in the portal footer work too.</p>
-<p>TicketHub picks the language in this order: one just picked, the one chosen earlier in this browser session, the one saved to the account, the browser's language when TicketHub has it, then the site default (<span class="ui">Admin → Business hours → Default language</span>). Notification emails and the notes TicketHub writes on tickets stay in the site's default language. Adding a language is a copy of <code>app/Language/en/</code>; see <a href="https://github.com/iamtherealtim/tickethub/blob/main/docs/i18n.md">docs/i18n.md</a>.</p>
+<p>TicketHub picks the language in this order: one just picked, the one chosen earlier in this browser session, the one saved to the account, the browser's language when TicketHub has it, then the site default (<span class="ui">Admin → Business hours → Default language</span>). Notification emails and the notes TicketHub writes on tickets stay in the site's default language. Adding a language is a copy of <code>app/Language/en/</code>; see <a href="https://github.com/daemonlabsapp/tickethub/blob/main/docs/i18n.md">docs/i18n.md</a>.</p>
 <p><strong>Dark mode</strong> follows the operating system. The sun/moon button in the header, or <span class="ui">Appearance</span> in the account menu, forces Light or Dark; the choice is remembered per browser.</p>
 
 <h2 id="conventions">How to read this guide<a class="anchor" href="#conventions" aria-label="Link to this section">#</a></h2>
@@ -211,10 +211,10 @@
 <li><span class="ui">Admin → Email settings</span> means: open <span class="ui">Admin</span> in the workspace sidebar, then the <span class="ui">Email settings</span> tab.</li>
 <li><code>php spark …</code> commands run from the TicketHub folder on the server. With Docker, prefix them with <code>docker compose exec app</code>.</li>
 <li><code>&lt;base&gt;</code> stands for your site address, for example <code>https://helpdesk.example.com</code>.</li>
-<li>The Markdown documents in the repository (<a href="https://github.com/iamtherealtim/tickethub/blob/main/docs/https.md">https.md</a>, <a href="https://github.com/iamtherealtim/tickethub/blob/main/docs/backup.md">backup.md</a>, <a href="https://github.com/iamtherealtim/tickethub/blob/main/docs/UPGRADING.md">UPGRADING.md</a>, <a href="https://github.com/iamtherealtim/tickethub/blob/main/docs/api/README.md">api/README.md</a>) go into more depth on their topics; this guide links to them where it helps.</li>
+<li>The Markdown documents in the repository (<a href="https://github.com/daemonlabsapp/tickethub/blob/main/docs/https.md">https.md</a>, <a href="https://github.com/daemonlabsapp/tickethub/blob/main/docs/backup.md">backup.md</a>, <a href="https://github.com/daemonlabsapp/tickethub/blob/main/docs/UPGRADING.md">UPGRADING.md</a>, <a href="https://github.com/daemonlabsapp/tickethub/blob/main/docs/api/README.md">api/README.md</a>) go into more depth on their topics; this guide links to them where it helps.</li>
 </ul>
 <nav class="pager" aria-label="Previous and next page"><a href="index.html"><span>Back to</span>TicketHub home</a><a href="install.html" style="text-align:right"><span>Next</span>Install & operate</a></nav>
-<footer class="foot">TicketHub is open source under the MIT license · <a href="https://github.com/iamtherealtim/tickethub">github.com/iamtherealtim/tickethub</a> · <a href="https://github.com/iamtherealtim/tickethub/releases">Releases</a> · <a href="https://github.com/iamtherealtim/tickethub/blob/main/CHANGELOG.md">Changelog</a> · Found a mistake? <a href="https://github.com/iamtherealtim/tickethub/issues">Open an issue</a>.</footer>
+<footer class="foot">TicketHub is open source under the MIT license, made by <a href="https://www.daemonlabs.app/">Daemon Labs</a> · <a href="https://github.com/daemonlabsapp/tickethub">github.com/daemonlabsapp/tickethub</a> · <a href="https://github.com/daemonlabsapp/tickethub/releases">Releases</a> · <a href="https://github.com/daemonlabsapp/tickethub/blob/main/CHANGELOG.md">Changelog</a> · Found a mistake? <a href="https://github.com/daemonlabsapp/tickethub/issues">Open an issue</a>.</footer>
 </article>
 </main>
 </div>

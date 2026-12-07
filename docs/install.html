@@ -5,13 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Install & operate · TicketHub guide</title>
 <meta name="description" content="Docker Compose, manual install, HTTPS, scheduled jobs, upgrades and backups.">
-<link rel="canonical" href="https://iamtherealtim.github.io/tickethub/install.html">
+<link rel="canonical" href="https://tickethub.daemonlabs.app/install.html">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="TicketHub">
 <meta property="og:title" content="Install &amp; operate · TicketHub guide">
 <meta property="og:description" content="Docker Compose, manual install, HTTPS, scheduled jobs, upgrades and backups.">
-<meta property="og:url" content="https://iamtherealtim.github.io/tickethub/install.html">
-<meta property="og:image" content="https://iamtherealtim.github.io/tickethub/assets/og.png">
+<meta property="og:url" content="https://tickethub.daemonlabs.app/install.html">
+<meta property="og:image" content="https://tickethub.daemonlabs.app/assets/og.png">
 <meta property="og:image:width" content="1280">
 <meta property="og:image:height" content="640">
 <meta property="og:image:alt" content="TicketHub, a self-hosted IT service desk: the agent dashboard with SLA timers">
@@ -31,7 +31,7 @@
 <a href="intro.html">Guide</a>
 <a href="install.html">Install</a>
 <a href="api.html">API</a>
-<a href="https://github.com/iamtherealtim/tickethub">GitHub</a>
+<a href="https://github.com/daemonlabsapp/tickethub">GitHub</a>
 </nav>
 </header>
 <div class="layout">
@@ -200,10 +200,10 @@
 <p>The framework ships in <code>system/</code>, so no Composer step is needed at runtime, with one exception: <strong>SAML sign-in</strong> uses the <code>onelogin/php-saml</code> package. Run <code>composer install --no-dev</code> once to enable it. The Docker image already includes it.</p>
 
 <h2 id="docker">Docker Compose<a class="anchor" href="#docker" aria-label="Link to this section">#</a></h2>
-<p>TicketHub runs from two files: <a href="https://github.com/iamtherealtim/tickethub/blob/main/docker/compose.yaml"><code>docker/compose.yaml</code></a> and a <code>.env</code> next to it, which you create from <a href="https://github.com/iamtherealtim/tickethub/blob/main/docker/.env.example"><code>docker/.env.example</code></a>. Images are published to the GitHub Container Registry for amd64 and arm64, so nothing needs building.</p>
+<p>TicketHub runs from two files: <a href="https://github.com/daemonlabsapp/tickethub/blob/main/docker/compose.yaml"><code>docker/compose.yaml</code></a> and a <code>.env</code> next to it, which you create from <a href="https://github.com/daemonlabsapp/tickethub/blob/main/docker/.env.example"><code>docker/.env.example</code></a>. Images are published to the GitHub Container Registry for amd64 and arm64, so nothing needs building.</p>
 <pre><code>mkdir tickethub &amp;&amp; cd tickethub
-curl -fsSLO https://raw.githubusercontent.com/iamtherealtim/tickethub/main/docker/compose.yaml
-curl -fsSL  https://raw.githubusercontent.com/iamtherealtim/tickethub/main/docker/.env.example -o .env
+curl -fsSLO https://raw.githubusercontent.com/daemonlabsapp/tickethub/main/docker/compose.yaml
+curl -fsSL  https://raw.githubusercontent.com/daemonlabsapp/tickethub/main/docker/.env.example -o .env
 nano .env                       # set DB_PASSWORD and TICKETHUB_DOMAIN
 docker compose up -d
 docker compose exec app php spark tickethub:setup --email you@company.com --name "Your Name"</code></pre>
@@ -243,7 +243,7 @@ docker compose exec app php spark tickethub:setup --email you@company.com --name
 
 <h2 id="https">HTTPS and the site address<a class="anchor" href="#https" aria-label="Link to this section">#</a></h2>
 <p>TicketHub needs to know the address people use: every link in notification emails, every redirect and every single sign-on callback is built from it. It also needs HTTPS, so passwords and sessions are encrypted; Microsoft Entra ID, OIDC and SAML won't send users back to a plain <code>http://</code> address.</p>
-<p><span class="ui">Admin → Address &amp; HTTPS</span> shows the configured address next to how you actually reached the page, whether HTTPS works and a proxy is trusted, the certificate's issuer and expiry, and the exact callback URLs for identity providers. When something needs fixing it gives the fix as a line to copy, and administrators see a banner across the workspace until it is fixed. The full guide is <a href="https://github.com/iamtherealtim/tickethub/blob/main/docs/https.md">docs/https.md</a>.</p>
+<p><span class="ui">Admin → Address &amp; HTTPS</span> shows the configured address next to how you actually reached the page, whether HTTPS works and a proxy is trusted, the certificate's issuer and expiry, and the exact callback URLs for identity providers. When something needs fixing it gives the fix as a line to copy, and administrators see a banner across the workspace until it is fixed. The full guide is <a href="https://github.com/daemonlabsapp/tickethub/blob/main/docs/https.md">docs/https.md</a>.</p>
 
 <h3 id="tls-modes">Docker: pick a certificate mode<a class="anchor" href="#tls-modes" aria-label="Link to this section">#</a></h3>
 <p>Set <code>TICKETHUB_DOMAIN=helpdesk.example.com</code> and point its DNS record at the Docker host first (an internal DNS record is fine for internal sites). Then choose <code>TICKETHUB_TLS</code>:</p>
@@ -283,13 +283,13 @@ TICKETHUB_HTTPS_BIND=192.168.1.51:443</code></pre>
     file_server
     encode zstd gzip
 }</code></pre>
-<p>nginx needs <code>root /var/www/tickethub/public;</code>, <code>location / { try_files $uri $uri/ /index.php?$args; }</code> and a PHP-FPM location with <code>fastcgi_param HTTPS on;</code>; certbot issues the certificate. Apache needs <code>DocumentRoot /var/www/tickethub/public</code> with <code>AllowOverride All</code> (the shipped <code>.htaccess</code> does the rewrites). Complete copy-paste configs are in <a href="https://github.com/iamtherealtim/tickethub/blob/main/docs/https.md#manual-installs">docs/https.md</a>.</p>
+<p>nginx needs <code>root /var/www/tickethub/public;</code>, <code>location / { try_files $uri $uri/ /index.php?$args; }</code> and a PHP-FPM location with <code>fastcgi_param HTTPS on;</code>; certbot issues the certificate. Apache needs <code>DocumentRoot /var/www/tickethub/public</code> with <code>AllowOverride All</code> (the shipped <code>.htaccess</code> does the rewrites). Complete copy-paste configs are in <a href="https://github.com/daemonlabsapp/tickethub/blob/main/docs/https.md#manual-installs">docs/https.md</a>.</p>
 <p><strong>Behind a separate reverse proxy or load balancer</strong> that terminates HTTPS, tell TicketHub to trust it, or you get a redirect loop. List only the proxy's own addresses, never a range visitors come from. The proxy must send <code>X-Forwarded-Proto: https</code> and <code>X-Forwarded-For</code>.</p>
 <pre><code>php spark tickethub:url https://helpdesk.example.com/ --trust-proxy=10.0.0.5</code></pre>
 <p>Plain http on a LAN works for a closed test network (<code>--allow-http</code>, or <code>APP_BASE_URL=http://…</code> with an empty <code>TICKETHUB_DOMAIN</code> in Docker), but passwords cross the network unencrypted and SSO won't work.</p>
 
 <h2 id="manual">Manual install<a class="anchor" href="#manual" aria-label="Link to this section">#</a></h2>
-<pre><code>git clone https://github.com/iamtherealtim/tickethub.git tickethub &amp;&amp; cd tickethub
+<pre><code>git clone https://github.com/daemonlabsapp/tickethub.git tickethub &amp;&amp; cd tickethub
 composer install --no-dev           # optional, only needed for SAML sign-in
 cp env.production.example .env      # then edit: database.default.*
 php spark key:generate              # writes encryption.key into .env
@@ -369,7 +369,7 @@ git fetch --tags &amp;&amp; git checkout vX.Y.Z
 php spark migrate --all
 php spark migrate:status     # every row should read as applied
 php spark cache:clear</code></pre>
-<p>Then run <code>php spark tickets:cron</code> once by hand and confirm it exits 0, check the release notes for new settings, and smoke-test. If anything is wrong, restore the dump and <code>writable/</code>, check out the previous tag and clear the cache again. Full procedure: <a href="https://github.com/iamtherealtim/tickethub/blob/main/docs/UPGRADING.md">docs/UPGRADING.md</a>.</p>
+<p>Then run <code>php spark tickets:cron</code> once by hand and confirm it exits 0, check the release notes for new settings, and smoke-test. If anything is wrong, restore the dump and <code>writable/</code>, check out the previous tag and clear the cache again. Full procedure: <a href="https://github.com/daemonlabsapp/tickethub/blob/main/docs/UPGRADING.md">docs/UPGRADING.md</a>.</p>
 
 <h2 id="backups">Backups and restore<a class="anchor" href="#backups" aria-label="Link to this section">#</a></h2>
 <p>A complete backup is three things. Back up all three; the first two can't be fully used without the third.</p>
@@ -400,9 +400,9 @@ docker compose exec app grep '^encryption.key' .env</code></pre>
 <li>Run <code>php spark migrate --all</code> and <code>php spark cache:clear</code> (Docker does both on start).</li>
 <li>Check <span class="ui">Admin → Email settings → Send test</span>, and sign in once with SSO and 2FA if you use them.</li>
 </ol>
-<p>If the key is lost, the data is fine but the secrets must be entered again, webhooks re-created, and 2FA reset for everyone who had it. See <a href="https://github.com/iamtherealtim/tickethub/blob/main/docs/backup.md#if-the-key-is-lost">docs/backup.md</a>.</p>
+<p>If the key is lost, the data is fine but the secrets must be entered again, webhooks re-created, and 2FA reset for everyone who had it. See <a href="https://github.com/daemonlabsapp/tickethub/blob/main/docs/backup.md#if-the-key-is-lost">docs/backup.md</a>.</p>
 <nav class="pager" aria-label="Previous and next page"><a href="intro.html"><span>Previous</span>Introduction</a><a href="admin.html" style="text-align:right"><span>Next</span>Administrator guide</a></nav>
-<footer class="foot">TicketHub is open source under the MIT license · <a href="https://github.com/iamtherealtim/tickethub">github.com/iamtherealtim/tickethub</a> · <a href="https://github.com/iamtherealtim/tickethub/releases">Releases</a> · <a href="https://github.com/iamtherealtim/tickethub/blob/main/CHANGELOG.md">Changelog</a> · Found a mistake? <a href="https://github.com/iamtherealtim/tickethub/issues">Open an issue</a>.</footer>
+<footer class="foot">TicketHub is open source under the MIT license, made by <a href="https://www.daemonlabs.app/">Daemon Labs</a> · <a href="https://github.com/daemonlabsapp/tickethub">github.com/daemonlabsapp/tickethub</a> · <a href="https://github.com/daemonlabsapp/tickethub/releases">Releases</a> · <a href="https://github.com/daemonlabsapp/tickethub/blob/main/CHANGELOG.md">Changelog</a> · Found a mistake? <a href="https://github.com/daemonlabsapp/tickethub/issues">Open an issue</a>.</footer>
 </article>
 </main>
 </div>

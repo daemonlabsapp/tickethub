@@ -106,7 +106,7 @@ if ($docker) {
 } else {
     $howto = '<p>' . lang('Admin.address.how.manual') . '</p>'
         . $code('php spark tickethub:url https://helpdesk.example.com/')
-        . '<p class="mt-2">' . lang('Admin.address.how.manualAfter', ['<code class="font-mono">.env</code>', '<a class="text-brand font-medium hover:underline" href="https://github.com/iamtherealtim/tickethub/blob/main/docs/https.md" target="_blank" rel="noopener">' . lang('Admin.address.how.setupsLink') . '</a>', '<code class="font-mono">--trust-proxy=&lt;' . esc(lang('Admin.address.how.itsIp')) . '&gt;</code>']) . '</p>';
+        . '<p class="mt-2">' . lang('Admin.address.how.manualAfter', ['<code class="font-mono">.env</code>', '<a class="text-brand font-medium hover:underline" href="https://github.com/daemonlabsapp/tickethub/blob/main/docs/https.md" target="_blank" rel="noopener">' . lang('Admin.address.how.setupsLink') . '</a>', '<code class="font-mono">--trust-proxy=&lt;' . esc(lang('Admin.address.how.itsIp')) . '&gt;</code>']) . '</p>';
 }
 echo th_card(th_card_head(esc(lang('Admin.address.how.title'))) . '<div class="p-4 text-[13px] text-ink-500 leading-relaxed">' . $howto
     . '<p class="mt-2 text-muted">' . lang('Admin.address.how.notEditable') . '</p></div>');
