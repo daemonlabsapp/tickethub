@@ -634,6 +634,9 @@ $orgSelect = static function (?int $current) use ($orgs) {
             . '<div><label class="block"><span class="block text-[12px] font-medium text-ink-500 mb-1">' . esc(lang('Admin.mail.inbound.reopen')) . '</span>'
             . '<input type="number" min="0" max="365" name="inbound_reopen_days" value="' . esc((string) ($settings['inbound_reopen_days'] ?? '5'), 'attr') . '" class="' . $inputCls . '"></label>'
             . '<p class="text-[12px] text-faint mt-1">' . esc(lang('Admin.mail.inbound.reopenHint')) . '</p></div>'
+            . '<div class="sm:col-span-2"><label class="block"><span class="block text-[12px] font-medium text-ink-500 mb-1">' . esc(lang('Admin.mail.imap.trusted')) . ' <span class="font-normal text-muted">' . esc(lang('Admin.mail.imap.trustedHint')) . '</span></span>'
+            . '<input name="inbound_trusted_authserv" value="' . esc($settings['inbound_trusted_authserv'] ?? '', 'attr') . '" placeholder="mx.google.com" autocomplete="off" class="' . $inputCls . '"></label>'
+            . '<p class="text-[12px] text-faint mt-1">' . $tx('Admin.mail.inbound.trustedNote', ['<i>Authentication-Results</i>']) . '</p></div>'
             . '</div>'
             . '<div class="flex items-center gap-2">'
             . th_btn(esc(lang('Common.btn.save')), 'type="submit"', 'brand', '', 'md')

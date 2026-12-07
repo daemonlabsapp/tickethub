@@ -291,7 +291,7 @@ X-TicketHub-Signature: sha256=&lt;hex HMAC-SHA256 of the raw body, keyed with th
 <li><code>from</code>, and <code>subject</code> or <code>text</code>, are required; the rest is optional.</li>
 <li>An INC-/SR- code in the subject, or a known message id, appends a reply (and reopens the ticket if needed); anything else opens a new incident for the sender. Unknown senders follow the policy in Email settings.</li>
 <li>On a new ticket, <code>to</code> and <code>cc</code> become its Cc list; they are ignored on replies.</li>
-<li><code>headers</code> feeds the auto-reply guard and the staff check: mail claiming to come from an agent is dropped unless <code>Authentication-Results</code> shows a DMARC or aligned DKIM pass.</li>
+<li><code>headers</code> feeds the auto-reply guard and the staff check. A value can be a string, or a list of strings, topmost first, for a header that appears more than once. Mail claiming to come from an agent is filed only when the topmost <code>Authentication-Results</code> stamped by the <a href="admin.html#inbound-webhook">trusted mail server</a> named in Admin shows a DMARC or aligned DKIM pass. Pass every <code>Authentication-Results</code> header, in order: the sender can add their own further down.</li>
 <li>Mail providers' inbound webhooks (Mailgun routes, SendGrid Inbound Parse, Postmark) post their own formats, mostly <code>multipart/form-data</code>, which gets a <code>415</code>. Put a small relay, such as a serverless function, in between to map their fields onto this JSON.</li>
 </ul>
 <p>For most desks the <a href="admin.html#imap">IMAP</a> or <a href="admin.html#graph-inbox">Microsoft 365</a> mailbox is simpler than a webhook.</p>

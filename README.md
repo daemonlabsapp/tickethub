@@ -311,9 +311,13 @@ Three ways to turn mail into tickets and replies:
   When the mail opens a new ticket, `to` and `cc` become its Cc list (see
   *Cc on tickets* below); they are ignored on replies.
   `headers` feeds the auto-reply guard (`Auto-Submitted`, `Precedence`,
-  `X-Auto-Response-Suppress`) and the staff check: mail claiming to come
-  from an agent is dropped unless `Authentication-Results` shows a DMARC
-  or aligned DKIM pass. Mailgun routes, SendGrid Inbound Parse and Postmark
+  `X-Auto-Response-Suppress`) and the staff check. A header can be a string,
+  or a list of strings, topmost first, when it appears more than once. Mail
+  claiming to come from an agent is filed only when the topmost
+  `Authentication-Results` stamped by the *Trusted mail server* named in the
+  webhook's settings shows a DMARC or aligned DKIM pass, so pass every
+  `Authentication-Results` header, in order; left blank, mail from staff
+  addresses is not filed. Mailgun routes, SendGrid Inbound Parse and Postmark
   inbound post their own formats (mostly `multipart/form-data`, which gets a
   `415`), so put a small relay — a serverless function or script — in
   between that maps their fields onto this JSON. Unknown senders are handled
@@ -322,7 +326,7 @@ Three ways to turn mail into tickets and replies:
 ### SSO / SAML / OIDC / LDAP and 2FA
 
 <!-- SECTION: identity -->
-**Two-factor authentication.** Any user can enrol an authenticator app (Google or Microsoft Authenticator, Authy, 1Password) at Account → Security: scan the QR code, confirm a code, and save the ten one-time recovery codes. Admin → Identity & 2FA sets the policy (optional, required for agents, or required for everyone); users in scope are held on the Security page until enrolled. Administrators can reset a user's 2FA there. Secrets are encrypted at rest when `encryption.key` is set.
+**Two-factor authentication.** Any user can enrol an authenticator app (Google or Microsoft Authenticator, Authy, 1Password) at Account → Security: scan the QR code, confirm a code, and save the ten one-time recovery codes. Admin → Identity & 2FA sets the policy (optional, required for agents, or required for everyone); users in scope are held on the Security page until enrolled, and can't open attachments until then. API tokens are not covered: an administrator issues each one, and it works without 2FA. Administrators can reset a user's 2FA there. Secrets are encrypted at rest when `encryption.key` is set.
 
 **Single sign-on (Microsoft Entra ID).** Admin → Single sign-on: tenant, client ID and secret; redirect URI `<base>/auth/azure/callback`. Optional Entra group IDs map members to Agent or Administrator.
 

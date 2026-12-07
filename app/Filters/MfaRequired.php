@@ -15,8 +15,9 @@ use CodeIgniter\HTTP\ResponseInterface;
 /**
  * Enforces the admin's `mfa_required_roles` policy (none | agents | all): a
  * signed-in user in scope who has not enrolled an authenticator is sent to
- * the security page until they do. Sign-in, sign-out, the security page
- * itself, file downloads and the token API are left alone.
+ * the security page until they do, attachments included. Sign-in,
+ * sign-out and the security page itself are left alone, and so is the token
+ * API: an administrator issues each token, and tokens don't carry 2FA.
  */
 class MfaRequired implements FilterInterface
 {
@@ -33,7 +34,7 @@ class MfaRequired implements FilterInterface
 
         $path = trim($request->getUri()->getPath(), '/');
 
-        foreach (['login', 'logout', 'account/security', 'account/new-password', 'account/password', 'files', 'api', 'auth'] as $prefix) {
+        foreach (['login', 'logout', 'account/security', 'account/new-password', 'account/password', 'api', 'auth'] as $prefix) {
             if ($path === $prefix || str_starts_with($path, $prefix . '/')) {
                 return null;
             }
