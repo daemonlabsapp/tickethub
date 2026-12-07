@@ -31,9 +31,14 @@ class Exceptions extends BaseConfig
      * Any status codes here will NOT be logged if logging is turned on.
      * By default, only 404 (Page Not Found) exceptions are ignored.
      *
+     * 400 too: it is the client's mistake, not the app's, and a request with a
+     * disallowed character in its URI (a scanner trying ";" or "%00") would
+     * otherwise write a critical entry with a stack trace every time, burying
+     * real errors and filling the log.
+     *
      * @var list<int>
      */
-    public array $ignoreCodes = [404];
+    public array $ignoreCodes = [400, 404];
 
     /**
      * --------------------------------------------------------------------------

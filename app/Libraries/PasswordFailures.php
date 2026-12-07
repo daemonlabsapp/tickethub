@@ -10,6 +10,13 @@ namespace App\Libraries;
  * (sign-in, changing the password, confirming a 2FA change) pauses for
  * LOCK_SECONDS. The counter is shared: guesses at the "current password" box
  * of a hijacked session count against the same budget as guesses at /login.
+ *
+ * Except from a browser that has completed a sign-in to the account before
+ * (KnownDevice): its failures have a counter of their own, the same LIMIT,
+ * and the account's pause does not apply to it. Without that, anyone who
+ * knows an address could keep its owner out by typing ten wrong passwords
+ * every quarter of an hour. Pass the token KnownDevice::token() returns, or
+ * null for an unknown browser.
  */
 final class PasswordFailures
 {
@@ -24,20 +31,34 @@ final class PasswordFailures
         return 'loginfail_' . md5(Users::normalize($email));
     }
 
-    public static function locked(string $email): bool
+    /**
+     * A known browser's own counter.
+     */
+    public static function deviceKey(string $device): string
     {
-        return (int) cache(self::key($email)) >= self::LIMIT;
+        return 'loginfail_device_' . md5($device);
     }
 
-    public static function record(string $email): void
+    public static function locked(string $email, ?string $device = null): bool
     {
-        $key = self::key($email);
+        return (int) cache(self::counter($email, $device)) >= self::LIMIT;
+    }
+
+    public static function record(string $email, ?string $device = null): void
+    {
+        $key = self::counter($email, $device);
         cache()->save($key, (int) cache($key) + 1, self::LOCK_SECONDS);
     }
 
-    public static function clear(string $email): void
+    /**
+     * After a right password: clears the counter that applied. A known
+     * browser's success leaves the account's counter alone, so someone
+     * guessing from elsewhere does not get a fresh allowance every time the
+     * owner signs in.
+     */
+    public static function clear(string $email, ?string $device = null): void
     {
-        cache()->delete(self::key($email));
+        cache()->delete(self::counter($email, $device));
     }
 
     /**
@@ -46,5 +67,10 @@ final class PasswordFailures
     public static function lockMinutes(): int
     {
         return (int) ceil(self::LOCK_SECONDS / MINUTE);
+    }
+
+    private static function counter(string $email, ?string $device): string
+    {
+        return $device === null ? self::key($email) : self::deviceKey($device);
     }
 }

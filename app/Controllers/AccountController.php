@@ -6,6 +6,7 @@ namespace App\Controllers;
 
 use App\Enums\Role;
 use App\Libraries\Audit;
+use App\Libraries\KnownDevice;
 use App\Libraries\NotificationPrefs;
 use App\Libraries\PasswordFailures;
 use App\Libraries\Settings;
@@ -66,18 +67,20 @@ class AccountController extends BaseController
 
         // The same per-account failure cap as sign-in (shared counter), so a
         // stolen session cannot guess the current password without limit.
-        if (PasswordFailures::locked($this->me['email'])) {
+        // A browser known for the account has a cap of its own (KnownDevice).
+        $device = KnownDevice::token($this->request, $this->me['email']);
+        if (PasswordFailures::locked($this->me['email'], $device)) {
             Audit::log('password.change_paused', $this->me['email']);
             $this->toast(self::passwordPausedMessage(), 'warn');
         } elseif (! password_verify($current, (string) $this->account()['password_hash'])) {
-            PasswordFailures::record($this->me['email']);
+            PasswordFailures::record($this->me['email'], $device);
             $this->toast(lang('Account.toast.wrongCurrent'), 'warn');
         } elseif ($problem = self::passwordProblem($new, $this->me['email'])) {
             $this->toast($problem, 'warn');
         } elseif ($new !== $confirm) {
             $this->toast(lang('Account.toast.mismatch'), 'warn');
         } else {
-            PasswordFailures::clear($this->me['email']);
+            PasswordFailures::clear($this->me['email'], $device);
             $this->db->table('users')->where('id', $this->me['id'])->update([
                 'password_hash'        => password_hash($new, PASSWORD_DEFAULT),
                 'must_change_password' => 0,
@@ -267,18 +270,19 @@ class AccountController extends BaseController
             return false;
         }
         if ($this->hasLocalPassword()) {
-            if (PasswordFailures::locked($this->me['email'])) {
+            $device = KnownDevice::token($this->request, $this->me['email']);
+            if (PasswordFailures::locked($this->me['email'], $device)) {
                 Audit::log('2fa.confirm_paused', $this->me['email']);
                 $this->toast(self::passwordPausedMessage(), 'warn');
 
                 return false;
             }
             if (password_verify((string) $this->request->getPost('password'), (string) $this->account()['password_hash'])) {
-                PasswordFailures::clear($this->me['email']);
+                PasswordFailures::clear($this->me['email'], $device);
 
                 return true;
             }
-            PasswordFailures::record($this->me['email']);
+            PasswordFailures::record($this->me['email'], $device);
             $this->toast(lang('Account.toast.wrongPassword'), 'warn');
 
             return false;

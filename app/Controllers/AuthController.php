@@ -7,6 +7,7 @@ namespace App\Controllers;
 use App\Enums\Role;
 use App\Libraries\Audit;
 use App\Libraries\Branding;
+use App\Libraries\KnownDevice;
 use App\Libraries\Ldap;
 use App\Libraries\Oidc;
 use App\Libraries\PasswordFailures;
@@ -314,7 +315,9 @@ class AuthController extends BaseController
         // Throttles: 5 attempts per minute per IP+email, 20 per 15 minutes per IP
         // (password spraying across accounts), and — independent of IP — a cap on
         // failed passwords per account (PasswordFailures, shared with the
-        // "current password" checks).
+        // "current password" checks). A browser that has signed in to this
+        // account before has a cap of its own, so a stranger who pauses the
+        // account does not lock its owner out (KnownDevice).
         $throttler  = service('throttler');
         $ip         = $this->request->getIPAddress();
         $perAccount = $throttler->check('login_' . md5($ip . '|' . $email), 5, MINUTE);
@@ -326,8 +329,9 @@ class AuthController extends BaseController
             return redirect()->to('/login');
         }
 
-        if (PasswordFailures::locked($email)) {
-            Audit::log('login.account_paused', $email);
+        $device = KnownDevice::token($this->request, $email);
+        if (PasswordFailures::locked($email, $device)) {
+            Audit::log($device === null ? 'login.account_paused' : 'login.device_paused', $email);
             $this->session->setFlashdata('error', 'Too many attempts. Wait a few minutes, then try again.');
 
             return redirect()->to('/login');
@@ -385,12 +389,12 @@ class AuthController extends BaseController
         }
         if (! $ok) {
             Audit::log('login.failed', $email);
-            PasswordFailures::record($email);
+            PasswordFailures::record($email, $device);
             $this->session->setFlashdata('error', $failMessage);
 
             return redirect()->to('/login');
         }
-        PasswordFailures::clear($email);
+        PasswordFailures::clear($email, $device);
         if (! (int) $user['active']) {
             $this->session->setFlashdata('error', 'This account has been deactivated. Contact an administrator.');
 
@@ -461,6 +465,7 @@ class AuthController extends BaseController
         if ($remember) {
             $this->issueRememberCookie((int) $user['id']);
         }
+        KnownDevice::remember($this->request, $this->response, (string) $user['email']);
         if (($user['auth_provider'] ?? null) !== $provider) {
             $this->db->table('users')->where('id', $user['id'])->update(['auth_provider' => $provider]);
         }
@@ -470,7 +475,8 @@ class AuthController extends BaseController
         $this->toast(lang('Auth.toast.welcome', [explode(' ', $user['name'])[0]]));
 
         // withCookies(): a RedirectResponse does not inherit cookies set on the
-        // controller response, so the remember-me cookie would otherwise be lost.
+        // controller response, so the remember-me and device cookies would
+        // otherwise be lost.
         return redirect()->to($agent ? '/app/dashboard' : '/portal')->withCookies();
     }
 
