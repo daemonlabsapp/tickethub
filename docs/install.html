@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Install & operate · TicketHub guide</title>
+<meta name="description" content="Docker Compose, manual install, HTTPS, scheduled jobs, upgrades and backups.">
+<link rel="stylesheet" href="assets/guide.css">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<script>document.documentElement.classList.add('js')</script>
+<script src="assets/guide.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header class="top">
+<a class="brand" href="index.html"><span class="mark" aria-hidden="true">TH</span>TicketHub <small>guide</small></a>
+<button class="menu-btn" type="button" aria-controls="sidebar" aria-expanded="false">Menu</button>
+<nav class="top-links" aria-label="Project">
+<a href="install.html">Install</a>
+<a href="https://github.com/iamtherealtim/tickethub">GitHub</a>
+<a href="https://github.com/iamtherealtim/tickethub/blob/main/CHANGELOG.md">Changelog</a>
+</nav>
+</header>
+<div class="layout">
+<nav class="side" id="sidebar" aria-label="Guide">
+<label class="search-label" for="guide-search">Search the guide</label>
+<input type="search" id="guide-search" placeholder="e.g. IMAP, SLA, 2FA" autocomplete="off">
+<p class="hit-none">No sections match.</p>
+<details>
+<summary><a href="index.html">Overview</a></summary>
+<ul>
+<li data-k="administrator supervisor agent requester permissions"><a href="index.html#roles">Roles: who sees what</a></li>
+<li data-k="screenshots"><a href="index.html#tour">A quick tour</a></li>
+<li data-k="french français locale translation dark mode theme"><a href="index.html#languages">Languages and appearance</a></li>
+<li><a href="index.html#conventions">How to read this guide</a></li>
+</ul>
+</details>
+<details open>
+<summary><a href="install.html" aria-current="page">Install & operate</a></summary>
+<ul>
+<li data-k="php version mysql mariadb browser extensions"><a href="install.html#requirements">Requirements</a></li>
+<li data-k="compose dockge portainer truenas quick start"><a href="install.html#docker">Docker Compose</a></li>
+<li class="lvl3"><a href="install.html#docker-services">What runs, and where data lives</a></li>
+<li class="lvl3" data-k="environment variables TICKETHUB_VERSION ENCRYPTION_KEY CRON_DAILY_AT"><a href="install.html#docker-env">The Docker .env</a></li>
+<li data-k="certificate tls caddy lets encrypt ssl TICKETHUB_TLS"><a href="install.html#https">HTTPS and the site address</a></li>
+<li class="lvl3"><a href="install.html#tls-modes">Docker: pick a certificate mode</a></li>
+<li class="lvl3"><a href="install.html#ports">Ports 80 and 443 already taken</a></li>
+<li class="lvl3" data-k="nginx apache certbot reverse proxy trust-proxy tickethub:url"><a href="install.html#https-manual">Manual install: address and HTTPS</a></li>
+<li data-k="git clone composer key:generate migrate setup"><a href="install.html#manual">Manual install</a></li>
+<li class="lvl3" data-k="production env encryption writable permissions"><a href="install.html#checklist">Production checklist</a></li>
+<li class="lvl3" data-k="seed seeder TicketHubSeeder php spark serve"><a href="install.html#demo">Demo data</a></li>
+<li data-k="getting started after install"><a href="install.html#first-steps">First steps after installing</a></li>
+<li data-k="crontab scheduler task scheduler tickets:cron digest retention webhooks"><a href="install.html#cron">Scheduled jobs</a></li>
+<li data-k="update upgrade migrate pull release"><a href="install.html#upgrading">Upgrading</a></li>
+<li class="lvl3"><a href="install.html#upgrade-docker">With Docker</a></li>
+<li class="lvl3"><a href="install.html#upgrade-manual">Manual install</a></li>
+<li data-k="backup restore encryption key mysqldump volume"><a href="install.html#backups">Backups and restore</a></li>
+<li class="lvl3"><a href="install.html#backup-manual">Manual install</a></li>
+<li class="lvl3"><a href="install.html#backup-docker">Docker</a></li>
+<li class="lvl3"><a href="install.html#restore">Restoring</a></li>
+</ul>
+</details>
+<details>
+<summary><a href="admin.html">Administrator guide</a></summary>
+<ul>
+<li data-k="invite staff role supervisor administrator deactivate"><a href="admin.html#agents">Agents &amp; roles</a></li>
+<li data-k="requesters add person export anonymize gdpr"><a href="admin.html#people">People</a></li>
+<li data-k="csv bulk upload people template"><a href="admin.html#import">Import people</a></li>
+<li data-k="organizations company domain sharing"><a href="admin.html#orgs">Organizations</a></li>
+<li data-k="teams queue default team unstaffed"><a href="admin.html#groups">Groups</a></li>
+<li data-k="routing rules default team fallback balance assign"><a href="admin.html#routing">Routing</a></li>
+<li data-k="service level agreement first response resolution priority clock"><a href="admin.html#sla">SLA policies</a></li>
+<li data-k="business hours calendar holidays timezone default language"><a href="admin.html#hours">Business hours</a></li>
+<li data-k="automations auto-close nudge escalate time based rules placeholders log run now"><a href="admin.html#rules">Automations</a></li>
+<li data-k="category rename reorder deactivate default types statuses"><a href="admin.html#categories">Categories</a></li>
+<li data-k="ticket templates recurring scheduled tickets tasks onboarding"><a href="admin.html#templates">Ticket templates</a></li>
+<li class="lvl3" data-k="schedule cron daily weekly monthly"><a href="admin.html#recurring">Recurring tickets</a></li>
+<li data-k="custom fields dropdown checkbox date lookup portal form"><a href="admin.html#fields">Ticket fields</a></li>
+<li data-k="canned responses macros shortcut placeholders"><a href="admin.html#canned">Canned responses</a></li>
+<li data-k="notification emails placeholders subject body"><a href="admin.html#email-templates">Email templates</a></li>
+<li data-k="smtp outgoing mail graph microsoft 365 imap gmail inbound webhook mailbox reopen window unknown senders"><a href="admin.html#email-settings">Email settings</a></li>
+<li class="lvl3" data-k="smtp send test from address"><a href="admin.html#smtp">Outgoing email: SMTP</a></li>
+<li class="lvl3" data-k="microsoft 365 graph mail.send application access policy"><a href="admin.html#graph-send">Outgoing email: Microsoft 365 (Graph API)</a></li>
+<li class="lvl3" data-k="microsoft 365 mailbox mail.readwrite poll shared mailbox"><a href="admin.html#graph-inbox">Incoming: Microsoft 365 mailbox</a></li>
+<li class="lvl3" data-k="imap gmail fastmail dovecot app password trusted mail server authentication-results"><a href="admin.html#imap">Incoming: IMAP mailbox</a></li>
+<li class="lvl3" data-k="inbound email webhook secret relay mailgun sendgrid postmark"><a href="admin.html#inbound-webhook">Incoming: inbound email webhook</a></li>
+<li class="lvl3" data-k="unknown senders reopen window threading cc auto-reply note"><a href="admin.html#mail-intake-rules">How incoming mail is handled</a></li>
+<li data-k="logo favicon colour color service name sign-in headline"><a href="admin.html#branding">Branding</a></li>
+<li data-k="site address https certificate root ca callback urls proxy"><a href="admin.html#address">Address &amp; HTTPS</a></li>
+<li data-k="microsoft entra id azure ad single sign-on groups claim tenant"><a href="admin.html#sso">Single sign-on (Microsoft Entra ID)</a></li>
+<li data-k="two-factor 2fa mfa totp require sso oidc google saml ldap active directory"><a href="admin.html#identity">Identity &amp; 2FA</a></li>
+<li class="lvl3" data-k="enforce sso"><a href="admin.html#require-sso">Require single sign-on</a></li>
+<li class="lvl3" data-k="authenticator recovery codes reset 2fa"><a href="admin.html#mfa">Two-factor authentication</a></li>
+<li class="lvl3" data-k="openid connect google workspace okta keycloak auth0 authentik jumpcloud"><a href="admin.html#oidc">OpenID Connect (Google, Okta, Keycloak…)</a></li>
+<li class="lvl3" data-k="saml 2.0 okta onelogin adfs pingfederate metadata acs entity id"><a href="admin.html#saml">SAML 2.0</a></li>
+<li class="lvl3" data-k="ldap active directory bind dn memberof user filter"><a href="admin.html#ldap">LDAP / Active Directory</a></li>
+<li data-k="api tokens pdq connect asset inventory sync"><a href="admin.html#integrations">Integrations</a></li>
+<li class="lvl3" data-k="bearer token create revoke expiry"><a href="admin.html#api-tokens">API tokens</a></li>
+<li class="lvl3" data-k="pdq connect devices assets sync api key"><a href="admin.html#pdq">PDQ Connect</a></li>
+<li data-k="outbound webhooks signing secret hmac events slack teams siem private networks"><a href="admin.html#webhooks">Webhooks</a></li>
+<li data-k="audit trail sign-ins admin changes"><a href="admin.html#audit">Audit log</a></li>
+<li data-k="data retention purge closed tickets logs gdpr"><a href="admin.html#data">Data retention</a></li>
+</ul>
+</details>
+<details>
+<summary><a href="agent.html">Agent guide</a></summary>
+<ul>
+<li data-k="sidebar navigation header search bell account menu past due"><a href="agent.html#workspace">Finding your way around</a></li>
+<li data-k="kpi breach horizon workload my queue claim announcements satisfaction csat"><a href="agent.html#dashboard">Dashboard</a></li>
+<li data-k="ticket list views filters sort bulk export csv compact"><a href="agent.html#queue">The ticket queue</a></li>
+<li class="lvl3"><a href="agent.html#views">Views</a></li>
+<li class="lvl3"><a href="agent.html#filters">Search, filters and sorting</a></li>
+<li class="lvl3" data-k="bulk actions merge delete assign"><a href="agent.html#bulk">Bulk actions and export</a></li>
+<li data-k="raise ticket on behalf phone walk-up template requester"><a href="agent.html#new-ticket">Raising a ticket</a></li>
+<li data-k="ticket page conversation sidebar details resolve reopen escalate merge delete"><a href="agent.html#ticket">The ticket page</a></li>
+<li class="lvl3" data-k="details properties requester history"><a href="agent.html#sidebar">The sidebar</a></li>
+<li data-k="reply private note markdown composer attach resolve on send ctrl enter"><a href="agent.html#replying">Replies and private notes</a></li>
+<li class="lvl3" data-k="presence someone else viewing replying collision held"><a href="agent.html#collision">When someone else is on the ticket</a></li>
+<li class="lvl3" data-k="reply by email note quoted"><a href="agent.html#email-replies">Replying by email</a></li>
+<li data-k="tasks watchers cc tags time logged linked tickets assets custom fields"><a href="agent.html#collaboration">Tasks, watchers, Cc, time and links</a></li>
+<li class="lvl3" data-k="merge duplicate"><a href="agent.html#merge">Merging</a></li>
+<li data-k="status new open pending resolved closed sla clock pause reopen"><a href="agent.html#statuses">Statuses and the SLA clock</a></li>
+<li data-k="approval approve reject service request catalog supervisor"><a href="agent.html#approvals">Approvals</a></li>
+<li data-k="problem root cause known error workaround link incidents"><a href="agent.html#problems">Problems</a></li>
+<li data-k="change request risk window backout plan approval cab scheduled"><a href="agent.html#changes">Changes</a></li>
+<li data-k="asset inventory laptop assign warranty pdq import csv"><a href="agent.html#assets">Assets</a></li>
+<li data-k="service catalog items form fields json approval fulfilment request on behalf"><a href="agent.html#catalog">Service catalog</a></li>
+<li data-k="knowledge base articles draft published votes helpful share"><a href="agent.html#kb">Knowledge</a></li>
+<li data-k="reports period custom range csv export sla attainment median first response reopen rate"><a href="agent.html#reports">Reports</a></li>
+<li data-k="command palette ctrl k keyboard shortcuts jump to search"><a href="agent.html#palette">Command palette and shortcuts</a></li>
+<li data-k="notifications bell digest preferences password security 2fa language appearance portal switch"><a href="agent.html#account">Your account and notifications</a></li>
+</ul>
+</details>
+<details>
+<summary><a href="portal.html">Requester guide</a></summary>
+<ul>
+<li data-k="login password forgot reset microsoft sso two-factor"><a href="portal.html#sign-in">Signing in</a></li>
+<li data-k="portal home search service notices popular answers"><a href="portal.html#home">The portal home</a></li>
+<li data-k="report a problem new ticket impact area attachments screenshot"><a href="portal.html#report">Reporting a problem</a></li>
+<li data-k="service catalog request equipment software access approval"><a href="portal.html#catalog">Requesting something from the catalog</a></li>
+<li data-k="my tickets track status open resolved organization"><a href="portal.html#my-tickets">Following your requests</a></li>
+<li data-k="reply add to request attach markdown formatting reopen"><a href="portal.html#replying">Replying and reopening</a></li>
+<li data-k="csat satisfaction rate feedback stars"><a href="portal.html#rating">Rating a resolved ticket</a></li>
+<li data-k="knowledge base articles answers search helpful"><a href="portal.html#kb">Finding answers in the knowledge base</a></li>
+<li data-k="organization sharing colleagues mine my organization"><a href="portal.html#organization">Your organization's tickets</a></li>
+<li data-k="language french français dark mode notifications security 2fa password"><a href="portal.html#settings">Language, appearance and account</a></li>
+</ul>
+</details>
+<details>
+<summary><a href="api.html">API & webhooks</a></summary>
+<ul>
+<li data-k="swagger openapi spec interactive"><a href="api.html#docs">Interactive docs</a></li>
+<li data-k="bearer token authentication scope rate limit"><a href="api.html#tokens">Tokens and scope</a></li>
+<li data-k="pagination errors status codes timestamps patch"><a href="api.html#conventions">Conventions</a></li>
+<li data-k="tickets users organizations kb articles assets changes problems me"><a href="api.html#endpoints">Endpoints</a></li>
+<li data-k="curl examples"><a href="api.html#examples">Examples</a></li>
+<li data-k="outbound webhooks hmac signature events retry"><a href="api.html#webhooks">Outbound webhooks</a></li>
+<li data-k="inbound email webhook json relay x-inbound-secret 415"><a href="api.html#inbound-email">Inbound email webhook</a></li>
+</ul>
+</details>
+<details>
+<summary><a href="faq.html">Troubleshooting & FAQ</a></summary>
+<ul>
+<li data-k="redirect loop too many redirects certificate not private caddy restarting"><a href="faq.html#https-problems">Address, HTTPS and sign-in</a></li>
+<li data-k="email not sending notifications smtp graph imap mailbox not polling"><a href="faq.html#mail-problems">Email</a></li>
+<li data-k="locked out 2fa lost phone recovery codes password paused"><a href="faq.html#account-problems">Accounts and sign-in</a></li>
+<li data-k="sla not set due date approval cannot resolve reply not sent"><a href="faq.html#ticket-problems">Tickets</a></li>
+<li data-k="questions multi-tenant languages mobile composer queue workers"><a href="faq.html#faq">Frequently asked questions</a></li>
+</ul>
+</details>
+</nav>
+<main id="content">
+<article class="doc">
+<h1>Install &amp; operate</h1>
+<p class="lede">Two ways to run TicketHub: the Docker Compose stack, which brings its own HTTPS, database and scheduler, or a manual install on a PHP web server. Both end with the same first-administrator command.</p>
+
+<h2 id="requirements">Requirements<a class="anchor" href="#requirements" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap"><table>
+<thead><tr><th></th><th>Docker</th><th>Manual install</th></tr></thead>
+<tbody>
+<tr><td>Host</td><td>Docker with Compose (amd64 or arm64)</td><td>Apache with <code>mod_rewrite</code>, nginx or Caddy, with the document root at <code>public/</code></td></tr>
+<tr><td>PHP</td><td>Included (PHP 8.4)</td><td>PHP <strong>8.3 or newer</strong> with <code>intl</code>, <code>mbstring</code>, <code>mysqli</code>, <code>curl</code>, <code>openssl</code>, <code>json</code>; <code>gd</code> for image thumbnails and <code>ldap</code> for directory sign-in</td></tr>
+<tr><td>Database</td><td>Included (MariaDB 11.8 LTS)</td><td>MySQL 8.0+ or MariaDB 10.6+; the database user needs DDL rights for migrations</td></tr>
+<tr><td>Scheduler</td><td>Included (the <code>cron</code> service)</td><td>cron, or the Windows Task Scheduler</td></tr>
+</tbody>
+</table></div>
+<p>Supported browsers: current Chrome, Edge and Firefox (128+), and Safari 16.4+.</p>
+<p>The framework ships in <code>system/</code>, so no Composer step is needed at runtime, with one exception: <strong>SAML sign-in</strong> uses the <code>onelogin/php-saml</code> package. Run <code>composer install --no-dev</code> once to enable it. The Docker image already includes it.</p>
+
+<h2 id="docker">Docker Compose<a class="anchor" href="#docker" aria-label="Link to this section">#</a></h2>
+<p>TicketHub runs from two files: <a href="https://github.com/iamtherealtim/tickethub/blob/main/docker/compose.yaml"><code>docker/compose.yaml</code></a> and a <code>.env</code> next to it, which you create from <a href="https://github.com/iamtherealtim/tickethub/blob/main/docker/.env.example"><code>docker/.env.example</code></a>. Images are published to the GitHub Container Registry for amd64 and arm64, so nothing needs building.</p>
+<pre><code>mkdir tickethub &amp;&amp; cd tickethub
+curl -fsSLO https://raw.githubusercontent.com/iamtherealtim/tickethub/main/docker/compose.yaml
+curl -fsSL  https://raw.githubusercontent.com/iamtherealtim/tickethub/main/docker/.env.example -o .env
+nano .env                       # set DB_PASSWORD and TICKETHUB_DOMAIN
+docker compose up -d
+docker compose exec app php spark tickethub:setup --email you@company.com --name "Your Name"</code></pre>
+<p>The last command prints a one-time password for the first Administrator. Sign in at <code>https://&lt;your domain&gt;/login</code>, or at <code>http://localhost/login</code> if you left <code>TICKETHUB_DOMAIN</code> empty for a local try-out, and choose your own password.</p>
+<p><strong>Dockge, Portainer or a TrueNAS custom app:</strong> create a stack, paste <code>compose.yaml</code> as its compose file and <code>.env.example</code> as its <code>.env</code>. Edit the <code>.env</code>, deploy, then run the <code>tickethub:setup</code> line in the <strong>app</strong> container's terminal. Dockge's <span class="ui">Update</span> button pulls new releases.</p>
+
+<h3 id="docker-services">What runs, and where data lives<a class="anchor" href="#docker-services" aria-label="Link to this section">#</a></h3>
+<div class="table-wrap"><table>
+<thead><tr><th>Service</th><th>Does</th></tr></thead>
+<tbody>
+<tr><td><code>caddy</code></td><td>Listens on ports 80 and 443; HTTPS and certificates.</td></tr>
+<tr><td><code>app</code></td><td>Apache + PHP 8.4 with <code>public/</code> as the document root. Runs the database migrations and clears the cache on every start.</td></tr>
+<tr><td><code>db</code></td><td>MariaDB 11.8 (LTS line; patch releases arrive with <code>docker compose pull</code>).</td></tr>
+<tr><td><code>cron</code></td><td>The same image as <code>app</code>, looping over the <a href="#cron">scheduled commands</a>.</td></tr>
+</tbody>
+</table></div>
+<p>Data lives in named volumes: <code>db_data</code> (the database), <code>app_writable</code> (attachments, sessions, logs), <code>app_config</code> (the generated settings, including the encryption key) and <code>caddy_data</code> (certificates, and the internal certificate authority if you use one).</p>
+<p>To build the images yourself from a clone: <code>cd docker &amp;&amp; docker compose -f compose.yaml -f compose.build.yaml up -d --build</code>.</p>
+
+<h3 id="docker-env">The Docker <code>.env</code><a class="anchor" href="#docker-env" aria-label="Link to this section">#</a></h3>
+<p>Change anything here and run <code>docker compose up -d</code> (Dockge: Deploy) to apply it.</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Setting</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td><code>DB_PASSWORD</code></td><td><strong>Required.</strong> Any long random string. Set it once, before the first start.</td></tr>
+<tr><td><code>TICKETHUB_DOMAIN</code></td><td>The name people type, without <code>https://</code>, with its DNS record pointing at this server. Empty = local demo on <code>http://localhost</code>.</td></tr>
+<tr><td><code>TICKETHUB_TLS</code></td><td>Where the certificate comes from: <code>auto</code>, <code>dns</code>, <code>files</code>, <code>internal</code> or <code>upstream</code>. See <a href="#https">HTTPS</a>.</td></tr>
+<tr><td><code>TICKETHUB_ACME_EMAIL</code></td><td>Optional. Let's Encrypt warns this address about expiry problems.</td></tr>
+<tr><td><code>TICKETHUB_HTTP_BIND</code>, <code>TICKETHUB_HTTPS_BIND</code></td><td>Where to listen. <code>80</code>/<code>443</code> = every address; <code>192.168.1.51:443</code> = one IP only; <code>8443</code> = another port.</td></tr>
+<tr><td><code>TICKETHUB_VERSION</code></td><td>Image version. A release line such as <code>1.2</code> gets that line's fixes with <code>docker compose pull</code> but never a new feature release. Also possible: an exact release (<code>1.2.0</code>), <code>latest</code>, or <code>edge</code> (the main branch, for testing).</td></tr>
+<tr><td><code>ENCRYPTION_KEY</code></td><td>Encrypts stored secrets. Generated on first start when empty; copy it here afterwards (see <a href="#backups">Backups</a>).</td></tr>
+<tr><td><code>CI_ENVIRONMENT</code></td><td><code>production</code> (default): no debug output, demo seeder blocked, and with a domain HTTPS-only with HSTS and Secure cookies. <code>development</code> is for laptops only.</td></tr>
+<tr><td><code>APP_BASE_URL</code></td><td>Rarely needed: an explicit site address that overrides the one built from the domain and ports.</td></tr>
+<tr><td><code>CRON_INTERVAL_SECONDS</code>, <code>CRON_DAILY_AT</code>, <code>CRON_LOG_MAX_KB</code></td><td>Scheduler cadence (default 300 s), the UTC hour for the daily jobs (default <code>03</code>), and the size at which <code>cron.log</code> is rotated (default 5120 KB).</td></tr>
+</tbody>
+</table></div>
+
+<h2 id="https">HTTPS and the site address<a class="anchor" href="#https" aria-label="Link to this section">#</a></h2>
+<p>TicketHub needs to know the address people use: every link in notification emails, every redirect and every single sign-on callback is built from it. It also needs HTTPS, so passwords and sessions are encrypted; Microsoft Entra ID, OIDC and SAML won't send users back to a plain <code>http://</code> address.</p>
+<p><span class="ui">Admin → Address &amp; HTTPS</span> shows the configured address next to how you actually reached the page, whether HTTPS works and a proxy is trusted, the certificate's issuer and expiry, and the exact callback URLs for identity providers. When something needs fixing it gives the fix as a line to copy, and administrators see a banner across the workspace until it is fixed. The full guide is <a href="https://github.com/iamtherealtim/tickethub/blob/main/docs/https.md">docs/https.md</a>.</p>
+
+<h3 id="tls-modes">Docker: pick a certificate mode<a class="anchor" href="#tls-modes" aria-label="Link to this section">#</a></h3>
+<p>Set <code>TICKETHUB_DOMAIN=helpdesk.example.com</code> and point its DNS record at the Docker host first (an internal DNS record is fine for internal sites). Then choose <code>TICKETHUB_TLS</code>:</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Mode</th><th>For</th><th>What you do</th></tr></thead>
+<tbody>
+<tr><td><code>auto</code></td><td>Public sites</td><td>Nothing else. Caddy gets a free Let's Encrypt certificate and renews it. Ports 80 and 443 must be reachable from the internet.</td></tr>
+<tr><td><code>dns</code></td><td>Internal sites on a public domain</td><td>Set <code>TICKETHUB_DNS_PROVIDER</code> (<code>cloudflare</code>, <code>azure</code> or <code>route53</code>) and its credentials. Caddy proves ownership with a temporary DNS record; the site can stay unreachable from outside.</td></tr>
+<tr><td><code>files</code></td><td>A certificate from your company CA</td><td>Put <code>tls.crt</code> (PEM, with intermediates) and <code>tls.key</code> (PEM, no passphrase) in <code>certs/</code> next to <code>compose.yaml</code>. Renew by replacing them and running <code>docker compose restart caddy</code>; Admin warns 30 days ahead.</td></tr>
+<tr><td><code>internal</code></td><td>Anything else, e.g. <code>helpdesk.lan</code></td><td>Caddy runs its own certificate authority. Install its root certificate on each computer once: <span class="ui">Admin → Address &amp; HTTPS → Download root certificate</span>, then Group Policy, Intune, or by hand.</td></tr>
+<tr><td><code>upstream</code></td><td>A load balancer or tunnel already does HTTPS</td><td>It forwards plain http to port 80. Caddy trusts <code>X-Forwarded-*</code> from private ranges; narrow that with <code>TICKETHUB_UPSTREAM_PROXIES=10.0.0.5/32</code>.</td></tr>
+</tbody>
+</table></div>
+<div class="table-wrap"><table>
+<thead><tr><th>DNS provider</th><th>Settings</th><th>Permission needed</th></tr></thead>
+<tbody>
+<tr><td>Cloudflare</td><td><code>CF_API_TOKEN</code></td><td>API token with Zone → DNS → Edit on the zone</td></tr>
+<tr><td>Azure DNS</td><td><code>AZURE_TENANT_ID</code>, <code>AZURE_CLIENT_ID</code>, <code>AZURE_CLIENT_SECRET</code>, <code>AZURE_SUBSCRIPTION_ID</code>, <code>AZURE_RESOURCE_GROUP_NAME</code></td><td>DNS Zone Contributor on the zone's resource group</td></tr>
+<tr><td>Route 53</td><td><code>AWS_ACCESS_KEY_ID</code>, <code>AWS_SECRET_ACCESS_KEY</code> (omit both to use the EC2 instance role)</td><td><code>route53:ChangeResourceRecordSets</code>, <code>ListResourceRecordSets</code>, <code>GetChange</code>, <code>ListHostedZonesByName</code></td></tr>
+</tbody>
+</table></div>
+<div class="callout warn"><strong>About the internal authority</strong><p>A root certificate installed on a computer is trusted for every website, not only TicketHub. Anyone holding the <code>caddy_data</code> volume, or a backup of it, could issue certificates those computers accept. Protect it like a password, and keep it: deleting it creates a new root you would have to distribute again. For a company-wide rollout, <code>files</code> or <code>dns</code> avoids installing a new root at all.</p></div>
+
+<h3 id="ports">Ports 80 and 443 already taken<a class="anchor" href="#ports" aria-label="Link to this section">#</a></h3>
+<p>For example by a NAS's own web interface. Either give the host a second IP address and bind TicketHub to it (recommended):</p>
+<pre><code>TICKETHUB_HTTP_BIND=192.168.1.51:80
+TICKETHUB_HTTPS_BIND=192.168.1.51:443</code></pre>
+<p>or use other ports (<code>TICKETHUB_HTTP_BIND=8080</code>, <code>TICKETHUB_HTTPS_BIND=8443</code>). The site address then includes the port automatically. Let's Encrypt's <code>auto</code> mode needs the real ports 80 and 443, so use <code>dns</code>, <code>files</code> or <code>internal</code> with other ports.</p>
+
+<h3 id="https-manual">Manual install: address and HTTPS<a class="anchor" href="#https-manual" aria-label="Link to this section">#</a></h3>
+<p>Set the address from the TicketHub folder. It checks the address, writes <code>app.baseURL</code> into <code>.env</code> and lists the callback URLs to update at your identity providers. Run it without an argument to see the current settings.</p>
+<pre><code>php spark tickethub:url https://helpdesk.example.com/</code></pre>
+<p>Then put HTTPS in front with the web server you already use. Caddy (automatic certificates):</p>
+<pre><code>helpdesk.example.com {
+    root * /var/www/tickethub/public
+    php_fastcgi unix//run/php/php8.4-fpm.sock
+    file_server
+    encode zstd gzip
+}</code></pre>
+<p>nginx needs <code>root /var/www/tickethub/public;</code>, <code>location / { try_files $uri $uri/ /index.php?$args; }</code> and a PHP-FPM location with <code>fastcgi_param HTTPS on;</code>; certbot issues the certificate. Apache needs <code>DocumentRoot /var/www/tickethub/public</code> with <code>AllowOverride All</code> (the shipped <code>.htaccess</code> does the rewrites). Complete copy-paste configs are in <a href="https://github.com/iamtherealtim/tickethub/blob/main/docs/https.md#manual-installs">docs/https.md</a>.</p>
+<p><strong>Behind a separate reverse proxy or load balancer</strong> that terminates HTTPS, tell TicketHub to trust it, or you get a redirect loop. List only the proxy's own addresses, never a range visitors come from. The proxy must send <code>X-Forwarded-Proto: https</code> and <code>X-Forwarded-For</code>.</p>
+<pre><code>php spark tickethub:url https://helpdesk.example.com/ --trust-proxy=10.0.0.5</code></pre>
+<p>Plain http on a LAN works for a closed test network (<code>--allow-http</code>, or <code>APP_BASE_URL=http://…</code> with an empty <code>TICKETHUB_DOMAIN</code> in Docker), but passwords cross the network unencrypted and SSO won't work.</p>
+
+<h2 id="manual">Manual install<a class="anchor" href="#manual" aria-label="Link to this section">#</a></h2>
+<pre><code>git clone https://github.com/iamtherealtim/tickethub.git tickethub &amp;&amp; cd tickethub
+composer install --no-dev           # optional, only needed for SAML sign-in
+cp env.production.example .env      # then edit: database.default.*
+php spark key:generate              # writes encryption.key into .env
+php spark migrate --all             # creates the schema (no demo data)
+php spark tickethub:setup --email you@company.com --name "Your Name" --url https://helpdesk.example.com/</code></pre>
+<p><code>tickethub:setup</code> creates the first Administrator and prints a one-time password; you choose your own at first sign-in. Options:</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Option</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td><code>--email</code></td><td>Required. The address the administrator signs in with.</td></tr>
+<tr><td><code>--name</code></td><td>Display name; defaults to the part of the email before <code>@</code>.</td></tr>
+<tr><td><code>--password</code></td><td>An initial password (at least 12 characters) instead of a generated one.</td></tr>
+<tr><td><code>--url</code></td><td>The site address (same as <code>tickethub:url</code>). Asked for interactively while it is still localhost.</td></tr>
+<tr><td><code>--force</code></td><td>Run even though an Administrator already exists (updates the account with that email, or creates it).</td></tr>
+</tbody>
+</table></div>
+
+<h3 id="checklist">Production checklist<a class="anchor" href="#checklist" aria-label="Link to this section">#</a></h3>
+<ol class="steps">
+<li><strong><code>CI_ENVIRONMENT = production</code></strong> in <code>.env</code>: no debug toolbar or detailed error pages, no demo-login block, demo seeder blocked. With an <code>https://</code> address it also redirects http, sends HSTS and marks cookies Secure.</li>
+<li><strong>Site address:</strong> <code>php spark tickethub:url https://helpdesk.example.com/</code> (add <code>--trust-proxy</code> behind a proxy), then check <span class="ui">Admin → Address &amp; HTTPS</span>.</li>
+<li><strong><code>encryption.key</code>:</strong> <code>php spark key:generate</code>. Without it, SMTP, Entra, PDQ and webhook secrets are stored in plaintext and the Admin area shows a warning.</li>
+<li><strong>Database:</strong> <code>database.default.*</code> in <code>.env</code>.</li>
+<li><strong>Document root = <code>public/</code>.</strong> Never expose the project root.</li>
+<li><strong><code>writable/</code> must be writable</strong> by the PHP user (sessions, cache, logs and attachments live there): <code>chown -R www-data:www-data writable &amp;&amp; chmod -R ug+rwX writable</code>.</li>
+<li><strong>Cron:</strong> see <a href="#cron">Scheduled jobs</a>.</li>
+<li><strong>First administrator:</strong> <code>php spark tickethub:setup --email …</code>.</li>
+<li><strong>Email:</strong> <span class="ui">Admin → Email settings</span>, then <span class="ui">Send test</span>. Needed for invites, password resets and notifications. See <a href="admin.html#email-settings">Email settings</a>.</li>
+<li><strong>Optional:</strong> a mailbox that turns mail into tickets, single sign-on, and backups.</li>
+</ol>
+<p>Every key <code>.env</code> supports is listed in <code>env.production.example</code>. Sessions expire after 8 hours of inactivity, and changing or resetting a password signs out every other browser for that account.</p>
+
+<h3 id="demo">Demo data<a class="anchor" href="#demo" aria-label="Link to this section">#</a></h3>
+<p>For a local demo, keep <code>CI_ENVIRONMENT = development</code> (copy <code>env</code> instead of the production template) and run <code>php spark db:seed TicketHubSeeder</code>. It loads fictional teams, people and tickets; every seeded account signs in with the password <code>password</code> and must change it. The seeder refuses to run in production unless <code>TICKETHUB_ALLOW_DEMO_SEED=1</code> is set. To try it without a web server: <code>php spark serve</code> and open <code>http://localhost:8080</code>.</p>
+
+<h2 id="first-steps">First steps after installing<a class="anchor" href="#first-steps" aria-label="Link to this section">#</a></h2>
+<ol class="steps">
+<li>Sign in as the administrator and choose your password. Turn on two-factor authentication under <span class="ui">Security &amp; 2FA</span> in the account menu.</li>
+<li>Check <span class="ui">Admin → Address &amp; HTTPS</span> shows everything green.</li>
+<li>Set up outgoing email under <span class="ui">Admin → Email settings</span> and send a test.</li>
+<li>Create your <a href="admin.html#groups">groups</a> (teams) and <a href="admin.html#agents">invite agents</a>.</li>
+<li>Review <a href="admin.html#categories">categories</a>, <a href="admin.html#sla">SLA policies</a> and <a href="admin.html#hours">business hours</a>, then add <a href="admin.html#routing">routing rules</a>.</li>
+<li>Optionally connect a mailbox, single sign-on and <a href="admin.html#branding">your branding</a>.</li>
+</ol>
+
+<h2 id="cron">Scheduled jobs<a class="anchor" href="#cron" aria-label="Link to this section">#</a></h2>
+<p>TicketHub has no queue workers; a handful of <code>spark</code> commands do the background work. With Docker the <code>cron</code> service runs them for you: <code>tickets:cron</code> and <code>tickethub:webhooks</code> every <code>CRON_INTERVAL_SECONDS</code>, <code>tickethub:retention</code> and <code>tickethub:digest</code> once a day at <code>CRON_DAILY_AT</code> (UTC). On a manual install add them to crontab (or the Windows Task Scheduler) for the PHP user:</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Command</th><th>Schedule</th><th>Does</th></tr></thead>
+<tbody>
+<tr><td><code>php spark tickets:cron</code></td><td>every 5 minutes</td><td>Time-based automations (SLA warnings, auto-close, nudges, escalation), recurring tickets, IMAP and Microsoft 365 mailbox polls, PDQ auto-sync. Takes a lock, so overlapping runs are harmless.</td></tr>
+<tr><td><code>php spark tickethub:webhooks</code></td><td>every 5 minutes</td><td>Retries failed outbound webhook deliveries that are due.</td></tr>
+<tr><td><code>php spark tickethub:digest</code></td><td>daily (e.g. 07:00)</td><td>Emails people who chose the daily digest a summary of their unread notifications from the last 24 hours. <code>--dry-run</code> previews; <code>--hours=N</code> changes the window.</td></tr>
+<tr><td><code>php spark tickethub:retention</code></td><td>daily, off-hours</td><td>Applies <a href="admin.html#data">Admin → Data retention</a>, deletes daily logs older than 30 days (<code>--log-days=N</code>, <code>0</code> keeps them) and rotates <code>cron.log</code> after 5 MB. <code>--dry-run</code> previews.</td></tr>
+</tbody>
+</table></div>
+<pre><code>*/5 * * * * cd /var/www/tickethub &amp;&amp; php spark tickets:cron        &gt;&gt; writable/logs/cron.log 2&gt;&amp;1
+*/5 * * * * cd /var/www/tickethub &amp;&amp; php spark tickethub:webhooks  &gt;&gt; writable/logs/cron.log 2&gt;&amp;1
+0 7 * * *   cd /var/www/tickethub &amp;&amp; php spark tickethub:digest    &gt;&gt; writable/logs/cron.log 2&gt;&amp;1
+30 3 * * *  cd /var/www/tickethub &amp;&amp; php spark tickethub:retention &gt;&gt; writable/logs/cron.log 2&gt;&amp;1</code></pre>
+<p>Every command exits non-zero when it fails, so cron mail or a monitor notices. Other useful commands: <code>php spark tickethub:url</code> (site address), <code>php spark pdq:test</code> (check the PDQ Connect key), <code>php spark migrate:status</code>, <code>php spark routes</code>.</p>
+
+<h2 id="upgrading">Upgrading<a class="anchor" href="#upgrading" aria-label="Link to this section">#</a></h2>
+<p>The running version is shown at the bottom of the workspace sidebar, in the account menu, in the portal footer and on the sign-in page. Releases after 1.0.0 need <strong>PHP 8.3 or newer</strong>; on an older PHP the site and <code>spark</code> stop with a version message, so upgrade PHP first.</p>
+<h3 id="upgrade-docker">With Docker<a class="anchor" href="#upgrade-docker" aria-label="Link to this section">#</a></h3>
+<ol class="steps">
+<li><strong>Back up first</strong> (<a href="#backups">below</a>): the new image migrates the database as soon as it starts, and the only way back from a migration is that dump.</li>
+<li>Set <code>TICKETHUB_VERSION</code> in the Docker <code>.env</code> to the release line you are moving to (for example <code>1.2</code>). Staying on a line means a pull only ever brings that line's fixes.</li>
+<li><code>docker compose pull &amp;&amp; docker compose up -d</code>. Migrations and the cache clear run on start.</li>
+<li>Read the release notes, then sign in, open a ticket and load the portal.</li>
+</ol>
+<p>Coming from 1.1: replace your <code>compose.yaml</code> with the new one. It adds the <code>app_config</code> volume for the generated <code>.env</code>; on the first start the existing file, encryption key included, is moved there (the log says <em>moved the generated .env</em>).</p>
+<h3 id="upgrade-manual">Manual install<a class="anchor" href="#upgrade-manual" aria-label="Link to this section">#</a></h3>
+<pre><code>mysqldump -u tickethub -p tickethub &gt; tickethub-$(date +%F).sql
+tar czf writable-$(date +%F).tgz writable
+git fetch --tags &amp;&amp; git checkout vX.Y.Z
+php spark migrate --all
+php spark migrate:status     # every row should read as applied
+php spark cache:clear</code></pre>
+<p>Then run <code>php spark tickets:cron</code> once by hand and confirm it exits 0, check the release notes for new settings, and smoke-test. If anything is wrong, restore the dump and <code>writable/</code>, check out the previous tag and clear the cache again. Full procedure: <a href="https://github.com/iamtherealtim/tickethub/blob/main/docs/UPGRADING.md">docs/UPGRADING.md</a>.</p>
+
+<h2 id="backups">Backups and restore<a class="anchor" href="#backups" aria-label="Link to this section">#</a></h2>
+<p>A complete backup is three things. Back up all three; the first two can't be fully used without the third.</p>
+<div class="table-wrap"><table>
+<thead><tr><th>What</th><th>Where</th><th>Why</th></tr></thead>
+<tbody>
+<tr><td>The database</td><td>MySQL / MariaDB</td><td>Tickets, people, settings, audit log</td></tr>
+<tr><td>Attachments</td><td><code>writable/uploads/</code></td><td>Files on tickets and replies, and the logo and favicon from Admin → Branding</td></tr>
+<tr><td><strong>The encryption key</strong></td><td><code>encryption.key</code> in <code>.env</code></td><td>Unlocks the secrets stored in the database</td></tr>
+</tbody>
+</table></div>
+<div class="callout warn"><strong>Keep the key apart from the dump</strong><p>TicketHub encrypts the SMTP password, the Entra and OIDC client secrets, the LDAP bind password, the PDQ API key, the inbound-email secret, every webhook signing secret and every user's 2FA secret. A database restored without its key still has tickets and people, but mail, single sign-on, directory sign-in and webhooks stop, and <strong>everyone with two-factor authentication is locked out</strong> until an administrator resets their 2FA. Store the key in a password manager or vault, not next to the dump.</p></div>
+<h3 id="backup-manual">Manual install<a class="anchor" href="#backup-manual" aria-label="Link to this section">#</a></h3>
+<pre><code>mysqldump --single-transaction -u tickethub -p tickethub &gt; tickethub-$(date +%F).sql
+tar czf uploads-$(date +%F).tgz -C /var/www/tickethub writable/uploads
+grep '^encryption.key' /var/www/tickethub/.env     # once: save this line somewhere safe</code></pre>
+<h3 id="backup-docker">Docker<a class="anchor" href="#backup-docker" aria-label="Link to this section">#</a></h3>
+<pre><code>cd docker
+docker compose exec -T db sh -c 'mariadb-dump --single-transaction -u"$MARIADB_USER" -p"$MARIADB_PASSWORD" "$MARIADB_DATABASE"' &gt; tickethub-$(date +%F).sql
+docker compose exec -T app tar cz -C /var/www/html writable/uploads &gt; uploads-$(date +%F).tgz
+docker compose exec app grep '^encryption.key' .env</code></pre>
+<p>Then put the key into the Docker <code>.env</code> as <code>ENCRYPTION_KEY=hex2bin:…</code>. With it set, a rebuilt or lost <code>app_config</code> volume, or a move to another host, gets the same key back on the next start. Back up the Docker <code>.env</code> like the key itself; it also holds <code>DB_PASSWORD</code>.</p>
+<h3 id="restore">Restoring<a class="anchor" href="#restore" aria-label="Link to this section">#</a></h3>
+<ol class="steps">
+<li>Install the same TicketHub version as the backup, or a newer one.</li>
+<li>Put the <strong>original</strong> key in <code>.env</code> (Docker: <code>ENCRYPTION_KEY</code>) before the first start. Don't run <code>php spark key:generate</code> on a restored install.</li>
+<li>Load the database dump, then unpack the attachments into <code>writable/uploads/</code>, owned by the PHP user.</li>
+<li>Run <code>php spark migrate --all</code> and <code>php spark cache:clear</code> (Docker does both on start).</li>
+<li>Check <span class="ui">Admin → Email settings → Send test</span>, and sign in once with SSO and 2FA if you use them.</li>
+</ol>
+<p>If the key is lost, the data is fine but the secrets must be entered again, webhooks re-created, and 2FA reset for everyone who had it. See <a href="https://github.com/iamtherealtim/tickethub/blob/main/docs/backup.md#if-the-key-is-lost">docs/backup.md</a>.</p>
+<nav class="pager" aria-label="Previous and next page"><a href="index.html"><span>Previous</span>Overview</a><a href="admin.html" style="text-align:right"><span>Next</span>Administrator guide</a></nav>
+<footer class="foot">TicketHub is open source under the MIT license · <a href="https://github.com/iamtherealtim/tickethub">github.com/iamtherealtim/tickethub</a> · Found a mistake in this guide? <a href="https://github.com/iamtherealtim/tickethub/issues">Open an issue</a>.</footer>
+</article>
+</main>
+</div>
+</body>
+</html>
