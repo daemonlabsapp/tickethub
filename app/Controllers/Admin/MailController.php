@@ -91,7 +91,14 @@ class MailController extends AdminBaseController
 
     public function saveInbound(): RedirectResponse
     {
-        $p = $this->request->getPost();
+        $p        = $this->request->getPost();
+        $authserv = strtolower(trim((string) ($p['inbound_trusted_authserv'] ?? '')));
+        if ($authserv !== '' && ! preg_match('/^[a-z0-9.\-_]{1,253}$/', $authserv)) {
+            $this->toast(lang('Admin.msg.mail.inboundBadAuthserv'), 'warn');
+
+            return redirect()->to('/app/admin/mail');
+        }
+        Settings::set('inbound_trusted_authserv', $authserv);
         Settings::set('inbound_email_enabled', isset($p['inbound_email_enabled']) ? '1' : '0');
         Settings::set('inbound_unknown_policy', ($p['inbound_unknown_policy'] ?? '') === 'drop' ? 'drop' : 'create');
         Settings::set('inbound_reopen_days', (string) max(0, min(365, (int) ($p['inbound_reopen_days'] ?? 5))));

@@ -105,7 +105,7 @@ class Filters extends BaseFilters
             'sessionEpoch' => ['except' => ['api/*']],
             'mustChangePw' => ['except' => ['login', 'logout', 'forgot', 'reset/*', 'auth/*', 'api/*', 'assets/*', 'branding/*']],
             // Admin policy mfa_required_roles: users in scope must enrol an authenticator first.
-            'mfaRequired' => ['except' => ['login', 'login/*', 'logout', 'forgot', 'reset/*', 'auth/*', 'api/*', 'assets/*', 'branding/*', 'files/*', 'account/security', 'account/security/*']],
+            'mfaRequired' => ['except' => ['login', 'login/*', 'logout', 'forgot', 'reset/*', 'auth/*', 'api/*', 'assets/*', 'branding/*', 'account/security', 'account/security/*']],
             // 'invalidchars',
         ],
         'after' => [

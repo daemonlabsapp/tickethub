@@ -8,6 +8,29 @@ Upgrade notes for operators live in [docs/UPGRADING.md](docs/UPGRADING.md).
 
 ## [Unreleased]
 
+### Security
+
+- **The inbound email webhook trusts only the mail server you name.** Mail
+  claiming to come from a staff address used to be filed as that person
+  when any `Authentication-Results` header the relay passed on showed a
+  DMARC or DKIM pass. The sender can write that header too. Like the IMAP
+  mailbox, the webhook now has a **Trusted mail server** field (Admin →
+  Email settings → Inbound email). Only the topmost
+  `Authentication-Results` stamped with that name counts, and a header can
+  be passed as a list, topmost first, so the relay can pass them all.
+  **Until the field is filled in, mail from staff addresses sent through
+  the webhook is not filed.** Requesters are unaffected.
+- **OIDC and PDQ Connect requests stay on the address that was checked.**
+  Discovery, signing keys, token, user info and every PDQ call now connect
+  only to the address the outbound check approved, so a DNS answer that
+  changes after the check can't send them, or the client secret, access
+  token or API key they carry, inside the network. They no longer follow
+  redirects. Certificate and host name checks are unchanged.
+- **Required 2FA covers attachments.** Someone who must enrol in
+  two-factor authentication can't download attachments until they have.
+  API tokens are not covered by the browser 2FA rule: an administrator
+  issues each one, and the Admin page and guide now say so.
+
 ## [1.2.0] - 2026-12-06
 
 Email from any IMAP mailbox and sending through Microsoft 365; Cc, branding,

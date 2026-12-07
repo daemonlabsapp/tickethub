@@ -4,9 +4,13 @@ namespace Config;
 
 use App\Libraries\GraphMail;
 use App\Libraries\GraphToken;
+use App\Libraries\Http\PinnedCurlRequest;
 use App\Libraries\ImapMail;
 use App\Libraries\Mailer;
 use CodeIgniter\Config\BaseService;
+use CodeIgniter\HTTP\CURLRequest;
+use CodeIgniter\HTTP\Response;
+use CodeIgniter\HTTP\URI;
 
 /**
  * Services Configuration file.
@@ -72,5 +76,22 @@ class Services extends BaseService
         }
 
         return new ImapMail();
+    }
+
+    /**
+     * HTTP client for administrator-configured addresses (OIDC, PDQ
+     * Connect): each request is checked and pinned to the approved address,
+     * and redirects are not followed. See PinnedCurlRequest.
+     *
+     * @param array<string, mixed> $options
+     */
+    public static function outboundcurl(array $options = [], bool $getShared = true): CURLRequest
+    {
+        if ($getShared) {
+            return static::getSharedInstance('outboundcurl', $options);
+        }
+        $config = config(App::class);
+
+        return new PinnedCurlRequest($config, new URI($options['baseURI'] ?? null), new Response($config), $options);
     }
 }

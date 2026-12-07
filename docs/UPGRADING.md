@@ -36,6 +36,13 @@ reads `X.Y.Z` and `docker/.env.example` pins `TICKETHUB_VERSION=X.Y`.
    This is also a good moment to put the key into `ENCRYPTION_KEY` in the
    Docker `.env` (see [backup.md](backup.md)).
 
+   **If you use the inbound email webhook:** after 1.2.0, mail from staff
+   addresses sent through the webhook is filed only once **Trusted mail
+   server** is filled in (Admin → Email settings → Inbound email), and only
+   when the topmost `Authentication-Results` header stamped with that name
+   shows a pass. Have your relay pass every `Authentication-Results` header,
+   in order, as a list. Mail from requesters is unaffected.
+
    **Everyone coming from 1.1:** the 1.2 migrations add foreign keys and
    move every table to `utf8mb4_unicode_ci`, which rebuilds each table. Back
    up first (step 1) and allow time on a large database. If your `.env` sets

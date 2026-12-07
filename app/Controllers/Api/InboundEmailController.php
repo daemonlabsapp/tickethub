@@ -29,12 +29,16 @@ use CodeIgniter\HTTP\ResponseInterface;
  *   "message_id"  optional  "<...>", used to skip duplicates and for threading
  *   "in_reply_to" optional  "<...>"
  *   "references"  optional  "<...> <...>" (string) or a list of ids
- *   "headers"     optional  object of raw header name => string value. Read:
- *                           Message-ID / In-Reply-To / References (fallbacks for the
- *                           fields above), Auto-Submitted / Precedence /
- *                           X-Auto-Response-Suppress (auto-reply loop guard) and
- *                           Authentication-Results (mail claiming to be from staff
- *                           is dropped without a DMARC or aligned DKIM pass).
+ *   "headers"     optional  object of raw header name => string value, or a list of
+ *                           strings (topmost first) for a header that appears more
+ *                           than once. Read: Message-ID / In-Reply-To / References
+ *                           (fallbacks for the fields above), Auto-Submitted /
+ *                           Precedence / X-Auto-Response-Suppress (auto-reply loop
+ *                           guard) and Authentication-Results: mail claiming to be
+ *                           from staff is filed only with a DMARC or aligned DKIM
+ *                           pass in the topmost Authentication-Results stamped by
+ *                           the "Trusted mail server" named in Admin. Pass them all,
+ *                           in order: the sender can add their own, further down.
  *   "attachments" optional  [{ "name": "log.txt", "content": "<base64>" }, ...]
  *   "cc"          optional  ["a@example.com", "Name <b@example.com>", ...] the mail's Cc
  *   "to"          optional  the same, for its To addresses. When the mail opens a NEW
@@ -99,12 +103,32 @@ class InboundEmailController extends BaseController
             return $stored;
         };
 
-        $headers = [];
+        // A header can be one string, or a list of strings for one that appears
+        // more than once (topmost first). Only the first of a list is read,
+        // except Authentication-Results, which is the staff sender check.
+        $headers     = [];
+        $authResults = [];
 
         foreach ((array) ($payload['headers'] ?? []) as $k => $v) {
-            if (is_string($k) && is_scalar($v)) {
-                $headers[$k] = (string) $v;
+            if (! is_string($k)) {
+                continue;
             }
+            $values = is_array($v) ? array_values(array_map('strval', array_filter($v, 'is_scalar'))) : (is_scalar($v) ? [(string) $v] : []);
+            if ($values === []) {
+                continue;
+            }
+            if (strtolower(trim($k)) === 'authentication-results') {
+                array_push($authResults, ...$values);
+            } else {
+                $headers[$k] = $values[0];
+            }
+        }
+        // The sender can write an Authentication-Results header too, so only
+        // the topmost one stamped by the mail server named in Admin is passed
+        // on. With none named, mail from staff addresses is not filed.
+        $trustedResult = TicketIntake::trustedAuthenticationResults($authResults, Settings::get('inbound_trusted_authserv'));
+        if ($trustedResult !== null) {
+            $headers['Authentication-Results'] = $trustedResult;
         }
 
         // Optional other recipients: arrays of addresses ("a@x" or "Name <a@x>").

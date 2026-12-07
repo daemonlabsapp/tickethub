@@ -47,9 +47,14 @@ class Oidc
         return $s;
     }
 
+    /**
+     * Discovery, keys, token and user info all go to addresses taken from
+     * settings or from the provider, so each request is pinned to the
+     * address that was checked and never follows a redirect.
+     */
     private static function client(): CURLRequest
     {
-        return service('curlrequest', ['timeout' => 10, 'http_errors' => false]);
+        return service('outboundcurl', ['timeout' => 10, 'http_errors' => false]);
     }
 
     /**

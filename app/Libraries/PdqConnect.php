@@ -51,7 +51,8 @@ class PdqConnect
         $url = $base . $path . ($query ? '?' . http_build_query($query) : '');
 
         try {
-            $client = service('curlrequest', ['timeout' => 20, 'http_errors' => false]);
+            // Pinned to the checked address, so the API key can't be sent elsewhere.
+            $client = service('outboundcurl', ['timeout' => 20, 'http_errors' => false]);
             $res    = $client->get($url, ['headers' => [
                 'Authorization' => 'Bearer ' . Settings::get('pdq_api_key'),
                 'Accept'        => 'application/json',

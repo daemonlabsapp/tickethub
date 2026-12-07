@@ -43,7 +43,10 @@ final class QueuedCurlRequest extends MockCURLRequest
     {
         $config = config(App::class);
         $mock   = new self($config, new URI('http://localhost/'), new Response($config), ['http_errors' => false]);
+        // Both clients: outboundcurl (pinned, for OIDC and PDQ) has its own
+        // tests in PinnedCurlRequestTest; here it answers from the queue too.
         Services::injectMock('curlrequest', $mock);
+        Services::injectMock('outboundcurl', $mock);
 
         return $mock;
     }
@@ -51,6 +54,7 @@ final class QueuedCurlRequest extends MockCURLRequest
     public static function uninstall(): void
     {
         Services::resetSingle('curlrequest');
+        Services::resetSingle('outboundcurl');
     }
 
     /**
