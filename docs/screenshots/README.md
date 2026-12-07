@@ -34,14 +34,14 @@ and README don't drift from the product.
 1. Use a fresh database, not your working one, so the SLA timers and charts
    are current: the demo seeder dates everything relative to now. Create an
    empty database, point a copy of the app at it, then run
-   `php spark migrate --all` and `php spark db:seed TicketHubSeeder`.
+   `php spark key:generate`, `php spark migrate --all` and
+   `php spark db:seed TicketHubSeeder`. Generating the key first means stored
+   secrets are encrypted, so the Admin area shows no warning about them.
 2. Tidy the demo data so the screens look like a working desk:
 
    ```sql
    UPDATE users SET must_change_password = 0;   -- skip the forced password change
    UPDATE tickets SET agent_id = 1 WHERE code IN ('INC-2095', 'INC-2090', 'SR-4382');  -- give Maya a queue
-   UPDATE tickets SET problem_id = 1 WHERE code = 'INC-2098';   -- the incident PRB-0044 is about
-   DELETE FROM settings WHERE skey = 'inbound_email_secret';    -- the demo's unencrypted secret warning
    ```
 
 3. Serve it with `CI_ENVIRONMENT = production` in its `.env`, so the debug
