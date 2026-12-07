@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Libraries;
 
+use CodeIgniter\Database\ConnectionInterface;
 use CodeIgniter\Encryption\Exceptions\EncryptionException;
 
 /**
@@ -104,6 +105,45 @@ class Settings
         }
 
         return $out;
+    }
+
+    /**
+     * Encrypt, in place and keeping their values, the sensitive settings that
+     * are still stored in plaintext: rows saved before encryption.key existed,
+     * and the inbound webhook secret an early migration inserted directly.
+     * Does nothing without a key. Returns the keys it encrypted.
+     *
+     * Run by the EncryptStoredSecrets migration (so every install and upgrade
+     * ends up encrypted) and by tickethub:setup (for a key added afterwards).
+     *
+     * @return list<string>
+     */
+    public static function encryptPlaintextSecrets(?ConnectionInterface $db = null): array
+    {
+        if (! self::encryptionAvailable()) {
+            return [];
+        }
+        $db ??= db_connect();
+        $done = [];
+
+        foreach ($db->table('settings')->whereIn('skey', self::SENSITIVE_KEYS)->get()->getResultArray() as $row) {
+            $key   = (string) $row['skey'];
+            $value = (string) $row['svalue'];
+            if ($value === '' || str_starts_with($value, self::ENC_PREFIX)) {
+                continue;
+            }
+            $stored = self::encryptValue($value, $key);
+            if ($stored === $value) {
+                continue; // the encrypter failed and logged why; leave the row readable
+            }
+            $db->table('settings')->where('skey', $key)->update(['svalue' => $stored]);
+            $done[] = $key;
+        }
+        if ($done !== []) {
+            self::flush();
+        }
+
+        return $done;
     }
 
     private static function encode(string $key, string $value): string
