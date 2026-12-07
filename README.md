@@ -14,33 +14,38 @@ on MySQL/MariaDB**. No build step to deploy (the stylesheet ships prebuilt),
 no queue workers, no Composer at runtime. Clone it, point a web server at
 `public/`, run two `spark` commands.
 
-**Read the guide:** the [TicketHub guide](https://iamtherealtim.github.io/tickethub/)
-covers installing and running TicketHub and using it as an administrator, an
-agent or a requester, plus the API. Its source is plain HTML in
-[`docs/`](docs/index.html) (see [Publishing the guide](#publishing-the-guide)).
+**Website and guide:** [iamtherealtim.github.io/tickethub](https://iamtherealtim.github.io/tickethub/)
+has a tour of the features and a guide to installing and running TicketHub
+and using it as an administrator, an agent or a requester, plus the API. Its
+source is plain HTML in [`docs/`](docs/index.html) (see
+[Publishing the guide](#publishing-the-guide)).
 
 ## Screenshots
 
-| Agent workspace | Ticket view |
+| Agent dashboard | Ticket view |
 | --- | --- |
-| ![Dashboard](docs/screenshots/dashboard.png) | ![Ticket](docs/screenshots/ticket.png) |
+| ![Dashboard](docs/screenshots/dashboard.webp) | ![Ticket](docs/screenshots/ticket.webp) |
 
-| Self-service portal | Admin — SLA policies |
+| Self-service portal | Admin — Automations |
 | --- | --- |
-| ![Portal](docs/screenshots/portal.png) | ![Admin](docs/screenshots/admin-sla.png) |
+| ![Portal](docs/screenshots/portal.webp) | ![Admin](docs/screenshots/admin-rules.webp) |
 
 <details>
 <summary>Same four screens in dark mode</summary>
 
-| Agent workspace | Ticket view |
+| Agent dashboard | Ticket view |
 | --- | --- |
-| ![Dashboard, dark mode](docs/screenshots/dashboard-dark.png) | ![Ticket, dark mode](docs/screenshots/ticket-dark.png) |
+| ![Dashboard, dark mode](docs/screenshots/dashboard-dark.webp) | ![Ticket, dark mode](docs/screenshots/ticket-dark.webp) |
 
-| Self-service portal | Admin — SLA policies |
+| Self-service portal | Admin — Automations |
 | --- | --- |
-| ![Portal, dark mode](docs/screenshots/portal-dark.png) | ![Admin, dark mode](docs/screenshots/admin-sla-dark.png) |
+| ![Portal, dark mode](docs/screenshots/portal-dark.webp) | ![Admin, dark mode](docs/screenshots/admin-rules-dark.webp) |
 
 </details>
+
+More screens (the queue, changes, assets, reports, the service catalog, the
+Ctrl+K palette and the portal on a phone) are on the
+[website](https://iamtherealtim.github.io/tickethub/#tour) and throughout the guide.
 
 ## Features
 
@@ -473,9 +478,11 @@ composer analyse                                   # static analysis (PHPStan)
 
 ### Publishing the guide
 
-The HTML guide lives in `docs/` (`index.html` and its sibling pages, with a
-shared stylesheet, script and self-hosted fonts in `docs/assets/`). It is
-static: no build step, no external requests. To publish it with GitHub Pages:
+The website lives in `docs/`: `index.html` is the landing page, `intro.html`
+and its sibling pages are the guide, and `docs/assets/` holds the shared
+stylesheet, script and self-hosted fonts. It is static: no build step, no
+external requests. The screenshots in `docs/screenshots/` are regenerated with
+`capture.mjs` there (see its README). To publish it with GitHub Pages:
 **Settings → Pages → Build and deployment → Source: Deploy from a branch**,
 then pick the `main` branch and the `/docs` folder and save. GitHub serves it
 at `https://<owner>.github.io/tickethub/` a minute later, and republishes on

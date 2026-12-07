@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Install & operate · TicketHub guide</title>
 <meta name="description" content="Docker Compose, manual install, HTTPS, scheduled jobs, upgrades and backups.">
+<meta name="color-scheme" content="light dark">
 <link rel="stylesheet" href="assets/guide.css">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <script>document.documentElement.classList.add('js')</script>
@@ -16,9 +17,10 @@
 <a class="brand" href="index.html"><span class="mark" aria-hidden="true">TH</span>TicketHub <small>guide</small></a>
 <button class="menu-btn" type="button" aria-controls="sidebar" aria-expanded="false">Menu</button>
 <nav class="top-links" aria-label="Project">
+<a href="intro.html">Guide</a>
 <a href="install.html">Install</a>
+<a href="api.html">API</a>
 <a href="https://github.com/iamtherealtim/tickethub">GitHub</a>
-<a href="https://github.com/iamtherealtim/tickethub/blob/main/CHANGELOG.md">Changelog</a>
 </nav>
 </header>
 <div class="layout">
@@ -27,12 +29,11 @@
 <input type="search" id="guide-search" placeholder="e.g. IMAP, SLA, 2FA" autocomplete="off">
 <p class="hit-none">No sections match.</p>
 <details>
-<summary><a href="index.html">Overview</a></summary>
+<summary><a href="intro.html">Introduction</a></summary>
 <ul>
-<li data-k="administrator supervisor agent requester permissions"><a href="index.html#roles">Roles: who sees what</a></li>
-<li data-k="screenshots"><a href="index.html#tour">A quick tour</a></li>
-<li data-k="french français locale translation dark mode theme"><a href="index.html#languages">Languages and appearance</a></li>
-<li><a href="index.html#conventions">How to read this guide</a></li>
+<li data-k="administrator supervisor agent requester permissions"><a href="intro.html#roles">Roles: who sees what</a></li>
+<li data-k="french français locale translation dark mode theme"><a href="intro.html#languages">Languages and appearance</a></li>
+<li><a href="intro.html#conventions">How to read this guide</a></li>
 </ul>
 </details>
 <details open>
@@ -389,8 +390,8 @@ docker compose exec app grep '^encryption.key' .env</code></pre>
 <li>Check <span class="ui">Admin → Email settings → Send test</span>, and sign in once with SSO and 2FA if you use them.</li>
 </ol>
 <p>If the key is lost, the data is fine but the secrets must be entered again, webhooks re-created, and 2FA reset for everyone who had it. See <a href="https://github.com/iamtherealtim/tickethub/blob/main/docs/backup.md#if-the-key-is-lost">docs/backup.md</a>.</p>
-<nav class="pager" aria-label="Previous and next page"><a href="index.html"><span>Previous</span>Overview</a><a href="admin.html" style="text-align:right"><span>Next</span>Administrator guide</a></nav>
-<footer class="foot">TicketHub is open source under the MIT license · <a href="https://github.com/iamtherealtim/tickethub">github.com/iamtherealtim/tickethub</a> · Found a mistake in this guide? <a href="https://github.com/iamtherealtim/tickethub/issues">Open an issue</a>.</footer>
+<nav class="pager" aria-label="Previous and next page"><a href="intro.html"><span>Previous</span>Introduction</a><a href="admin.html" style="text-align:right"><span>Next</span>Administrator guide</a></nav>
+<footer class="foot">TicketHub is open source under the MIT license · <a href="https://github.com/iamtherealtim/tickethub">github.com/iamtherealtim/tickethub</a> · <a href="https://github.com/iamtherealtim/tickethub/releases">Releases</a> · <a href="https://github.com/iamtherealtim/tickethub/blob/main/CHANGELOG.md">Changelog</a> · Found a mistake? <a href="https://github.com/iamtherealtim/tickethub/issues">Open an issue</a>.</footer>
 </article>
 </main>
 </div>

@@ -18,6 +18,7 @@
   --brand: #0e7c6b;
   --brand-ink: #0b6558;
   --brand-wash: #e7f3f0;
+  --on-brand: #ffffff;
   --code-bg: #f4f6f9;
   --note-bg: #e9f1fb;
   --note-line: #2f6db5;
@@ -41,6 +42,7 @@
     --brand: #3aa58f;
     --brand-ink: #5cc0aa;
     --brand-wash: #142e2a;
+    --on-brand: #06201b;
     --code-bg: #1c222d;
     --note-bg: #16243a;
     --note-line: #5b93d6;
@@ -195,6 +197,8 @@ td code { white-space: nowrap; }
 figure { margin: 8px 0 24px; }
 figure img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 8px; }
 figcaption { font-size: 13.5px; color: var(--muted); margin-top: 6px; }
+figcaption .full { margin-left: 8px; font-size: 12.5px; }
+figure.phone { max-width: 290px; }
 
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; margin: 0 0 24px; padding: 0; list-style: none; }
 .cards li { margin: 0; }
@@ -223,6 +227,57 @@ dl.defs dd { margin: 2px 0 0 0; color: var(--ink-2); }
 .pager span { display: block; font-size: 12px; color: var(--muted); }
 
 footer.foot { margin-top: 40px; font-size: 13px; color: var(--muted); }
+
+/* ------------------------------------------------------------------ landing page (index.html) */
+.landing main { padding: 0; }
+.wrap { max-width: 1180px; margin: 0 auto; padding: 0 28px; }
+
+.btn {
+  display: inline-flex; align-items: center; height: 44px; padding: 0 18px;
+  border: 1px solid var(--line); border-radius: 8px; background: var(--surface);
+  font: 600 15px/1 var(--sans); color: var(--ink); text-decoration: none;
+}
+.btn:hover { border-color: var(--brand); color: var(--ink); }
+.btn.primary { background: var(--brand); border-color: var(--brand); color: var(--on-brand); }
+.btn.primary:hover { background: var(--brand-ink); border-color: var(--brand-ink); color: var(--on-brand); }
+.btn.ghost { background: transparent; }
+
+.hero { padding: 64px 0 0; background: linear-gradient(180deg, var(--surface), var(--canvas)); border-bottom: 1px solid var(--line); }
+.eyebrow { margin: 0 0 14px; font: 600 13px/1 var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--brand-ink); }
+.hero h1 { max-width: 18ch; text-wrap: balance; margin: 0 0 18px; font-size: clamp(38px, 6vw, 62px); line-height: 1.04; letter-spacing: -.025em; }
+.pitch { max-width: 62ch; margin: 0 0 26px; font-size: 19px; color: var(--ink-2); }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 20px; }
+.facts { display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 0 0 44px; padding: 0; list-style: none; font-size: 14px; color: var(--muted); }
+.facts li { margin: 0; }
+.facts li::before { content: "✓"; margin-right: 6px; font-weight: 600; color: var(--brand); }
+figure.hero-shot { margin: 0; }
+.hero-shot img { border-bottom: 0; border-radius: 12px 12px 0 0; box-shadow: 0 -4px 48px rgba(16, 20, 28, .12); }
+
+.band { padding: 72px 0; }
+.band.alt { background: var(--surface); border-block: 1px solid var(--line); }
+.band h2 { margin: 0 0 28px; padding-top: 0; border-top: 0; font-size: 32px; }
+
+.trio { display: grid; grid-template-columns: repeat(3, 1fr); gap: 36px; }
+.trio h3 { margin: 0 0 8px; font-size: 20px; }
+.trio p { color: var(--ink-2); }
+.trio p:last-child { margin: 0; font-weight: 600; }
+
+.features { display: grid; grid-template-columns: repeat(auto-fill, minmax(255px, 1fr)); gap: 16px; }
+.features > div { padding: 20px 22px; background: var(--canvas); border: 1px solid var(--line); border-radius: 12px; }
+.features h3 { margin: 0 0 10px; font-size: 17px; color: var(--brand-ink); }
+.features ul { margin: 0; padding-left: 18px; font-size: 14.5px; line-height: 1.55; color: var(--ink-2); }
+
+.gallery { display: grid; grid-template-columns: repeat(2, 1fr); gap: 30px 26px; }
+.gallery figure { margin: 0; }
+.more { margin: 26px 0 0; color: var(--muted); }
+
+.split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 44px; align-items: start; }
+.split h2 { margin-bottom: 16px; }
+.split p { color: var(--ink-2); }
+.split pre { margin: 0; }
+
+.landing .cards { margin: 0; }
+.landing footer.foot { margin: 0; padding: 28px 0 40px; }
 
 /* ------------------------------------------------------------------ narrow screens */
 @media (max-width: 900px) {
@@ -253,6 +308,16 @@ footer.foot { margin-top: 40px; font-size: 13px; color: var(--muted); }
   .js body.nav-open::after {
     content: ""; position: fixed; inset: var(--head-h) 0 0 0; z-index: 35; background: rgba(10, 14, 20, .45);
   }
+
+  /* The landing page has no sidebar, so its header keeps its links. */
+  .landing .top-links { display: flex; gap: 14px; }
+  .landing main { padding: 0; }
+  .hero { padding-top: 44px; }
+  .band { padding: 52px 0; }
+  .band h2 { font-size: 26px; }
+  .trio, .gallery, .split { grid-template-columns: minmax(0, 1fr); }
+  .trio { gap: 24px; }
+  .split { gap: 24px; }
 }
 
 @media (max-width: 480px) {
@@ -263,6 +328,10 @@ footer.foot { margin-top: 40px; font-size: 13px; color: var(--muted); }
   th, td { padding: 8px 10px; }
   td code { white-space: normal; }
   .pager { flex-direction: column; }
+  .wrap { padding: 0 16px; }
+  .landing .top-links { gap: 12px; font-size: 13px; }
+  .pitch { font-size: 17px; }
+  .actions .btn { flex: 1 1 auto; justify-content: center; }
 }
 
 @media (prefers-reduced-motion: reduce) {
