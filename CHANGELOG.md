@@ -206,6 +206,15 @@ Upgrade notes for operators live in [docs/UPGRADING.md](docs/UPGRADING.md).
 
 ### Fixed
 
+- **New installs store the inbound email secret encrypted.** An earlier
+  migration wrote it straight to the database, so every new install showed
+  Admin's "stored unencrypted" warning from the first sign-in. A migration
+  now encrypts any secret setting still stored as plain text, without
+  changing its value, and `php spark tickethub:setup` does the same if the
+  encryption key is added after migrating.
+- **Demo data: incidents are linked to their problems** (INC-2098 to
+  PRB-0044, INC-2090 to PRB-0041). The link was made in a migration, which
+  runs before the demo data exists, so it never happened.
 - **New installs send their core emails.** "Ticket received", "Agent
   replied", "Resolution confirmed" (with the rating links), "Assignment notice"
   and "SLA breach warning" only existed in the demo data, so a real install
@@ -400,6 +409,15 @@ Upgrade notes for operators live in [docs/UPGRADING.md](docs/UPGRADING.md).
 
 ### Documentation
 
+- **Website and guide** at
+  [iamtherealtim.github.io/tickethub](https://iamtherealtim.github.io/tickethub/),
+  published with GitHub Pages from `docs/`: a landing page with a tour of
+  the features, and a guide to installing, upgrading and running TicketHub,
+  for administrators, agents and requesters, plus the API. Plain HTML with
+  no outside requests, in light and dark themes.
+- **New screenshots**: 17 screens instead of 4, each in light and dark mode,
+  on the website, in the guide and in the README.
+  `docs/screenshots/capture.mjs` retakes them; its README explains how.
 - **[docs/backup.md](docs/backup.md)**: what to back up (the database,
   attachments and the encryption key), why the key has to be kept separately,
   and how to restore, for manual and Docker installs.
