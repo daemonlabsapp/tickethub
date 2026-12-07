@@ -2,7 +2,7 @@
     "openapi": "3.0.3",
     "info": {
         "title": "TicketHub API",
-        "version": "1.2.1",
+        "version": "1.2.2",
         "description": "JSON API for the TicketHub service desk.\n\nAuthenticate with a bearer token created under **Admin → Integrations**. A token acts as one person: every call sees exactly what that person would see in the UI (Administrators everything; agents and supervisors their own team's queue plus tickets assigned to them; requesters their own tickets). Rate limit: 120 requests per minute per token.\n\nLists return `{data, page, per_page, total}`; errors return `{error}`. Send JSON bodies with `Content-Type: application/json` (form-encoded bodies are also accepted).\n\nOutbound webhooks (Admin → Webhooks) push `ticket.*` events to your endpoints; see docs/api/README.md."
     },
     "servers": [
