@@ -5,7 +5,7 @@ $inputCls = 'w-full h-9 px-2.5 rounded-lg border border-line bg-white text-[13px
 $wrap     = $layout === 'layouts/agent' ? 'p-5 max-w-[480px] mx-auto fade-in' : 'max-w-[480px] mx-auto py-6';
 ?>
 <div class="<?= $wrap ?>">
-  <h1 class="font-display text-[22px] font-semibold text-ink mb-1"><?= esc(lang('Account.confirm.title')) ?></h1>
+  <h1 class="font-display text-[24px] font-semibold text-ink mb-1"><?= esc(lang('Account.confirm.title')) ?></h1>
   <p class="text-[13px] text-muted mb-4"><?= esc(lang('Account.confirm.intro')) ?></p>
   <?php if ($method === 'none'): ?>
   <div class="rounded-xl border border-line bg-white p-4 text-[13px] text-ink-500">
