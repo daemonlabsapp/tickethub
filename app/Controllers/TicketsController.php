@@ -14,6 +14,7 @@ use App\Libraries\TicketCc;
 use App\Libraries\TicketIntake;
 use App\Libraries\TicketTransitions;
 use App\Libraries\TicketValues;
+use App\Libraries\UserDirectory;
 use App\Models\TicketModel;
 use CodeIgniter\Database\Exceptions\DatabaseException;
 use CodeIgniter\HTTP\RedirectResponse;
@@ -23,6 +24,11 @@ use Throwable;
 
 class TicketsController extends BaseController
 {
+    /**
+     * Most tickets one bulk delete may remove.
+     */
+    private const BULK_DELETE_MAX = 50;
+
     private const SAVED_VIEWS = ['all', 'mine', 'group', 'unassigned', 'overdue', 'escalated', 'closed', 'every'];
 
     /**
@@ -307,6 +313,11 @@ class TicketsController extends BaseController
 
             return redirect()->back();
         }
+        if (TicketIntake::bodyTooLong((string) $p['body'])) {
+            $this->toast(lang('Common.upload.bodyTooLong'), 'warn');
+
+            return redirect()->back()->withInput();
+        }
         // The requester picker starts empty, so a missing or unknown id must not
         // become ticket #0's owner.
         $requesterId = (int) ($p['requester_id'] ?? 0);
@@ -420,7 +431,7 @@ class TicketsController extends BaseController
             [(int) $t['id']],
         )->getResultArray();
         $watchers = $this->db->query(
-            'SELECT u.* FROM ticket_watchers w JOIN users u ON u.id = w.user_id WHERE w.ticket_id = ? ORDER BY u.name',
+            'SELECT ' . implode(', ', array_map(static fn ($c) => 'u.' . $c, UserDirectory::COLUMNS)) . ' FROM ticket_watchers w JOIN users u ON u.id = w.user_id WHERE w.ticket_id = ? ORDER BY u.name',
             [(int) $t['id']],
         )->getResultArray();
         $approval        = $this->pendingApproval((int) $t['id']);
@@ -487,6 +498,11 @@ class TicketsController extends BaseController
         }
         $body = trim((string) $this->request->getPost('body'));
         $kind = $this->request->getPost('kind') === 'note' ? 'note' : 'reply';
+        if (TicketIntake::bodyTooLong($body)) {
+            $this->toast(lang('Common.upload.bodyTooLong'), 'warn');
+
+            return redirect()->back()->withInput();
+        }
 
         // Send-time check: hold a public reply back when someone else replied
         // (or the status moved) after this agent loaded the page. Checked once
@@ -866,6 +882,13 @@ class TicketsController extends BaseController
 
     public function delete(string $code): RedirectResponse
     {
+        // Deleting a ticket removes its whole history for everyone: a manager's
+        // call, like deleting a problem, asset or article.
+        if (! Role::isManager($this->me['role'] ?? '')) {
+            $this->toast(lang('Tickets.toast.deleteForbidden'), 'warn');
+
+            return redirect()->to('/app/tickets/' . $code);
+        }
         $t = $this->ticketScoped($code);
         if ($t) {
             $this->deleteTicketRows([(int) $t['id']]);
@@ -917,7 +940,7 @@ class TicketsController extends BaseController
      */
     private static function likeEscape(string $s): string
     {
-        return str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $s);
+        return th_like($s);
     }
 
     /**
@@ -1222,7 +1245,7 @@ class TicketsController extends BaseController
         if (! $t || ! $userId) {
             return redirect()->to('/app/tickets/' . $code);
         }
-        $u = $this->db->table('users')->where('id', $userId)->where('active', 1)->get()->getRowArray();
+        $u = $this->db->table('users')->select(implode(', ', UserDirectory::COLUMNS))->where('id', $userId)->where('active', 1)->get()->getRowArray();
         if (! $u) {
             $this->toast(lang('Tickets.toast.personUnavailable'), 'warn');
 
@@ -1432,7 +1455,8 @@ class TicketsController extends BaseController
             return redirect()->to('/app/tickets/' . $code);
         }
         if (! $this->canSeeTicket($other)) {
-            $this->toast(lang('Tickets.toast.otherTeam'), 'warn');
+            // One answer for missing and out of scope (see ticketScoped()).
+            $this->toast(lang('Tickets.toast.linkPickOther'), 'warn');
 
             return redirect()->to('/app/tickets/' . $code);
         }
@@ -1488,6 +1512,13 @@ class TicketsController extends BaseController
         if ($t && $title !== '') {
             $owner   = $this->request->getPost('owner_id');
             $ownerId = $owner !== '' && $owner !== null ? (int) $owner : null;
+            // A task is staff work: its owner must be an active staff member.
+            $ownerRow = $ownerId ? $this->userById($ownerId) : null;
+            if ($ownerId && (! $ownerRow || empty($ownerRow['active']) || ! Role::isStaff((string) $ownerRow['role']))) {
+                $this->toast(lang('Tickets.toast.taskOwnerStaff'), 'warn');
+
+                return redirect()->to('/app/tickets/' . $code);
+            }
             $this->db->table('ticket_tasks')->insert([
                 'ticket_id' => $t['id'], 'title' => mb_substr($title, 0, 255), 'done' => 0,
                 'owner_id'  => $ownerId,
@@ -1745,6 +1776,19 @@ class TicketsController extends BaseController
                 return redirect()->to('/app/tickets/' . $target['code']);
 
             case 'delete':
+                if (! Role::isManager($this->me['role'] ?? '')) {
+                    $this->toast(lang('Tickets.toast.deleteForbidden'), 'warn');
+                    break;
+                }
+                // A slip (or a stolen session) should not empty a whole queue at once.
+                if (count($ids) > self::BULK_DELETE_MAX) {
+                    $this->toast(lang('Tickets.toast.bulkDeleteMax', [self::BULK_DELETE_MAX]), 'warn');
+                    break;
+                }
+                if (service('throttler')->check('bulkdel_' . (int) $this->me['id'], 5, MINUTE) === false) {
+                    $this->toast(lang('Tickets.toast.bulkDeleteSlow'), 'warn');
+                    break;
+                }
                 $this->deleteTicketRows($ids);
                 $this->toast(lang('Tickets.toast.bulkDeleted', [count($ids)]), 'bad');
                 break;

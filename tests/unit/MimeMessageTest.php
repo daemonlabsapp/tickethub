@@ -233,7 +233,9 @@ final class MimeMessageTest extends CIUnitTestCase
         $this->assertSame(['email' => 'pat@example.com', 'name' => ''], MimeMessage::parseAddress('pat@example.com'));
         $this->assertSame(['email' => 'pat@example.com', 'name' => 'Pat Lee'], MimeMessage::parseAddress('pat@example.com (Pat Lee)'));
         $this->assertSame(['email' => 'pat@example.com', 'name' => 'Pat "PJ" Lee'], MimeMessage::parseAddress('"Pat \"PJ\" Lee" <pat@example.com>'));
-        $this->assertSame(['email' => 'pat@example.com', 'name' => 'Pat'], MimeMessage::parseAddress("Pat\n <PAT@Example.com>, other@example.com"));
+        $this->assertSame(['email' => 'pat@example.com', 'name' => 'Pat'], MimeMessage::parseAddress("Pat\n <PAT@Example.com>"));
+        // More than one mailbox in From: no single sender to file the mail as.
+        $this->assertSame(['email' => '', 'name' => ''], MimeMessage::parseAddress('Pat <pat@example.com>, other@example.com'));
         $this->assertSame(['email' => '', 'name' => ''], MimeMessage::parseAddress('undisclosed-recipients:;'));
     }
 

@@ -21,7 +21,7 @@
     </div>
     <?php endif ?>
 
-    <form method="post" action="<?= site_url('reset/' . $token) ?>" class="mt-5 space-y-4">
+    <form method="post" action="<?= esc(site_url('reset/' . $token), 'attr') ?>" class="mt-5 space-y-4">
       <?= csrf_field() ?>
       <div>
         <label for="reset-password" class="block text-[12px] font-medium text-ink-500 mb-1.5"><?= lang('Auth.reset.password') ?></label>

@@ -77,7 +77,11 @@ final class AccountSecurityTest extends FeatureTestCase
         $secret  = Totp::generateSecret();
         $session = $this->sessionFor($id) + ['totp_pending_secret' => $secret];
 
-        $result = $this->postForm('account/security/enable', ['code' => Totp::code($secret)], $session);
+        // Turning it on takes the password as well as a code from the new app.
+        $this->postForm('account/security/enable', ['code' => Totp::code($secret)], $session);
+        $this->assertNull($this->db->table('users')->where('id', $id)->get()->getRow()->totp_enabled_at, 'not without the password');
+
+        $result = $this->postForm('account/security/enable', ['code' => Totp::code($secret), 'password' => 'password'], $session);
 
         $result->assertRedirectTo('/account/security');
         $this->assertNotNull($this->db->table('users')->where('id', $id)->get()->getRow()->totp_enabled_at, '2FA was not enabled');

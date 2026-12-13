@@ -631,6 +631,9 @@ $orgSelect = static function (?int $current) use ($orgs) {
             . '<div class="grid sm:grid-cols-2 gap-3">'
             . '<label class="block"><span class="block text-[12px] font-medium text-ink-500 mb-1">' . esc(lang('Admin.mail.inbound.unknown')) . '</span>'
             . th_select('inbound_unknown_policy', (string) ($settings['inbound_unknown_policy'] ?? 'create'), [['create', lang('Admin.mail.inbound.unknownCreate')], ['drop', lang('Admin.mail.inbound.unknownDrop')]]) . '</label>'
+            . '<div><label class="block"><span class="block text-[12px] font-medium text-ink-500 mb-1">' . esc(lang('Admin.mail.inbound.unverified')) . '</span>'
+            . th_select('inbound_unverified_policy', (string) ($settings['inbound_unverified_policy'] ?? 'mark'), [['mark', lang('Admin.mail.inbound.unverifiedMark')], ['drop', lang('Admin.mail.inbound.unverifiedDrop')]]) . '</label>'
+            . '<p class="text-[12px] text-faint mt-1">' . esc(lang('Admin.mail.inbound.unverifiedHint')) . '</p></div>'
             . '<div><label class="block"><span class="block text-[12px] font-medium text-ink-500 mb-1">' . esc(lang('Admin.mail.inbound.reopen')) . '</span>'
             . '<input type="number" min="0" max="365" name="inbound_reopen_days" value="' . esc((string) ($settings['inbound_reopen_days'] ?? '5'), 'attr') . '" class="' . $inputCls . '"></label>'
             . '<p class="text-[12px] text-faint mt-1">' . esc(lang('Admin.mail.inbound.reopenHint')) . '</p></div>'
@@ -683,7 +686,7 @@ $orgSelect = static function (?int $current) use ($orgs) {
                 ? '<option value="' . (int) $a['id'] . '"' . ((int) $a['id'] === (int) $me['id'] ? ' selected' : '') . '>' . esc($a['name']) . ' · ' . esc(th_t('Common.role.' . $a['role'], $a['role'])) . '</option>'
                 : '', $agents))
             . '</select>'
-            . '<input name="expires_days" type="number" min="1" max="3650" step="1" aria-label="' . esc(lang('Admin.api.expiresDays'), 'attr') . '" placeholder="' . esc(lang('Admin.api.expiresDays'), 'attr') . '" title="' . esc(lang('Admin.api.expiresTitle'), 'attr') . '" class="w-[230px] h-8 px-2.5 rounded-lg border border-line text-[13px] placeholder:text-faint focus:border-brand">'
+            . '<input name="expires_days" type="number" min="1" max="365" step="1" aria-label="' . esc(lang('Admin.api.expiresDays'), 'attr') . '" placeholder="' . esc(lang('Admin.api.expiresDays'), 'attr') . '" title="' . esc(lang('Admin.api.expiresTitle'), 'attr') . '" class="w-[230px] h-8 px-2.5 rounded-lg border border-line text-[13px] placeholder:text-faint focus:border-brand">'
             . th_btn(esc(lang('Admin.api.create')), 'type="submit"', 'brand') . '</form>'
             . '<div class="px-4 py-2.5 bg-canvas border-b border-line text-[12px] text-muted">'
             . $tx('Admin.api.help', [
@@ -763,7 +766,7 @@ $orgSelect = static function (?int $current) use ($orgs) {
 
                   return '<div role="row" class="flex flex-wrap md:flex-nowrap items-center gap-3 px-4 py-2 border-b border-line last:border-0">'
                       . '<span role="cell" class="w-[150px] font-mono text-[12px] text-muted">' . th_date($row['created_at']) . '</span>'
-                      . '<span role="cell" class="w-[170px] text-[13px] text-ink truncate">' . esc($who) . '</span>'
+                      . '<span role="cell" class="w-[170px] text-[13px] text-ink truncate"' . (! empty($row['ip']) ? ' title="' . esc($row['ip'] . (! empty($row['user_agent']) ? ' · ' . $row['user_agent'] : ''), 'attr') . '"' : '') . '>' . esc($who) . (! empty($row['ip']) ? '<span class="block font-mono text-[11px] text-faint">' . esc($row['ip']) . '</span>' : '') . '</span>'
                       . '<span role="cell" class="w-[190px] font-mono text-[12px] text-ink-500">' . esc($row['action']) . '</span>'
                       . '<span role="cell" class="flex-1 text-[13px] text-muted truncate">' . esc($row['detail']) . '</span>'
                       . '</div>';

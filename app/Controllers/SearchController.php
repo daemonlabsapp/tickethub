@@ -40,14 +40,14 @@ class SearchController extends BaseController
 
         if ($q) {
             $tickets = $this->scopeWhere($this->db->table('tickets'))
-                ->groupStart()->like('code', $q)->orLike('subject', $q)->groupEnd()
+                ->groupStart()->like('code', th_like($q))->orLike('subject', th_like($q))->groupEnd()
                 ->orderBy('updated_at', 'DESC')->limit(6)->get()->getResultArray();
 
             foreach ($tickets as $t) {
                 $groups['Tickets'][] = ['label' => $t['subject'], 'meta' => $t['code'] . ' · ' . $t['status'], 'url' => site_url('app/tickets/' . $t['code']), 'icon' => th_icon('inbox', 'w-4 h-4')];
             }
 
-            foreach ($this->db->table('users')->where('role', Role::Requester->value)->like('name', $q)->limit(5)->get()->getResultArray() as $u) {
+            foreach ($this->db->table('users')->where('role', Role::Requester->value)->like('name', th_like($q))->limit(5)->get()->getResultArray() as $u) {
                 $groups['People'][] = ['label' => $u['name'], 'meta' => $u['dept'] . ' · ' . $u['site'], 'url' => site_url('app/tickets?q=' . urlencode($u['name'])), 'icon' => th_icon('user', 'w-4 h-4')];
             }
 
@@ -60,7 +60,7 @@ class SearchController extends BaseController
                 }
             }
 
-            foreach ($this->db->table('articles')->like('title', $q)->limit(5)->get()->getResultArray() as $a) {
+            foreach ($this->db->table('articles')->like('title', th_like($q))->limit(5)->get()->getResultArray() as $a) {
                 $groups['Articles'][] = ['label' => $a['title'], 'meta' => $a['category'], 'url' => site_url('app/kb/' . $a['id']), 'icon' => th_icon('book', 'w-4 h-4')];
             }
         }
@@ -236,7 +236,13 @@ class SearchController extends BaseController
         // Only follow our own links: the url column is written by this app, but a
         // redirect target still deserves the same-site check.
         $url = (string) ($n['url'] ?? '');
-        if ($url !== '' && str_starts_with($url, site_url())) {
+        // Same scheme, host and port as the site, not merely the same text at
+        // the start ("https://desk.example.com.evil.test/").
+        $site = parse_url(site_url('/'));
+        $to   = $url !== '' ? parse_url($url) : false;
+        if ($to && isset($to['scheme'], $to['host'])
+            && strtolower($to['scheme']) === strtolower($site['scheme'] ?? '') && strtolower($to['host']) === strtolower($site['host'] ?? '')
+            && ($to['port'] ?? null) === ($site['port'] ?? null) && ! isset($to['user'])) {
             return redirect()->to($url);
         }
 

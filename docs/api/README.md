@@ -18,7 +18,7 @@ Authorization: Bearer <token>
 Content-Type: application/json
 ```
 
-Tokens are shown once, can carry an expiry, and are revocable. Rate limit: **120 requests per minute per token** (`429` with `Retry-After` when exceeded).
+Tokens are shown once, always expire (90 days unless chosen, at most 365), stop working if their person's role changes, and are revocable. Rate limit: **120 requests per minute per token** (`429` with `Retry-After` when exceeded).
 
 ## Conventions
 
@@ -119,6 +119,8 @@ Content-Type: application/json
 X-TicketHub-Event: ticket.updated
 X-TicketHub-Delivery: 1234            # unique per delivery; use it to de-duplicate retries
 X-TicketHub-Signature: sha256=<hex HMAC-SHA256 of the raw body, keyed with the endpoint secret>
+X-TicketHub-Timestamp: 1790058000     # Unix time of this attempt
+X-TicketHub-Signature-V2: sha256=<hex HMAC-SHA256 of timestamp + "." + raw body>
 
 {"event":"ticket.updated","occurred_at":"2026-09-22T06:39:12+00:00","data":{"ticket":{
   "code":"INC-2107","subject":"…","status":"Open","priority":"High","type":"Incident","category":"Software",
@@ -127,7 +129,7 @@ X-TicketHub-Signature: sha256=<hex HMAC-SHA256 of the raw body, keyed with the e
   "created_at":"…","updated_at":"…","resolved_at":null,"url":"https://…/app/tickets/INC-2107"}}}
 ```
 
-Verify the signature before trusting a payload (PHP: `hash_equals($header, 'sha256=' . hash_hmac('sha256', $rawBody, $secret))`). Respond with any 2xx within 5 seconds; anything else (or a timeout) is retried after 1 min, 5 min, 30 min, 2 h and 12 h. An endpoint that fails 20 times in a row is disabled automatically and can be re-enabled from the admin page, which also shows recent deliveries with their response and a **Retry** button, and can send a `webhook.test` event.
+Verify the signature before trusting a payload. Prefer `X-TicketHub-Signature-V2`, which also covers the timestamp, and refuse a request whose timestamp is more than five minutes from your clock, so a captured request cannot be replayed later (PHP: `abs(time() - (int) $ts) <= 300 && hash_equals($header, 'sha256=' . hash_hmac('sha256', $ts . '.' . $rawBody, $secret))`). `X-TicketHub-Signature` (the body alone) is still sent for existing receivers. When the target is on a private network, only the response status is stored, not its body. Respond with any 2xx within 5 seconds; anything else (or a timeout) is retried after 1 min, 5 min, 30 min, 2 h and 12 h. An endpoint that fails 20 times in a row is disabled automatically and can be re-enabled from the admin page, which also shows recent deliveries with their response and a **Retry** button, and can send a `webhook.test` event.
 
 Events:
 

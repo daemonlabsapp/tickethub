@@ -15,6 +15,11 @@ use Tests\Support\FeatureTestCase;
  */
 final class UserLocaleTest extends FeatureTestCase
 {
+    /**
+     * The language menu is a link on our own pages; a link from elsewhere is not saved.
+     */
+    private const FROM_OUR_PAGE = ['Sec-Fetch-Site' => 'same-origin'];
+
     private const MAYA   = 1; // Administrator
     private const JORDAN = 7; // Requester
 
@@ -29,7 +34,7 @@ final class UserLocaleTest extends FeatureTestCase
     {
         $this->assertNull($this->savedLocale(self::MAYA));
 
-        $result = $this->withSession($this->sessionFor(self::MAYA))->get('account/security?lang=fr');
+        $result = $this->withSession($this->sessionFor(self::MAYA))->withHeaders(self::FROM_OUR_PAGE)->get('account/security?lang=fr');
 
         $result->assertRedirect();
         $this->assertStringNotContainsString('lang=', (string) $result->getRedirectUrl());
@@ -39,7 +44,7 @@ final class UserLocaleTest extends FeatureTestCase
 
     public function testRequesterChoiceIsSavedToo(): void
     {
-        $this->withSession($this->sessionFor(self::JORDAN))->get('account/security?lang=fr');
+        $this->withSession($this->sessionFor(self::JORDAN))->withHeaders(self::FROM_OUR_PAGE)->get('account/security?lang=fr');
 
         $this->assertSame('fr', $this->savedLocale(self::JORDAN));
     }
@@ -63,7 +68,7 @@ final class UserLocaleTest extends FeatureTestCase
     {
         $this->db->table('users')->where('id', self::MAYA)->update(['locale' => 'fr']);
 
-        $result = $this->withSession($this->sessionFor(self::MAYA) + ['locale' => 'fr'])->get('account/security?lang=auto');
+        $result = $this->withSession($this->sessionFor(self::MAYA) + ['locale' => 'fr'])->withHeaders(self::FROM_OUR_PAGE)->get('account/security?lang=auto');
 
         $result->assertRedirect();
         $result->assertSessionMissing('locale');

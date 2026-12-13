@@ -287,6 +287,9 @@ abstract class FeatureTestCase extends CIUnitTestCase
             'role'          => $user['role'],
             'name'          => $user['name'],
             'session_epoch' => (int) ($user['session_epoch'] ?? 0),
+            // A fresh sign-in: the absolute lifetime and the step-up window start now.
+            'login_at' => time(),
+            'auth_at'  => time(),
         ];
     }
 

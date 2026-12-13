@@ -53,7 +53,9 @@ class Ldap
             throw new RuntimeException('The php-ldap extension is not installed on this server.');
         }
         $host = trim(Settings::get('ldap_host'));
-        $enc  = Settings::get('ldap_encryption', 'none');
+        // Encrypted unless an administrator chose otherwise: a bind carries the
+        // person's password.
+        $enc  = Settings::get('ldap_encryption', 'starttls');
         $port = (int) Settings::get('ldap_port') ?: ($enc === 'ldaps' ? 636 : 389);
         if ($host === '') {
             throw new RuntimeException('No LDAP host configured.');

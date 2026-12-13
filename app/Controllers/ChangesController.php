@@ -150,6 +150,12 @@ class ChangesController extends BaseController
             // Reachable from the list and from the record page — go back to whichever.
             return redirect()->back();
         }
+        // Work under way or finished is history: it is not rewritten.
+        if (! in_array($c['state'], ['Awaiting approval', 'Rejected', 'Scheduled'], true)) {
+            $this->toast(lang('Changes.toast.locked', [$c['code']]), 'warn');
+
+            return redirect()->back();
+        }
         $window = $c['window_at'];
         if (! empty($p['window_at'])) {
             $ts = strtotime($p['window_at']);
@@ -159,15 +165,37 @@ class ChangesController extends BaseController
         }
         // Every field falls back to the stored row: the two edit forms (list and
         // record page) do not have to carry identical inputs to be safe.
-        $this->db->table('changes')->where('id', $id)->update([
-            'title'     => $p['title'],
+        $set = [
+            'title'     => (string) $p['title'],
             'risk'      => in_array($p['risk'] ?? '', ['Low', 'Medium', 'High'], true) ? $p['risk'] : $c['risk'],
             'type'      => in_array($p['type'] ?? '', ['Standard', 'Normal', 'Emergency'], true) ? $p['type'] : $c['type'],
             'window_at' => $window, 'duration' => ($p['duration'] ?? '') ?: $c['duration'],
             'impact'    => ($p['impact'] ?? '') ?: $c['impact'],
-            'plan'      => $p['plan'] ?? $c['plan'], 'backout' => $p['backout'] ?? $c['backout'],
-        ]);
-        $this->toast(lang('Changes.toast.updated', [$c['code']]));
+            'plan'      => (string) ($p['plan'] ?? $c['plan']), 'backout' => (string) ($p['backout'] ?? $c['backout']),
+        ];
+        $changed = array_keys(array_filter($set, static fn ($v, $k) => (string) $v !== (string) ($c[$k] ?? ''), ARRAY_FILTER_USE_BOTH));
+        if ($changed === []) {
+            return redirect()->back();
+        }
+        // An approval covers the change as it was approved. Edited after
+        // approval, it goes back for approval: every approver signs again.
+        $reapprove = $c['state'] === 'Scheduled';
+        if ($reapprove) {
+            $approvals = json_decode($c['approvals'] ?? '[]', true) ?: [];
+
+            foreach ($approvals as &$a) {
+                if (($a['status'] ?? '') === 'Approved') {
+                    $a['status'] = 'Pending';
+                    unset($a['decided_at']);
+                }
+            }
+            unset($a);
+            $set['approvals'] = json_encode($approvals);
+            $set['state']     = 'Awaiting approval';
+        }
+        $this->db->table('changes')->where('id', $id)->update($set);
+        Audit::log('change.updated', $c['code'] . ' — ' . implode(', ', $changed) . ($reapprove ? ' (approval reset)' : ''));
+        $this->toast(lang($reapprove ? 'Changes.toast.updatedReapprove' : 'Changes.toast.updated', [$c['code']]), $reapprove ? 'warn' : 'ok');
 
         // Reachable from the list and from the record page — go back to whichever.
         return redirect()->back();
@@ -200,10 +228,9 @@ class ChangesController extends BaseController
         }
         $code = strtoupper(trim((string) $this->request->getPost('code')));
         $t    = $code !== '' ? $this->ticketByCode($code) : null;
-        if (! $t) {
+        if (! $t || ! $this->canSeeTicket($t)) {
+            // One answer for missing and out of scope (see ticketScoped()).
             $this->toast(lang('Changes.toast.noTicket', [$code ?: '—']), 'warn');
-        } elseif (! $this->canSeeTicket($t)) {
-            $this->toast(lang('Changes.toast.otherTeam'), 'warn');
         } elseif ((int) $t['change_id'] === $id) {
             $this->toast(lang('Changes.toast.alreadyLinked', [$t['code']]), 'warn');
         } else {

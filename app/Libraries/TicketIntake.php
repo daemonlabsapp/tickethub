@@ -6,6 +6,7 @@ namespace App\Libraries;
 
 use App\Enums\Role;
 use App\Enums\TicketStatus;
+use App\Libraries\Mail\MimeMessage;
 use App\Models\TicketModel;
 use CodeIgniter\Database\BaseConnection;
 use CodeIgniter\Database\Exceptions\DatabaseException;
@@ -26,12 +27,36 @@ class TicketIntake
      */
     public const CODE_LOCK = 'tickethub_code';
 
+    /**
+     * Most bytes a message body may hold. The column is TEXT (65,535 bytes);
+     * the database is not in strict mode, so a longer body would be cut
+     * silently, and the mail it triggers would be built from megabytes.
+     */
+    public const BODY_MAX_BYTES = 60000;
+
+    /**
+     * At most this many attachments are kept from one email.
+     */
+    public const MAIL_MAX_FILES = 20;
+
+    /**
+     * At most this many bytes of attachments are kept from one email.
+     */
+    public const MAIL_MAX_BYTES = 40 * 1024 * 1024;
+
     private BaseConnection $db;
 
     /**
      * Inbound attachments refused since the last takeRefusedAttachments(): [['name' => ..., 'reason' => ...]].
      */
     private static array $refused = [];
+
+    /**
+     * Attachments kept, and their bytes, since the last takeRefusedAttachments().
+     */
+    private static int $keptFiles = 0;
+
+    private static int $keptBytes = 0;
 
     public function __construct(private ?int $actorId = null)
     {
@@ -341,8 +366,27 @@ class TicketIntake
         return $rows ? (int) $rows['id'] : null;
     }
 
+    /**
+     * Is a message body longer than a ticket can hold?
+     */
+    public static function bodyTooLong(string $body): bool
+    {
+        return strlen($body) > self::BODY_MAX_BYTES;
+    }
+
+    /**
+     * $body cut to what a ticket can hold, on a character boundary, saying so.
+     */
+    public static function fitBody(string $body): string
+    {
+        return self::bodyTooLong($body) ? mb_strcut($body, 0, self::BODY_MAX_BYTES - 40, 'UTF-8') . "\n\n[… message shortened]" : $body;
+    }
+
     public function create(array $o): array
     {
+        if (isset($o['body'])) {
+            $o['body'] = self::fitBody((string) $o['body']);
+        }
         $type     = $o['type'] ?? 'Incident';
         $priority = $o['priority'] ?? 'Medium';
         $groupId  = $o['group_id'] ?? null;
@@ -495,7 +539,9 @@ class TicketIntake
      */
     public static function storeRawAttachment(string $filename, string $bytes): ?array
     {
-        $ext = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
+        // A sender's file name is display text only: no path, no control characters.
+        $filename = UploadName::clean($filename, 'attachment');
+        $ext      = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
         if (! in_array($ext, Attachments::ALLOWED, true)) {
             self::refuseAttachment($filename, 'file type not allowed');
 
@@ -503,6 +549,17 @@ class TicketIntake
         }
         if (strlen($bytes) > Attachments::MAX_BYTES) {
             self::refuseAttachment($filename, 'larger than ' . intdiv(Attachments::MAX_BYTES, 1024 * 1024) . ' MB');
+
+            return null;
+        }
+        // One email cannot fill the disk: a cap on files and bytes per message.
+        if (self::$keptFiles >= self::MAIL_MAX_FILES) {
+            self::refuseAttachment($filename, 'more than ' . self::MAIL_MAX_FILES . ' attachments in one email');
+
+            return null;
+        }
+        if (self::$keptBytes + strlen($bytes) > self::MAIL_MAX_BYTES) {
+            self::refuseAttachment($filename, 'the email\'s attachments exceed ' . intdiv(self::MAIL_MAX_BYTES, 1024 * 1024) . ' MB in all');
 
             return null;
         }
@@ -517,6 +574,9 @@ class TicketIntake
 
             return null;
         }
+
+        self::$keptFiles++;
+        self::$keptBytes += strlen($bytes);
 
         return ['n' => mb_substr($filename, 0, 150), 'f' => $stored, 's' => strlen($bytes)];
     }
@@ -537,8 +597,10 @@ class TicketIntake
      */
     public static function takeRefusedAttachments(): array
     {
-        $out           = self::$refused;
-        self::$refused = [];
+        $out             = self::$refused;
+        self::$refused   = [];
+        self::$keptFiles = 0; // the next message starts afresh
+        self::$keptBytes = 0;
 
         return $out;
     }
@@ -917,7 +979,28 @@ class TicketIntake
         return preg_match('/^([^\s;()]+)/', $value, $m) ? $m[1] : '';
     }
 
-    private static function senderAuthenticated(string $from, array $headers, string $source = ''): bool
+    /**
+     * Is there a receiving mail server whose verdict intake can read for mail
+     * from this path? Graph always has Exchange's; IMAP and the webhook only
+     * once Admin names the server (see trustedAuthenticationResults()).
+     */
+    public static function verificationConfigured(string $source): bool
+    {
+        return match ($source) {
+            'graph' => true,
+            'imap'  => trim(Settings::get('imap_trusted_authserv')) !== '',
+            default => trim(Settings::get('inbound_trusted_authserv')) !== '',
+        };
+    }
+
+    /**
+     * Did the receiving mail server authenticate the From domain? See the
+     * comment above trustedAuthenticationResults(). Every result must be
+     * about the From domain itself: a dmarc=pass for the sender's *own*
+     * domain (under a display name that looks like ours), or the text
+     * "dmarc=pass" inside a comment or another property, proves nothing.
+     */
+    public static function senderAuthenticated(string $from, array $headers, string $source = ''): bool
     {
         $h = [];
 
@@ -930,23 +1013,153 @@ class TicketIntake
         if ($source === 'graph' && ($h['x-ms-exchange-organization-authas'] ?? '') === 'internal') {
             return true;
         }
-        $ar = $h['authentication-results'] ?? '';
-        if ($ar === '') {
+        $ar     = $h['authentication-results'] ?? '';
+        $domain = strtolower((string) substr((string) strrchr($from, '@'), 1));
+        if ($ar === '' || $domain === '') {
             return false;
         }
-        if (preg_match('/\b(dmarc|compauth)\s*=\s*pass\b/', $ar)) {
-            return true;
-        }
-        $domain = strtolower((string) substr((string) strrchr($from, '@'), 1));
-        if ($domain !== '' && preg_match_all('/\bdkim\s*=\s*pass\b[^;]*?\bheader\.d\s*=\s*([a-z0-9.\-]+)/', $ar, $m)) {
-            foreach ($m[1] as $d) {
-                if ($d === $domain || str_ends_with($domain, '.' . $d)) {
+        $results = self::parseAuthenticationResults($ar);
+
+        // DMARC evaluates the From domain, and says which one in header.from.
+        $dmarcDomains = [];
+
+        foreach ($results as $r) {
+            if ($r['method'] === 'dmarc' && isset($r['props']['header.from'])) {
+                $dmarcDomains[] = $r['props']['header.from'];
+                if ($r['result'] === 'pass' && $r['props']['header.from'] === $domain) {
                     return true;
                 }
             }
         }
 
+        foreach ($results as $r) {
+            // DKIM: a passing signature whose domain is aligned with From.
+            if ($r['method'] === 'dkim' && $r['result'] === 'pass' && isset($r['props']['header.d'])) {
+                $d = $r['props']['header.d'];
+                if ($d !== '' && ($d === $domain || str_ends_with($domain, '.' . $d))) {
+                    return true;
+                }
+            }
+            // Exchange Online's composite verdict carries no domain of its own;
+            // it is about the From header, so believe it only when the DMARC
+            // result beside it names the same domain (or names none at all).
+            if ($r['method'] === 'compauth' && $r['result'] === 'pass'
+                && ($dmarcDomains === [] || in_array($domain, $dmarcDomains, true))) {
+                return true;
+            }
+        }
+
         return false;
+    }
+
+    /**
+     * An Authentication-Results value (RFC 8601) as a list of results:
+     * [['method' => 'dmarc', 'result' => 'pass', 'props' => ['header.from' => 'x.com']], ...].
+     * Comments are dropped and quoted values unquoted first, so text inside
+     * them (or inside another property, such as smtp.mailfrom=dmarc=pass@x)
+     * can never pass for a result. Lower-cased throughout.
+     *
+     * @return list<array{method: string, result: string, props: array<string, string>}>
+     */
+    public static function parseAuthenticationResults(string $value): array
+    {
+        // 1. Drop (comments), nested or not, leaving "quoted strings" intact.
+        $clean = '';
+        $depth = 0;
+        $inQ   = false;
+        $len   = strlen($value);
+
+        for ($i = 0; $i < $len; $i++) {
+            $c = $value[$i];
+            if ($c === '\\' && ($inQ || $depth > 0) && $i + 1 < $len) {
+                if ($depth === 0) {
+                    $clean .= $c . $value[$i + 1];
+                }
+                $i++;
+
+                continue;
+            }
+            if ($depth === 0 && $c === '"') {
+                $inQ = ! $inQ;
+            } elseif (! $inQ && $c === '(') {
+                $depth++;
+
+                continue;
+            } elseif (! $inQ && $c === ')' && $depth > 0) {
+                $depth--;
+                $clean .= ' ';
+
+                continue;
+            }
+            if ($depth === 0) {
+                $clean .= $c;
+            }
+        }
+
+        // 2. Split into resinfo parts on ';' outside quotes, then into tokens.
+        $parts = [];
+        $buf   = '';
+        $inQ   = false;
+        $len   = strlen($clean);
+
+        for ($i = 0; $i < $len; $i++) {
+            $c = $clean[$i];
+            if ($c === '\\' && $inQ && $i + 1 < $len) {
+                $buf .= $clean[++$i];
+
+                continue;
+            }
+            if ($c === '"') {
+                $inQ = ! $inQ;
+                $buf .= "\x00"; // marks a quote; never part of a value
+
+                continue;
+            }
+            if ($c === ';' && ! $inQ) {
+                $parts[] = $buf;
+                $buf     = '';
+
+                continue;
+            }
+            $buf .= ($inQ && ctype_space($c)) ? "\x01" : $c; // keep quoted spaces inside one token
+        }
+        $parts[] = $buf;
+
+        $out = [];
+
+        foreach ($parts as $n => $part) {
+            $tokens = preg_split('/\s+/', trim(strtolower($part))) ?: [];
+            $tokens = array_values(array_filter($tokens, static fn ($t) => $t !== ''));
+            // The first part is the authserv-id (and an optional version), unless
+            // the server skipped it and went straight to a result, as Exchange does.
+            if ($n === 0 && ($tokens === [] || ! str_contains($tokens[0], '='))) {
+                continue;
+            }
+            if ($tokens === [] || ! preg_match('#^([a-z0-9_\-]+)(?:/\d+)?=([a-z0-9_\-]+)$#', str_replace("\x00", '', $tokens[0]), $m)) {
+                continue;
+            }
+            $props = [];
+
+            foreach (array_slice($tokens, 1) as $tok) {
+                $eq = strpos($tok, '=');
+                if ($eq === false) {
+                    continue;
+                }
+                $key = str_replace("\x00", '', substr($tok, 0, $eq));
+                $val = str_replace(["\x00", "\x01"], ['', ' '], substr($tok, $eq + 1));
+                // A local-part@domain value (header.i, smtp.mailfrom) keeps its
+                // domain for comparisons; header.from and header.d are domains.
+                if (in_array($key, ['header.from', 'header.d'], true) && str_contains($val, '@')) {
+                    $val = substr((string) strrchr($val, '@'), 1);
+                }
+                if (! isset($props[$key])) {
+                    $props[$key] = rtrim($val, '.');
+                }
+            }
+            $out[] = ['method' => $m[1], 'result' => $m[2], 'props' => $props];
+        }
+
+        return $out;
     }
 
     /**
@@ -1014,17 +1227,24 @@ class TicketIntake
      */
     public function inboundEmail(string $from, string $subject, string $text, array|callable $attachments = [], array $meta = []): array
     {
-        $fromName = (string) ($meta['from_name'] ?? '');
-        if (preg_match('/^\s*"?([^"<]*)"?\s*<([^>]+)>/', $from, $m)) {
-            $fromName = $fromName !== '' ? $fromName : trim($m[1]);
-            $from     = $m[2];
+        // The same RFC 5322 reading as IMAP (MimeMessage::parseAddress): a
+        // quoted display name such as "<agent@company.com>" is a name, not the
+        // sender, and a From with two addresses is refused as ambiguous.
+        $parsed   = MimeMessage::parseAddress($from);
+        $fromName = trim((string) ($meta['from_name'] ?? ''));
+        $fromName = $fromName !== '' ? $fromName : $parsed['name'];
+        $from     = $parsed['email'];
+        if ($fromName !== '' && strpbrk($fromName, '@<>') !== false && strtolower($fromName) !== $from) {
+            $fromName = ''; // a name dressed up as another address
         }
-        $from    = strtolower(trim($from));
         $subject = trim($subject);
-        $text    = trim($text);
+        $text    = self::fitBody(trim($text));
         $skip    = static fn (string $action, string $reason) => ['ok' => false, 'ticket' => null, 'action' => $action, 'reason' => $reason];
 
-        if ($from === '' || ($subject === '' && $text === '')) {
+        if ($from === '') {
+            return $skip('skipped', 'no single sender address in From');
+        }
+        if ($subject === '' && $text === '') {
             return $skip('skipped', 'empty message');
         }
 
@@ -1042,6 +1262,18 @@ class TicketIntake
             return $skip('duplicate', 'already ingested (' . $messageId . ')');
         }
 
+        // Did the receiving mail server vouch for the From domain? Only
+        // meaningful once a trusted server is named for this intake path.
+        $source    = (string) ($meta['source'] ?? '');
+        $verified  = self::senderAuthenticated($from, (array) ($meta['headers'] ?? []), $source);
+        $checkable = self::verificationConfigured($source);
+        if ($checkable && ! $verified && Settings::get('inbound_unverified_policy', 'mark') === 'drop') {
+            log_message('warning', 'Inbound email from {from} was not verified by the receiving mail server; dropped (inbound_unverified_policy=drop).', ['from' => $from]);
+            Audit::log('inbound.unverified_sender_dropped', $from . ' — ' . mb_substr($subject, 0, 120));
+
+            return $skip('skipped', 'unverified sender ' . $from);
+        }
+
         $user = $this->senderUser($from, $fromName);
         if (! $user) {
             return $skip('skipped', 'unknown or inactive sender ' . $from);
@@ -1051,7 +1283,7 @@ class TicketIntake
         // Staff powers by email need proof the mail really came from them.
         // An unverified message "from" an agent is not filed at all — neither
         // as the agent (that is the spoof) nor as a new ticket in their name.
-        if ($isAgent && ! self::senderAuthenticated($from, (array) ($meta['headers'] ?? []), (string) ($meta['source'] ?? ''))) {
+        if ($isAgent && ! $verified) {
             log_message('warning', 'Inbound email claiming to be from staff member {from} was not verified by the receiving mail server (no DMARC/DKIM pass); dropped.', ['from' => $from]);
             Audit::log('inbound.unverified_staff_sender', $from . ' — ' . mb_substr($subject, 0, 120), (int) $user['id']);
 
@@ -1125,6 +1357,17 @@ class TicketIntake
         $atts = is_callable($attachments) ? (array) $attachments() : $attachments;
         // Files the callable (or the caller, before us) refused: said on the ticket below.
         $refusedNote = self::refusedAttachmentsNote(self::takeRefusedAttachments());
+        // Agents see when the receiving mail server could not vouch for the
+        // sender: the From address alone is not proof of who wrote it.
+        $noteUnverified = function (int $ticketId) use ($checkable, $verified, $from, $now): void {
+            if ($checkable && ! $verified) {
+                $this->db->table('ticket_messages')->insert([
+                    'ticket_id'   => $ticketId, 'kind' => 'system', 'user_id' => null,
+                    'body'        => 'Sender not verified: the receiving mail server did not confirm that this email came from ' . $from . ' (no DMARC or aligned DKIM pass). Check before acting on it.',
+                    'attachments' => '[]', 'created_at' => $now,
+                ]);
+            }
+        };
         $noteRefused = function (int $ticketId) use ($refusedNote, $now): void {
             if ($refusedNote !== '') {
                 $this->db->table('ticket_messages')->insert([
@@ -1164,6 +1407,7 @@ class TicketIntake
             }
             $this->db->table('ticket_messages')->insert($row);
             $noteRefused((int) $t['id']);
+            $noteUnverified((int) $t['id']);
             $upd = ['updated_at' => $now];
             $to  = $t['status'];
             if ($kind === 'reply') {
@@ -1176,7 +1420,9 @@ class TicketIntake
                 if ($isAgent) {
                     $upd += TicketTransitions::firstResponse($t, $now);
                 }
-                if ($isAgent && empty($t['agent_id'])) {
+                // Only an agent whose scope covers the ticket takes it: a watcher
+                // from another team may reply, but is not made its owner.
+                if ($isAgent && empty($t['agent_id']) && self::agentCanSee($user, $t)) {
                     $upd['agent_id'] = (int) $user['id'];
                 }
             }
@@ -1222,8 +1468,12 @@ class TicketIntake
         // Cc list: a fresh mail copies its other To/Cc recipients; a follow-up
         // to an old ticket (it is a reply) keeps that ticket's list rather than
         // whoever this reply happened to copy.
+        // Mail the server could not verify copies no one: otherwise a forged
+        // From with the forger on Cc would send them every agent reply.
         if ($followUpOf) {
             $cc = TicketCc::emails((int) $followUpOf['id']);
+        } elseif (! $verified) {
+            $cc = [];
         } else {
             $headers = (array) ($meta['headers'] ?? []);
             $cc      = TicketCc::forIntake(
@@ -1244,6 +1494,7 @@ class TicketIntake
             'cc'           => $cc,
         ]);
         $noteRefused((int) $t['id']);
+        $noteUnverified((int) $t['id']);
         if ($followUpOf) {
             try {
                 $this->db->table('ticket_links')->insert([

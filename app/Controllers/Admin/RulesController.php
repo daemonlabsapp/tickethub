@@ -33,9 +33,9 @@ class RulesController extends AdminBaseController
         }
         if ($filters['log_q'] !== '') {
             $b->groupStart()
-                ->like('ticket_code', $filters['log_q'])
-                ->orLike('rule_name', $filters['log_q'])
-                ->orLike('summary', $filters['log_q'])
+                ->like('ticket_code', th_like($filters['log_q']))
+                ->orLike('rule_name', th_like($filters['log_q']))
+                ->orLike('summary', th_like($filters['log_q']))
                 ->groupEnd();
         }
         $total = $b->countAllResults(false);

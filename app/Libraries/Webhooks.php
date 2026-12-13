@@ -20,6 +20,9 @@ use Throwable;
  *   X-TicketHub-Event      the event name (e.g. ticket.created)
  *   X-TicketHub-Delivery   the delivery id (use it to de-duplicate retries)
  *   X-TicketHub-Signature  sha256=HMAC-SHA256(secret, raw body)
+ *   X-TicketHub-Timestamp  Unix time of this attempt
+ *   X-TicketHub-Signature-V2  sha256=HMAC-SHA256(secret, timestamp + "." + raw body):
+ *                          lets a receiver refuse an old request replayed later
  * Body: {"event": "...", "occurred_at": "<ISO 8601>", "data": {...}}
  */
 class Webhooks
@@ -316,18 +319,25 @@ class Webhooks
         try {
             // Validates the URL and pins the connection to the checked address
             // (no DNS rebinding into the internal network, no redirects).
-            $res = th_outbound_post((string) $ep['url'], $body, [
-                'Content-Type'          => 'application/json',
-                'User-Agent'            => 'TicketHub-Webhooks/1.0',
-                'X-TicketHub-Event'     => $delivery['event'],
-                'X-TicketHub-Delivery'  => (string) $delivery['id'],
-                'X-TicketHub-Signature' => 'sha256=' . hash_hmac('sha256', $body, self::secret($ep)),
+            $secret = self::secret($ep);
+            $ts     = (string) time();
+            $res    = th_outbound_post((string) $ep['url'], $body, [
+                'Content-Type'             => 'application/json',
+                'User-Agent'               => 'TicketHub-Webhooks/1.0',
+                'X-TicketHub-Event'        => $delivery['event'],
+                'X-TicketHub-Delivery'     => (string) $delivery['id'],
+                'X-TicketHub-Signature'    => 'sha256=' . hash_hmac('sha256', $body, $secret),
+                'X-TicketHub-Timestamp'    => $ts,
+                'X-TicketHub-Signature-V2' => 'sha256=' . hash_hmac('sha256', $ts . '.' . $body, $secret),
             ], self::TIMEOUT);
             if ($res['error'] !== null && $res['status'] === null) {
                 throw new RuntimeException($res['error']);
             }
-            $status  = $res['status'];
-            $excerpt = mb_substr($res['body'], 0, 500);
+            $status = $res['status'];
+            // A target on the internal network (allowed by an administrator)
+            // keeps its answer to itself: storing and showing it would turn
+            // webhooks into a way to read internal web pages.
+            $excerpt = ! empty($res['private']) ? '' : mb_substr($res['body'], 0, 500);
         } catch (Throwable $e) {
             // Deliberately broad: any failure to deliver is recorded and retried, never thrown.
             $excerpt = mb_substr('Error: ' . $e->getMessage(), 0, 500);

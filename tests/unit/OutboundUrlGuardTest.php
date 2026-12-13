@@ -93,14 +93,14 @@ final class OutboundUrlGuardTest extends CIUnitTestCase
         foreach ($urls as $url) {
             $this->assertNotNull(th_outbound_resolve($url), $url . ' is allowed once private networks are');
         }
-        $this->assertSame(['host' => '192.168.1.10', 'port' => 8080, 'ip' => '192.168.1.10'], th_outbound_resolve('http://192.168.1.10:8080/'));
+        $this->assertSame(['host' => '192.168.1.10', 'port' => 8080, 'ip' => '192.168.1.10', 'private' => true], th_outbound_resolve('http://192.168.1.10:8080/'));
     }
 
     public function testPublicAddressIsAcceptedAndPinnedWithItsPort(): void
     {
-        $this->assertSame(['host' => '93.184.216.34', 'port' => 443, 'ip' => '93.184.216.34'], th_outbound_resolve('https://93.184.216.34/hook'));
-        $this->assertSame(['host' => '93.184.216.34', 'port' => 80, 'ip' => '93.184.216.34'], th_outbound_resolve('http://93.184.216.34/'));
-        $this->assertSame(['host' => '93.184.216.34', 'port' => 8443, 'ip' => '93.184.216.34'], th_outbound_resolve('https://93.184.216.34:8443/x'));
+        $this->assertSame(['host' => '93.184.216.34', 'port' => 443, 'ip' => '93.184.216.34', 'private' => false], th_outbound_resolve('https://93.184.216.34/hook'));
+        $this->assertSame(['host' => '93.184.216.34', 'port' => 80, 'ip' => '93.184.216.34', 'private' => false], th_outbound_resolve('http://93.184.216.34/'));
+        $this->assertSame(['host' => '93.184.216.34', 'port' => 8443, 'ip' => '93.184.216.34', 'private' => false], th_outbound_resolve('https://93.184.216.34:8443/x'));
         $this->assertNull(th_outbound_url_error('https://93.184.216.34/hook'));
     }
 

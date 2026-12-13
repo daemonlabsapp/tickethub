@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Controllers\Admin;
 
+use App\Enums\Role;
 use App\Libraries\Audit;
 use App\Models\OrganizationModel;
 use CodeIgniter\HTTP\IncomingRequest;
@@ -71,7 +72,10 @@ class OrgsController extends AdminBaseController
             return 0;
         }
         $db = db_connect();
-        $db->table('users')->where('org_id', null)->like('email', '@' . $domain, 'before')->update(['org_id' => $orgId]);
+        // Requesters only: staff with a company address are not customers of
+        // the organization, and joining one would share their tickets.
+        $db->table('users')->where('org_id', null)->where('role', Role::Requester->value)
+            ->like('email', '@' . th_like($domain), 'before')->update(['org_id' => $orgId]);
 
         return (int) $db->affectedRows();
     }

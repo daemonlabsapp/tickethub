@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Controllers\Admin;
 
 use App\Enums\Role;
+use App\Libraries\Attachments;
 use App\Libraries\Audit;
 use App\Libraries\Users;
 use App\Models\UserModel;
@@ -113,11 +114,22 @@ class PeopleController extends AdminBaseController
 
             // Internal notes are staff working material (and often about other
             // people); the export carries what the person could already see.
+            // System lines go only as far as the portal shows them (status changes).
             foreach ($this->db->table('ticket_messages')->where('ticket_id', $t['id'])->where('kind !=', 'note')->orderBy('id')->get()->getResultArray() as $m) {
+                if (! th_requester_visible($m)) {
+                    continue;
+                }
+                // A pasted image is listed only when the person can open it
+                // (Attachments::inlineUnlocked): one parked here for a private
+                // note is not theirs to know about.
+                $atts = array_values(array_filter(
+                    json_decode($m['attachments'] ?? '[]', true) ?: [],
+                    fn ($a) => is_array($a) && (empty($a['inline']) || Attachments::inlineUnlocked($this->db, (int) $t['id'], $a)),
+                ));
                 $messages[] = [
                     'kind'        => $m['kind'], 'user_id' => $m['user_id'] ? (int) $m['user_id'] : null,
                     'body'        => $m['body'], 'created_at' => $m['created_at'],
-                    'attachments' => array_map(static fn ($a) => ['name' => $a['n'] ?? '', 'stored_as' => $a['f'] ?? '', 'bytes' => (int) ($a['s'] ?? 0)], json_decode($m['attachments'] ?? '[]', true) ?: []),
+                    'attachments' => array_map(static fn ($a) => ['name' => $a['n'] ?? '', 'stored_as' => $a['f'] ?? '', 'bytes' => (int) ($a['s'] ?? 0)], $atts),
                 ];
             }
             $tickets[] = [
@@ -185,6 +197,8 @@ class PeopleController extends AdminBaseController
         // Other places the address or name sits verbatim.
         $this->db->table('password_resets')->where('email', $u['email'])->delete();
         $this->db->table('notifications')->where('user_id', $id)->delete();
+        // Copied on tickets by address: those copies stop, and the address goes.
+        $this->db->query('DELETE FROM ticket_cc WHERE user_id = ? OR LOWER(email) = ?', [$id, strtolower((string) $u['email'])]);
 
         // LIKE patterns escaped with '!' and said so (ESCAPE '!'): without that
         // clause "jo_smith@" was searched for as "jo!_smith@" and never found.

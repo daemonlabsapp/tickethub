@@ -222,7 +222,7 @@
 <h3 id="filters">Search, filters and sorting<a class="anchor" href="#filters" aria-label="Link to this section">#</a></h3>
 <p>Search matches subject, requester, tag or ID. Filters cover status, assignee, group, priority, type, category, source and organization (the less common ones are under <span class="ui">More filters</span>; on a phone everything is behind a <span class="ui">Filters</span> button). Active filters show as removable chips. Sort by SLA due, last updated, newest or priority. <span class="ui">Compact rows</span> fits more on screen.</p>
 <h3 id="bulk">Bulk actions and export<a class="anchor" href="#bulk" aria-label="Link to this section">#</a></h3>
-<p>Tick tickets to open the bulk bar: assign, move to a group, set status, set priority, merge, or delete. A ticket still waiting on an approval is left as it was by a bulk status change. <span class="ui">Export CSV</span> downloads the current list with its filters (code, subject, requester, assignee, status, priority, type, category, source, created, resolution due and SLA state).</p>
+<p>Tick tickets to open the bulk bar: assign, move to a group, set status, set priority, merge, or (supervisors and administrators) delete, at most 50 at a time. A ticket still waiting on an approval is left as it was by a bulk status change. <span class="ui">Export CSV</span> downloads the current list with its filters (code, subject, requester, assignee, status, priority, type, category, source, created, resolution due and SLA state).</p>
 
 <h2 id="new-ticket">Raising a ticket<a class="anchor" href="#new-ticket" aria-label="Link to this section">#</a></h2>
 <p><span class="ui">New ticket</span> raises one on behalf of someone who called or walked up. Search for the requester by name, department or email (administrators can add a missing person with <span class="ui">+ Add person</span>), then write a subject and a description and attach files (up to 10 MB each). Under <strong>Classification</strong>: source (Phone, Email, Chat, Walk-up, Portal), type, category, priority, group (or <span class="ui">Automatic — route by rules</span>) and assignee. Custom fields for agents appear here too.</p>
@@ -241,7 +241,7 @@
 <ul>
 <li><span class="ui">Resolve</span> / <span class="ui">Reopen</span>.</li>
 <li><span class="ui">Escalate</span>: marks the ticket escalated and notifies the group's supervisors and the assignee.</li>
-<li><span class="ui">More</span>: <span class="ui">Merge into another ticket</span>, <span class="ui">Save as template</span> (supervisors and administrators) and <span class="ui">Delete ticket</span> (requesters are not notified).</li>
+<li><span class="ui">More</span>: <span class="ui">Merge into another ticket</span>, <span class="ui">Save as template</span> (supervisors and administrators) and <span class="ui">Delete ticket</span> (supervisors and administrators; requesters are not notified).</li>
 </ul>
 <p>The conversation shows the original request, replies from the requester and agents, private notes (tinted), and system events such as status changes and automation runs written as plain sentences.</p>
 

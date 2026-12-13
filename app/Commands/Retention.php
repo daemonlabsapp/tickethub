@@ -218,14 +218,16 @@ class Retention extends BaseCommand
 
         // 1. Closed tickets and everything hanging off them.
         if ($p['tickets']) {
-            $ids   = $p['ticket_ids'];
+            $ids = $p['ticket_ids'];
+            // Their files are deleted, or, when the policy keeps them, moved to
+            // uploads/retained/: once the messages are gone nothing references
+            // them, and the orphan sweep would otherwise delete them a week later.
             $files = [];
-            if ($s['purge_attachments']) {
-                foreach ($db->table('ticket_messages')->select('attachments')->whereIn('ticket_id', $ids)->get()->getResultArray() as $m) {
-                    foreach (json_decode($m['attachments'] ?? '[]', true) ?: [] as $a) {
-                        if (! empty($a['f']) && preg_match('/^[a-f0-9]{32}\.[a-z0-9]+$/i', $a['f'])) {
-                            $files[] = $a['f'];
-                        }
+
+            foreach ($db->table('ticket_messages')->select('attachments')->whereIn('ticket_id', $ids)->get()->getResultArray() as $m) {
+                foreach (json_decode($m['attachments'] ?? '[]', true) ?: [] as $a) {
+                    if (! empty($a['f']) && preg_match('/^[a-f0-9]{32}\.[a-z0-9]+$/i', $a['f'])) {
+                        $files[] = $a['f'];
                     }
                 }
             }
@@ -239,10 +241,17 @@ class Retention extends BaseCommand
                     $db->table('tickets')->whereIn('id', $chunk)->delete();
                 }
                 $removed = 0;
+                $kept    = self::writable('uploads/retained');
+                if (! $s['purge_attachments'] && $files && ! is_dir($kept)) {
+                    @mkdir($kept, 0750, true);
+                }
 
                 foreach (array_unique($files) as $f) {
                     $path = self::writable('uploads/tickets/' . $f);
-                    if (is_file($path) && @unlink($path)) {
+                    if (! is_file($path)) {
+                        continue;
+                    }
+                    if ($s['purge_attachments'] ? @unlink($path) : @rename($path, $kept . DIRECTORY_SEPARATOR . $f)) {
                         $removed++;
                     }
                 }
@@ -250,7 +259,7 @@ class Retention extends BaseCommand
                 $removed = count(array_unique($files));
             }
             $done[] = $p['tickets'] . ' closed ticket(s) older than ' . $s['closed_days'] . ' days (' . $p['messages'] . ' messages'
-                . ($s['purge_attachments'] ? ', ' . $removed . ' attachment file(s)' : ', attachment files kept') . ')';
+                . ($s['purge_attachments'] ? ', ' . $removed . ' attachment file(s)' : ', ' . $removed . ' attachment file(s) kept in writable/uploads/retained') . ')';
         }
 
         // 2. Audit rows.

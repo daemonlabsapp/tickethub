@@ -190,7 +190,12 @@ final class TicketAccess
         if ($shared === 0 || $rid <= 0) {
             return false;
         }
-        $requester = db_connect()->table('users')->select('org_id')->where('id', $rid)->get()->getRowArray();
+        $requester = db_connect()->table('users')->select('org_id, role')->where('id', $rid)->get()->getRowArray();
+        // Sharing is between requesters: a ticket raised by a staff member who
+        // happens to be in the organization is not the organization's.
+        if (($requester['role'] ?? '') !== Role::Requester->value) {
+            return false;
+        }
 
         return self::allows($uid, $shared, $rid, isset($requester['org_id']) ? (int) $requester['org_id'] : null);
     }
@@ -224,7 +229,7 @@ final class TicketAccess
             // $org is an int from the database, so it is safe inline.
             return $builder->groupStart()
                 ->where($p . 'requester_id', $uid)
-                ->orWhere($p . 'requester_id IN (SELECT id FROM users WHERE org_id = ' . $org . ')', null, false)
+                ->orWhere($p . 'requester_id IN (SELECT id FROM users WHERE org_id = ' . $org . " AND role = 'Requester')", null, false)
                 ->groupEnd();
         }
 
@@ -237,7 +242,7 @@ final class TicketAccess
     private static function memberIds(int $orgId): array
     {
         return array_map('intval', array_column(
-            db_connect()->table('users')->select('id')->where('org_id', $orgId)->get()->getResultArray(),
+            db_connect()->table('users')->select('id')->where('org_id', $orgId)->where('role', Role::Requester->value)->get()->getResultArray(),
             'id',
         ));
     }

@@ -122,11 +122,13 @@ $sysEvent = static function (string $body): ?array {
               <?php if (! empty($canTemplate)): ?>
               <button type="button" data-modal="saveTemplate" class="w-full flex items-center gap-2.5 h-9 px-2.5 rounded-lg hover:bg-canvas text-[13px] text-ink-500 text-left"><?= th_icon('layers', 'w-4 h-4 text-faint') ?><?= esc(lang('Tickets.ticket.saveTemplate')) ?></button>
               <?php endif ?>
+              <?php if (\App\Enums\Role::isManager($me['role'] ?? '')): ?>
               <div class="my-1 h-px bg-line"></div>
               <form method="post" action="<?= $base ?>/delete" data-confirm="<?= esc(lang('Tickets.ticket.deleteBody', ['code' => $t['code'], 'n' => count($messages)]), 'attr') ?>" data-confirm-title="<?= esc(lang('Tickets.ticket.deleteTitle'), 'attr') ?>" data-confirm-label="<?= esc(lang('Tickets.ticket.deleteLabel'), 'attr') ?>">
                 <?= csrf_field() ?>
                 <button type="submit" class="w-full flex items-center gap-2.5 h-9 px-2.5 rounded-lg hover:bg-alert-50 text-[13px] text-alert text-left"><?= th_icon('trash', 'w-4 h-4') ?><?= esc(lang('Tickets.ticket.delete')) ?></button>
               </form>
+              <?php endif ?>
             </div>
           </details>
         </div>

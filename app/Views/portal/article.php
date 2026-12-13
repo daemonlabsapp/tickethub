@@ -8,7 +8,7 @@
     <div class="text-[11px] font-semibold uppercase tracking-[.09em] text-faint"><?= esc($a['category']) ?></div>
     <h1 class="font-display text-[24px] font-semibold leading-tight mt-1.5"><?= esc($a['title']) ?></h1>
     <p class="text-[13px] text-faint mt-2"><?= esc(lang('Portal.article.updatedBy', ['when' => th_rel($a['updated_at']), 'who' => $author['name'] ?? lang('Common.label.none')])) ?></p>
-    <div class="prose-kb mt-5 text-[14px]"><?= $a['body'] ?></div>
+    <div class="prose-kb mt-5 text-[14px]"><?= th_sanitize_html((string) $a['body']) /* sanitised on save too; again here so no other writer can slip markup in */ ?></div>
     <div class="mt-7 pt-4 border-t border-line flex flex-wrap items-center gap-3">
       <span class="text-[13px] text-muted"><?= lang('Portal.article.solved') ?></span>
       <form method="post" action="<?= site_url('portal/kb/' . $a['id'] . '/vote') ?>"><?= csrf_field() ?><input type="hidden" name="vote" value="up">

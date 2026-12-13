@@ -30,6 +30,11 @@ final class TicketCcTest extends FeatureTestCase
     private const REQUESTER = 'jordan.whitfield@tickethub.co';
 
     /**
+     * The receiving server's verdict for mail from tickethub.co: Cc is only copied from verified mail.
+     */
+    private const VERIFIED = ['Authentication-Results' => 'mx.test; dmarc=pass header.from=tickethub.co'];
+
+    /**
      * @var list<array{url: string, headers: array, json: array}>
      */
     private array $graphCalls = [];
@@ -97,6 +102,7 @@ final class TicketCcTest extends FeatureTestCase
     {
         $r = (new TicketIntake())->inboundEmail(self::REQUESTER, 'Laptop will not boot', 'It just beeps.', [], [
             'message_id' => '<cc-new-1@example.com>',
+            'headers'    => self::VERIFIED,
             'to'         => ['TicketHub Desk <desk@tickethub.co>', 'Boss@Example.com'],
             'cc'         => '"Doe, Jo" <jo@example.com>, maya.ortiz@tickethub.co, jordan.whitfield@tickethub.co, imap-desk@tickethub.co, not-an-address, JO@example.com',
         ]);
@@ -115,12 +121,12 @@ final class TicketCcTest extends FeatureTestCase
 
     public function testTheWebhookAcceptsACcList(): void
     {
-        Settings::saveMany(['inbound_email_enabled' => '1', 'inbound_email_secret' => 'hook-secret-123']);
+        Settings::saveMany(['inbound_email_enabled' => '1', 'inbound_email_secret' => 'hook-secret-123', 'inbound_trusted_authserv' => 'mx.test']);
         Settings::flush();
 
         $result = $this->withHeaders(['X-Inbound-Secret' => 'hook-secret-123', 'Content-Type' => 'application/json'])
             ->withBody(json_encode([
-                'from' => self::REQUESTER, 'subject' => 'Webhook with Cc', 'text' => 'Hello.',
+                'from' => self::REQUESTER, 'subject' => 'Webhook with Cc', 'text' => 'Hello.', 'headers' => self::VERIFIED,
                 'to'   => ['desk@tickethub.co'], 'cc' => ['Boss <boss@example.com>', 42, 'devin.park@tickethub.co'],
             ]))
             ->post('api/inbound-email');
@@ -133,7 +139,8 @@ final class TicketCcTest extends FeatureTestCase
 
     public function testImapPassesToAndCcHeaders(): void
     {
-        $raw = str_replace("\n", "\r\n", "From: Jordan Whitfield <jordan.whitfield@tickethub.co>\nTo: Desk <desk@tickethub.co>, Partner <partner@outside.example>\n"
+        Settings::set('imap_trusted_authserv', 'mx.test');
+        $raw = str_replace("\n", "\r\n", "Authentication-Results: mx.test; dmarc=pass header.from=tickethub.co\nFrom: Jordan Whitfield <jordan.whitfield@tickethub.co>\nTo: Desk <desk@tickethub.co>, Partner <partner@outside.example>\n"
             . "Cc: \"Boss, The\" <boss@example.com>,\n devin.park@tickethub.co\nSubject: IMAP with Cc\nMessage-ID: <imap-cc-1@example.com>\n\nHello.");
 
         $line = ImapMail::ingest(new TicketIntake(), $raw);
@@ -156,7 +163,7 @@ final class TicketCcTest extends FeatureTestCase
     public function testACcdAddressMayReplyByEmailButCannotGrowTheList(): void
     {
         $intake = new TicketIntake();
-        $first  = $intake->inboundEmail(self::REQUESTER, 'VPN drops hourly', 'Every hour.', [], ['cc' => ['partner@outside.example']]);
+        $first  = $intake->inboundEmail(self::REQUESTER, 'VPN drops hourly', 'Every hour.', [], ['cc' => ['partner@outside.example'], 'headers' => self::VERIFIED]);
         $t      = $this->ticket($first['ticket']);
 
         $reply = $intake->inboundEmail('Pat Partner <partner@outside.example>', 'Re: [' . $t['code'] . '] VPN drops hourly', 'Same for me.', [], [

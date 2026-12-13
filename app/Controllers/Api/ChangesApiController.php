@@ -32,7 +32,7 @@ class ChangesApiController extends ApiController
             $b->where('risk', $risk);
         }
         if (($q = trim((string) $this->request->getGet('q'))) !== '') {
-            $b->groupStart()->like('title', $q)->orLike('code', $q)->groupEnd();
+            $b->groupStart()->like('title', th_like($q))->orLike('code', th_like($q))->groupEnd();
         }
 
         return $this->paginate($b, [$this, 'shape'], 'window_at', 'DESC');

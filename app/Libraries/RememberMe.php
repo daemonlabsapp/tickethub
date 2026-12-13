@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Libraries;
 
+use App\Enums\Role;
 use CodeIgniter\Database\BaseConnection;
 use CodeIgniter\HTTP\CLIRequest;
 use CodeIgniter\HTTP\IncomingRequest;
@@ -28,6 +29,31 @@ final class RememberMe
      * Thirty days, for the cookie and the server-side expiry alike.
      */
     public const LIFETIME = 30 * 86400;
+
+    /**
+     * Staff accounts are remembered for a week.
+     */
+    public const STAFF_LIFETIME = 7 * 86400;
+
+    /**
+     * Accounts whose directory or identity provider decides who may sign in
+     * are remembered for a day, so someone disabled there is out by tomorrow.
+     */
+    public const EXTERNAL_LIFETIME = 86400;
+
+    /**
+     * Seconds a remembered sign-in lasts for this account (role and
+     * auth_provider), counted from the real sign-in: using the cookie rotates
+     * it but never extends it.
+     */
+    public static function lifetimeFor(array $user): int
+    {
+        if (in_array($user['auth_provider'] ?? 'local', ['ldap', 'azure', 'oidc', 'saml'], true)) {
+            return self::EXTERNAL_LIFETIME;
+        }
+
+        return Role::isStaff((string) ($user['role'] ?? '')) ? self::STAFF_LIFETIME : self::LIFETIME;
+    }
 
     public function __construct(
         private readonly BaseConnection $db,
@@ -56,7 +82,11 @@ final class RememberMe
             return false;
         }
         // Server-side expiry: the cookie's own Max-Age is attacker-controllable.
-        if (empty($user['remember_expires']) || strtotime($user['remember_expires']) < time()) {
+        // A cookie issued under a longer allowance (before a role change, or
+        // before this rule) is held to the account's allowance now.
+        $expires = ! empty($user['remember_expires']) ? (int) strtotime($user['remember_expires']) : 0;
+        $expires = min($expires, time() + self::lifetimeFor($user));
+        if ($expires < time()) {
             $this->forget((int) $user['id']);
 
             return false;
@@ -70,8 +100,10 @@ final class RememberMe
             return false;
         }
         $session->regenerate();
-        $session->set(['user_id' => (int) $user['id'], 'role' => $user['role'], 'name' => $user['name'], 'session_epoch' => (int) ($user['session_epoch'] ?? 0)]);
-        $this->issue((int) $user['id']); // rotate the validator on every use
+        // login_at starts the absolute session lifetime (SessionEpoch); no
+        // auth_at, so sensitive actions still ask for the password (StepUp).
+        $session->set(['user_id' => (int) $user['id'], 'role' => $user['role'], 'name' => $user['name'], 'session_epoch' => (int) ($user['session_epoch'] ?? 0), 'login_at' => time()]);
+        $this->issue((int) $user['id'], $expires); // rotate the validator on every use, same expiry
 
         return true;
     }
@@ -80,14 +112,18 @@ final class RememberMe
      * Remember this device for the account: a fresh selector and validator,
      * replacing any earlier cookie.
      */
-    public function issue(int $userId): void
+    public function issue(int $userId, ?int $expiresAt = null): void
     {
+        if ($expiresAt === null) {
+            $user      = $this->db->table('users')->select('role, auth_provider')->where('id', $userId)->get()->getRowArray() ?? [];
+            $expiresAt = time() + self::lifetimeFor($user);
+        }
         $selector  = bin2hex(random_bytes(9));
         $validator = bin2hex(random_bytes(24));
         $this->db->table('users')->where('id', $userId)->update([
             'remember_selector'  => $selector,
             'remember_validator' => hash('sha256', $validator),
-            'remember_expires'   => date('Y-m-d H:i:s', time() + self::LIFETIME),
+            'remember_expires'   => date('Y-m-d H:i:s', $expiresAt),
         ]);
         // Secure flag follows the actual request scheme so it is set once on HTTPS.
         // SameSite comes from Config\Cookie (Lax): a Strict cookie would not be
@@ -95,7 +131,7 @@ final class RememberMe
         $this->response->setCookie(
             self::COOKIE,
             $selector . ':' . $validator,
-            self::LIFETIME,
+            max(1, $expiresAt - time()),
             '',
             '/',
             '',

@@ -149,12 +149,14 @@ return [
 
     // Pièces jointes (formulaires) et images collées dans l’éditeur Markdown.
     'upload' => [
-        'tooMany'   => 'Seuls les 10 premiers fichiers ont été conservés',
-        'badType'   => '{0} ignoré — type de fichier non autorisé',
-        'tooLarge'  => '{0} ignoré — plus de 10 Mo',
-        'noImage'   => 'Aucune image reçue',
-        'imageType' => 'Seules les images PNG, JPG, GIF ou WebP peuvent être collées',
-        'imageSize' => 'Les images ne doivent pas dépasser 5 Mo',
+        'tooMany'     => 'Seuls les 10 premiers fichiers ont été conservés',
+        'badType'     => '{0} ignoré — type de fichier non autorisé',
+        'tooLarge'    => '{0} ignoré — plus de 10 Mo',
+        'noImage'     => 'Aucune image reçue',
+        'imageType'   => 'Seules les images PNG, JPG, GIF ou WebP peuvent être collées',
+        'imageSize'   => 'Les images ne doivent pas dépasser 5 Mo',
+        'bodyTooLong' => 'Ce message est trop long. Joignez plutôt les longs journaux ou textes en fichier.',
+        'inlineLimit' => 'Ce ticket a atteint sa limite d’images collées. Joignez plutôt le fichier.',
     ],
 
     // Votes sur les articles de la base de connaissances (agents et portail).

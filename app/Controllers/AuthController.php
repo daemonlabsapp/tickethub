@@ -12,6 +12,7 @@ use App\Libraries\Ldap;
 use App\Libraries\Oidc;
 use App\Libraries\PasswordFailures;
 use App\Libraries\Saml;
+use App\Libraries\SecurityNotice;
 use App\Libraries\Settings;
 use App\Libraries\SsoErrors;
 use App\Libraries\Totp;
@@ -330,7 +331,8 @@ class AuthController extends BaseController
         }
 
         $device = KnownDevice::token($this->request, $email);
-        if (PasswordFailures::locked($email, $device)) {
+        // Counts this attempt now (cleared below on a right password).
+        if (! PasswordFailures::reserve($email, $device)) {
             Audit::log($device === null ? 'login.account_paused' : 'login.device_paused', $email);
             $this->session->setFlashdata('error', 'Too many attempts. Wait a few minutes, then try again.');
 
@@ -388,8 +390,7 @@ class AuthController extends BaseController
             return redirect()->to('/login');
         }
         if (! $ok) {
-            Audit::log('login.failed', $email);
-            PasswordFailures::record($email, $device);
+            Audit::log('login.failed', $email); // already counted by reserve()
             $this->session->setFlashdata('error', $failMessage);
 
             return redirect()->to('/login');
@@ -461,14 +462,18 @@ class AuthController extends BaseController
             'role'          => $user['role'],
             'name'          => $user['name'],
             'session_epoch' => (int) ($user['session_epoch'] ?? 0),
+            // The absolute session lifetime (SessionEpoch) and the last time
+            // the person proved who they are (StepUp) both start now.
+            'login_at' => time(), 'auth_at' => time(),
         ]);
+        // Before the cookie: its lifetime depends on how the account signs in.
+        if (($user['auth_provider'] ?? null) !== $provider) {
+            $this->db->table('users')->where('id', $user['id'])->update(['auth_provider' => $provider]);
+        }
         if ($remember) {
             $this->issueRememberCookie((int) $user['id']);
         }
         KnownDevice::remember($this->request, $this->response, (string) $user['email']);
-        if (($user['auth_provider'] ?? null) !== $provider) {
-            $this->db->table('users')->where('id', $user['id'])->update(['auth_provider' => $provider]);
-        }
         Audit::log('login.success', $user['email'] . ' via ' . $provider, (int) $user['id']);
 
         $agent = Role::isStaff($user['role']);
@@ -537,16 +542,8 @@ class AuthController extends BaseController
         $code = trim((string) $this->request->getPost('code'));
         $ok   = false;
         if (preg_match('/^\d{6}$/', preg_replace('/\s+/', '', $code) ?? '')) {
-            $step = Totp::verifyStep(Totp::decryptSecret($user['totp_secret']), $code);
-            $last = isset($user['totp_last_step']) ? (int) $user['totp_last_step'] : null;
-            if ($step !== null && ($last === null || $step > $last)) {
-                // Conditional write: two requests racing with the same code
-                // cannot both succeed.
-                $q = $this->db->table('users')->where('id', $user['id']);
-                $last === null ? $q->where('totp_last_step IS NULL', null, false) : $q->where('totp_last_step', $last);
-                $q->update(['totp_last_step' => $step]);
-                $ok = $this->db->affectedRows() === 1;
-            }
+            // Used up on success: two requests racing with the same code cannot both succeed.
+            $ok = Totp::verifyOnce($user, $code);
         } else {
             $stored = (string) ($user['totp_recovery'] ?? '[]');
             $left   = Totp::consumeRecovery(json_decode($stored, true) ?: [], $code);
@@ -735,7 +732,7 @@ class AuthController extends BaseController
      * Specific to these two, on purpose:
      * - An optional "<provider>_allowed_domains" list restricts who may sign
      *   in at all (essential when the issuer is a public one like Google).
-     * - "<provider>_autoprovision" (on by default) decides whether unknown
+     * - "<provider>_autoprovision" (off by default) decides whether unknown
      *   people get an account.
      * - $canLinkExisting=false (the provider did not confirm the email)
      *   neither attaches to an existing account nor creates one.
@@ -762,7 +759,7 @@ class AuthController extends BaseController
             subject: $subject,
             mappedRole: $mappedRole,
             emailVerified: $canLinkExisting,
-            mayCreate: Settings::get($provider . '_autoprovision', '1') === '1',
+            mayCreate: Settings::get($provider . '_autoprovision', '0') === '1',
         );
 
         return $this->signInProvisioned($result, $provider, [
@@ -903,7 +900,8 @@ class AuthController extends BaseController
 
     public function sendReset(): RedirectResponse
     {
-        $email = Users::normalize((string) $this->request->getPost('email'));
+        $email   = Users::normalize((string) $this->request->getPost('email'));
+        $started = microtime(true);
 
         $throttler = service('throttler');
         if ($throttler->check('reset_' . md5($this->request->getIPAddress()), 5, MINUTE) === false) {
@@ -945,6 +943,7 @@ class AuthController extends BaseController
                 'created_at' => date('Y-m-d H:i:s'),
             ]);
             $service = Branding::name();
+            $sending = microtime(true);
             service('mailer')->send(
                 $to,
                 'Reset your ' . $service . ' password',
@@ -952,12 +951,41 @@ class AuthController extends BaseController
                 . " The link below works once and expires in an hour:\n\n" . site_url('reset/' . $token)
                 . "\n\nIf this was not you, ignore this message — nothing changes.\n\n— " . $service,
             );
+            self::learnResetSendTime(microtime(true) - $sending);
             Audit::log('password.reset_requested', $email, (int) $user['id']);
         }
+        // Same response, and about the same time, whether or not the account
+        // exists: mail is sent while the request waits, so without this a
+        // slow answer would mean "this address has an account".
+        self::padResetResponse($started);
         // Same response whether or not the account exists.
         $this->session->setFlashdata('sent', 'If an account exists for ' . $email . ', a reset link is on its way. It expires in an hour.');
 
         return redirect()->to('/forgot');
+    }
+
+    /**
+     * Keep a running average of how long a reset email takes to send.
+     */
+    private static function learnResetSendTime(float $seconds): void
+    {
+        $seconds = min(max($seconds, 0.0), 6.0);
+        $avg     = cache('auth_reset_send_avg');
+        cache()->save('auth_reset_send_avg', is_numeric($avg) ? 0.8 * (float) $avg + 0.2 * $seconds : $seconds, 30 * DAY);
+    }
+
+    /**
+     * Hold the reset response until the usual send time (plus jitter) has
+     * passed since $started, whichever branch was taken.
+     */
+    private static function padResetResponse(float $started): void
+    {
+        $avg    = cache('auth_reset_send_avg');
+        $target = (is_numeric($avg) ? (float) $avg : 0.5) + random_int(0, 250) / 1000;
+        $wait   = min($target, 6.0) - (microtime(true) - $started);
+        if ($wait > 0 && ENVIRONMENT !== 'testing') {
+            usleep((int) ($wait * 1_000_000));
+        }
     }
 
     private function resetRow(string $token): ?array
@@ -1019,6 +1047,7 @@ class AuthController extends BaseController
         $this->db->table('users')->where('id', $user['id'])->set('session_epoch', 'session_epoch + 1', false)->update();
         $this->db->table('password_resets')->where('email', $user['email'])->delete();
         Audit::log('password.reset_completed', $row['email']);
+        SecurityNotice::send((string) $user['email'], (string) ($user['name'] ?? ''), SecurityNotice::PASSWORD_RESET);
         $this->session->setFlashdata('error', '');
         $this->toast(lang('Auth.toast.passwordChanged'));
 

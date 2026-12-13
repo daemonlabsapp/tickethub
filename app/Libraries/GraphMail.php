@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Libraries;
 
+use App\Libraries\Mail\MimeMessage;
 use Throwable;
 
 /**
@@ -26,13 +27,8 @@ class GraphMail
 
     private static function htmlToText(string $html): string
     {
-        $html = preg_replace('/<(style|script)\b[^>]*>.*?<\/\1>/is', '', $html);
-        $html = preg_replace('/<br\s*\/?>|<\/p>|<\/div>/i', "\n", $html);
-        $text = html_entity_decode(strip_tags($html), ENT_QUOTES | ENT_HTML5, 'UTF-8');
-        $text = preg_replace("/[ \t]+/", ' ', $text);
-        $text = preg_replace("/\n{3,}/", "\n\n", $text);
-
-        return trim($text);
+        // One converter for every intake path (linear, size-capped).
+        return MimeMessage::htmlToText($html);
     }
 
     /**
@@ -112,20 +108,46 @@ class GraphMail
      * own Exchange Online added — any copy further down came with the message
      * and could have been forged by the sender.
      */
-    private static function headerMap(array $msg): array
+    public static function headerMap(array $msg): array
     {
         $want = ['auto-submitted', 'x-auto-response-suppress', 'precedence', 'in-reply-to', 'references', 'x-autoreply', 'x-autorespond',
-            'authentication-results', 'x-ms-exchange-organization-authas'];
+            'x-ms-exchange-organization-authas'];
         $out = [];
+        $ar  = [];
 
         foreach ((array) ($msg['internetMessageHeaders'] ?? []) as $h) {
             $name = strtolower((string) ($h['name'] ?? ''));
-            if (in_array($name, $want, true) && ! isset($out[$name])) {
+            if ($name === 'authentication-results') {
+                $ar[] = (string) ($h['value'] ?? '');
+            } elseif (in_array($name, $want, true) && ! isset($out[$name])) {
                 $out[$name] = (string) ($h['value'] ?? '');
             }
         }
+        if (($own = self::exchangeAuthenticationResults($ar)) !== null) {
+            $out['authentication-results'] = $own;
+        }
 
         return $out;
+    }
+
+    /**
+     * Exchange Online's own Authentication-Results header, or null. Exchange
+     * adds it above every other header, and writes it without an authserv-id:
+     * it starts straight with a result ("spf=pass ..."). So only the topmost
+     * header counts, and only in that form. One the sender wrote sits below
+     * Exchange's; one another server stamped names that server first.
+     *
+     * @param list<string> $values in header order, topmost first
+     */
+    public static function exchangeAuthenticationResults(array $values): ?string
+    {
+        $top = $values[0] ?? null;
+        if ($top === null) {
+            return null;
+        }
+        $first = trim(explode(';', (string) preg_replace('/\([^()]*\)/', ' ', $top), 2)[0]);
+
+        return preg_match('/^[a-z0-9_\-]+=[a-z0-9_\-]+(\s|$)/i', $first) ? $top : null;
     }
 
     /**
@@ -186,6 +208,7 @@ class GraphMail
         $actions = [];
 
         foreach ($messages as $msg) {
+            TicketIntake::takeRefusedAttachments(); // nothing left over from the last message
             $from    = (string) ($msg['from']['emailAddress']['address'] ?? '');
             $subject = (string) ($msg['subject'] ?? '');
             $body    = (string) ($msg['body']['content'] ?? '');

@@ -2,6 +2,15 @@
 
 /** Pages du compte (account/security.php, account/notifications.php), la langue préférée et AccountController. */
 return [
+    'confirm' => [
+        'title'       => 'Confirmez votre identité',
+        'intro'       => "Cette modification exige une connexion récente. Confirmez votre identité pour continuer\u{a0}; elle ne vous sera plus demandée pendant 15\u{a0}minutes.",
+        'needed'      => 'Confirmez d’abord votre identité, puis refaites la modification',
+        'continue'    => 'Continuer',
+        'done'        => 'Identité confirmée. Vous pouvez faire la modification.',
+        'signInAgain' => "Votre compte se connecte par votre organisation\u{a0}: déconnectez-vous puis reconnectez-vous pour confirmer votre identité.",
+        'signOut'     => 'Se déconnecter',
+    ],
     'security' => [
         'title'           => 'Sécurité',
         'intro'           => 'Authentification à deux facteurs pour {0}',

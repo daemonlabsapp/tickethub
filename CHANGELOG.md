@@ -10,6 +10,70 @@ Upgrade notes for operators live in [docs/UPGRADING.md](docs/UPGRADING.md).
 
 ### Security
 
+- **Security audit (December 2026): the findings are fixed.** The ones
+  that change what people see or what an administrator has to do:
+  - **CodeIgniter 4.7.7.** The bundled framework is updated, which closes
+    the X-Forwarded-For spoofing it fixes.
+  - **Mail from an unverified sender is marked.** When a trusted mail
+    server is named (IMAP or webhook), a message whose
+    `Authentication-Results` shows no DMARC or aligned DKIM pass for its
+    From domain gets a "Sender not verified" note on the ticket. Its Cc
+    addresses are not copied, and staff addresses are never matched from
+    it. **Admin → Email settings → Inbound email → Unverified senders**
+    can drop such mail instead. The From header is read the way mail
+    clients read it, so a quoted name such as `"ceo@example.com"
+    <x@evil.test>` no longer passes for the address inside the quotes.
+  - **Limits on incoming mail.** At most 20 attachments and 40 MB per
+    message, and message bodies over 60 KB are shortened with a note. HTML
+    mail is converted in linear time. A web form or API body over the
+    limit is refused with a message instead of being cut silently.
+  - **Rating links go to the requester only.** Watchers and Cc'd people
+    get the email without the satisfaction links. Only the requester can
+    rate, once, and add one comment within seven days.
+  - **Deleting tickets is for supervisors and administrators.** Agents
+    no longer see Delete. A bulk delete is capped at 50 tickets and five
+    runs a minute.
+  - **Organization sharing covers requesters only.** Staff accounts in an
+    organization no longer see its tickets through the portal, and
+    auto-assign by domain adds requesters only.
+  - **An approved change that is edited goes back for approval.** Edits
+    are allowed only while a change awaits approval, is rejected or is
+    scheduled; every edit is in the audit trail.
+  - **Sign-in and sessions.** A browser session ends after seven days
+    whatever its activity. "Remember me" lasts seven days for staff and
+    one day for accounts that sign in through LDAP, Entra, OIDC or SAML
+    (30 days for local requester accounts, as before). Admin pages that
+    manage people, identity providers and API tokens ask you to confirm
+    your password (or a 2FA code) if you have not signed in in the last
+    15 minutes. Turning on 2FA needs your password, a 2FA code works only
+    once, and you get an email when your password or 2FA changes.
+  - **API tokens.** A new token always expires: 90 days unless you choose,
+    at most 365. A token stops working for good when its person's role
+    changes. Only an Administrator token can update users. A requester's
+    token no longer sees organization notes.
+  - **Identity providers.** LDAP uses StartTLS unless you choose otherwise,
+    and saving it unencrypted warns you. New OIDC and SAML setups do not
+    create accounts on first sign-in until you turn that on, and saving
+    with it on and no allowed domains warns you.
+  - **Knowledge base and Markdown.** Images are shown only from this site
+    (an image from elsewhere is replaced by its alt text), links starting
+    with `//` are removed, and the page policy no longer loads remote
+    images. Article bodies are cleaned when shown as well as when saved.
+  - **Webhooks** carry `X-TicketHub-Timestamp` and
+    `X-TicketHub-Signature-V2`, a signature over the timestamp and body, so
+    receivers can refuse replays. For a target on a private network only
+    the response status is stored.
+  - **Audit trail and data.** Each entry records the IP address and
+    browser. Anonymising a person removes their Cc entries. Retention that
+    keeps attachment files now really keeps them, in
+    `writable/uploads/retained`. A personal data export leaves out
+    internal notes.
+  - **Smaller fixes.** A pasted image opens only for staff and the person
+    who pasted it; a language link from another site no longer changes
+    your saved language; `%` and `_` in a search box match themselves;
+    concurrent wrong passwords are counted exactly; the Docker image trusts
+    forwarded addresses only from its own network, and its entrypoint no
+    longer follows a symbolic link planted in `writable/`.
 - **The inbound email webhook trusts only the mail server you name.** Mail
   claiming to come from a staff address used to be filed as that person
   when any `Authentication-Results` header the relay passed on showed a

@@ -33,6 +33,24 @@ use CodeIgniter\HTTP\ResponseInterface;
  */
 class Locale implements FilterInterface
 {
+    /**
+     * Did this request come from one of our own pages (or the address bar)?
+     * Sec-Fetch-Site where the browser sends it, else the Referer's host.
+     */
+    public static function sameSite(IncomingRequest $request): bool
+    {
+        $site = strtolower($request->getHeaderLine('Sec-Fetch-Site'));
+        if ($site !== '') {
+            return in_array($site, ['same-origin', 'none'], true);
+        }
+        $referer = $request->getHeaderLine('Referer');
+        if ($referer === '') {
+            return false;
+        }
+
+        return strtolower((string) parse_url($referer, PHP_URL_HOST)) === strtolower((string) parse_url(site_url(), PHP_URL_HOST));
+    }
+
     public function before(RequestInterface $request, $arguments = null)
     {
         if (! $request instanceof IncomingRequest) {
@@ -44,9 +62,15 @@ class Locale implements FilterInterface
         // 1. Explicit choice on the URL; "auto" goes back to Automatic.
         $chosen = $request->getGet('lang');
         if (is_string($chosen) && ($chosen === 'auto' || in_array($chosen, $supported, true))) {
+            // The account's saved language changes only when the person chose it
+            // here: a link or image on another site must not change it (a GET
+            // carries no CSRF token). The session follows either way.
+            $persist = self::sameSite($request);
             if ($chosen === 'auto') {
                 session()->remove('locale');
-                self::saveForUser(null);
+                if ($persist) {
+                    self::saveForUser(null);
+                }
                 $chosen = self::pick(
                     null,
                     null,
@@ -57,7 +81,9 @@ class Locale implements FilterInterface
                 );
             } else {
                 session()->set('locale', $chosen);
-                self::saveForUser($chosen);
+                if ($persist) {
+                    self::saveForUser($chosen);
+                }
             }
             self::apply($request, $chosen);
 

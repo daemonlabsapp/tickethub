@@ -144,7 +144,7 @@ abstract class BaseController extends Controller
      */
     protected function storeInlineImage(array $ticket, string $field = 'image'): array
     {
-        return Attachments::storeInlineImage($this->db, (int) $ticket['id'], $this->request->getFile($field));
+        return Attachments::storeInlineImage($this->db, (int) $ticket['id'], $this->request->getFile($field), isset($this->me['id']) ? (int) $this->me['id'] : null);
     }
 
     /**
@@ -525,8 +525,10 @@ abstract class BaseController extends Controller
     protected function ticketScoped(string $code): ?array
     {
         $t = $this->ticketByCode($code);
-        if ($t && ! $this->canSeeTicket($t)) {
-            $this->toast(lang('Tickets.toast.otherTeam'), 'warn');
+        // Out of scope reads exactly like missing: the answer must not tell
+        // anyone which codes exist in other teams' queues.
+        if (! $t || ! $this->canSeeTicket($t)) {
+            $this->toast(lang('Tickets.toast.notFound'), 'warn');
 
             return null;
         }
