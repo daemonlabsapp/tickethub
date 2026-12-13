@@ -74,26 +74,30 @@ Upgrade notes for operators live in [docs/UPGRADING.md](docs/UPGRADING.md).
     concurrent wrong passwords are counted exactly; the Docker image trusts
     forwarded addresses only from its own network, and its entrypoint no
     longer follows a symbolic link planted in `writable/`.
-- **The inbound email webhook trusts only the mail server you name.** Mail
-  claiming to come from a staff address used to be filed as that person
-  when any `Authentication-Results` header the relay passed on showed a
-  DMARC or DKIM pass. The sender can write that header too. Like the IMAP
-  mailbox, the webhook now has a **Trusted mail server** field (Admin →
-  Email settings → Inbound email). Only the topmost
-  `Authentication-Results` stamped with that name counts, and a header can
-  be passed as a list, topmost first, so the relay can pass them all.
-  **Until the field is filled in, mail from staff addresses sent through
-  the webhook is not filed.** Requesters are unaffected.
-- **OIDC and PDQ Connect requests stay on the address that was checked.**
-  Discovery, signing keys, token, user info and every PDQ call now connect
-  only to the address the outbound check approved, so a DNS answer that
-  changes after the check can't send them, or the client secret, access
-  token or API key they carry, inside the network. They no longer follow
-  redirects. Certificate and host name checks are unchanged.
-- **Required 2FA covers attachments.** Someone who must enrol in
-  two-factor authentication can't download attachments until they have.
-  API tokens are not covered by the browser 2FA rule: an administrator
-  issues each one, and the Admin page and guide now say so.
+
+## [1.2.2] - 2026-12-07
+
+Fixes from an audit of the public demo: a stranger can no longer keep an
+account's owner locked out. Four smaller fixes: Apache's version on its
+error pages, rejected URLs filling the log, a redirect that dropped HTTPS,
+and the API description missing from the Docker image. No migrations and
+no settings to change. **TicketHub has moved to
+[github.com/daemonlabsapp/tickethub](https://github.com/daemonlabsapp/tickethub)**,
+and its Docker images with it: Docker users need the new `compose.yaml`
+(see [docs/UPGRADING.md](docs/UPGRADING.md)).
+
+### Changed
+
+- **TicketHub now lives under the Daemon Labs organization on GitHub.** The
+  repository is `github.com/daemonlabsapp/tickethub`; old links redirect.
+  The Docker images are `ghcr.io/daemonlabsapp/tickethub` and
+  `ghcr.io/daemonlabsapp/tickethub-caddy` from 1.2.2 on. 1.2.1 and earlier
+  stay at `ghcr.io/iamtherealtim/…` but get no new releases. The website
+  and guide moved to
+  [tickethub.daemonlabs.app](https://tickethub.daemonlabs.app/).
+
+### Security
+
 - **A stranger can no longer lock you out of your own account.** Ten wrong
   passwords for an address, from anywhere, pause its sign-in for 15
   minutes. That still holds, but a browser that has completed a sign-in to
@@ -118,6 +122,44 @@ Upgrade notes for operators live in [docs/UPGRADING.md](docs/UPGRADING.md).
   `http://…/portal`.
 - **`/api/openapi.json` works in the Docker image.** The API description
   was left out of the image, so the URL answered "not found".
+
+## [1.2.1] - 2026-12-06
+
+Security fixes from a review of 1.2.0. **If you take email through the
+inbound webhook, fill in its new Trusted mail server field after
+upgrading**, or mail from staff addresses that arrives through it won't be
+filed (see [docs/UPGRADING.md](docs/UPGRADING.md)).
+
+### Security
+
+- **The inbound email webhook trusts only the mail server you name.** Mail
+  claiming to come from a staff address used to be filed as that person
+  when any `Authentication-Results` header the relay passed on showed a
+  DMARC or DKIM pass. The sender can write that header too. Like the IMAP
+  mailbox, the webhook now has a **Trusted mail server** field (Admin →
+  Email settings → Inbound email). Only the topmost
+  `Authentication-Results` stamped with that name counts, and a header can
+  be passed as a list, topmost first, so the relay can pass them all.
+  **Until the field is filled in, mail from staff addresses sent through
+  the webhook is not filed.** Requesters are unaffected.
+- **OIDC and PDQ Connect requests stay on the address that was checked.**
+  Discovery, signing keys, token, user info and every PDQ call now connect
+  only to the address the outbound check approved, so a DNS answer that
+  changes after the check can't send them, or the client secret, access
+  token or API key they carry, inside the network. They no longer follow
+  redirects. Certificate and host name checks are unchanged.
+- **Required 2FA covers attachments.** Someone who must enrol in
+  two-factor authentication can't download attachments until they have.
+  API tokens are not covered by the browser 2FA rule: an administrator
+  issues each one, and the Admin page and guide now say so.
+
+### Documentation
+
+- **`LICENSE` is now the plain MIT text**, so GitHub and other tools
+  recognise it. CodeIgniter's own MIT licence, which used to be appended
+  there, is in `system/LICENSE`.
+- **The website has Open Graph tags, a share image and a sitemap**, and the
+  README opens with a short summary and a screenshot.
 
 ## [1.2.0] - 2026-12-06
 
@@ -530,7 +572,7 @@ every table: back up first and allow time on a large database** (see
 ### Documentation
 
 - **Website and guide** at
-  [iamtherealtim.github.io/tickethub](https://iamtherealtim.github.io/tickethub/),
+  [tickethub.daemonlabs.app](https://tickethub.daemonlabs.app/),
   published with GitHub Pages from `docs/`: a landing page with a tour of
   the features, and a guide to installing, upgrading and running TicketHub,
   for administrators, agents and requesters, plus the API. Plain HTML with
@@ -730,6 +772,8 @@ queue workers.
   every seeded account.
 - API responses never carry a session cookie; tokens are stored hashed.
 
-[Unreleased]: https://github.com/iamtherealtim/tickethub/compare/v1.2.0...HEAD
-[1.2.0]: https://github.com/iamtherealtim/tickethub/compare/v1.1.0...v1.2.0
-[1.1.0]: https://github.com/iamtherealtim/tickethub/releases/tag/v1.1.0
+[Unreleased]: https://github.com/daemonlabsapp/tickethub/compare/v1.2.2...HEAD
+[1.2.2]: https://github.com/daemonlabsapp/tickethub/compare/v1.2.1...v1.2.2
+[1.2.1]: https://github.com/daemonlabsapp/tickethub/compare/v1.2.0...v1.2.1
+[1.2.0]: https://github.com/daemonlabsapp/tickethub/compare/v1.1.0...v1.2.0
+[1.1.0]: https://github.com/daemonlabsapp/tickethub/releases/tag/v1.1.0

@@ -1,6 +1,6 @@
 # TicketHub — production-style image: Apache + PHP 8.4, document root at public/.
 #
-# Published as ghcr.io/iamtherealtim/tickethub (amd64 + arm64) by CI; run it
+# Published as ghcr.io/daemonlabsapp/tickethub (amd64 + arm64) by CI; run it
 # with docker/compose.yaml. To build it yourself:
 #   docker build -t tickethub .
 #
