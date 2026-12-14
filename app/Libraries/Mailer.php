@@ -302,8 +302,11 @@ class Mailer
             'SMTPPass'    => Settings::get('mail_password'),
             'SMTPCrypto'  => Settings::get('mail_encryption', 'tls') === 'none' ? '' : Settings::get('mail_encryption', 'tls'),
             'SMTPTimeout' => 5,
-            'mailType'    => $html !== null ? 'html' : 'text',
-            'newline'     => "\r\n",
+            // CI's word-wrap is quadratic on long lines and rewraps URLs: off.
+            // Lines are kept within limits by quoted-printable encoding.
+            'wordWrap' => false,
+            'mailType' => $html !== null ? 'html' : 'text',
+            'newline'  => "\r\n",
         ]);
 
         try {
@@ -491,6 +494,15 @@ class Mailer
             $html = self::htmlBody($raw, $vars, (string) $extra['message']);
         }
 
+        // The rating links are the requester's alone: anyone else on the
+        // message (a watcher) gets the same text with the links pointing at
+        // the ticket page instead, as for a ticket with no rating token.
+        $others = [$subject, $body, $html];
+        if (! empty($ticket['csat_token']) && (str_contains($tpl['subject'] . ' ' . $raw, '{{rate_url}}') || str_contains($tpl['subject'] . ' ' . $raw, '{{rate_links}}'))) {
+            $plain  = self::vars(['csat_token' => null] + $ticket, $requester, $agent, $extra);
+            $others = [strtr($tpl['subject'], $plain), strtr($raw, $plain), $html !== null ? self::htmlBody($raw, $plain, (string) $extra['message']) : null];
+        }
+
         // The ticket's Cc list rides on the requester's copy, for templates that
         // address the requester and carry no rating link (TicketCc). Never the
         // writer of the reply, nor anyone already getting their own copy.
@@ -507,16 +519,23 @@ class Mailer
         $requesterAddr = strtolower(trim((string) ($requester['email'] ?? '')));
 
         foreach ($to as $addr) {
-            $copy = [];
-            if ($cc && $requesterAddr !== '' && strtolower(trim($addr)) === $requesterAddr) {
+            $copy        = [];
+            $isRequester = $requesterAddr !== '' && strtolower(trim($addr)) === $requesterAddr;
+            if ($cc && $isRequester) {
                 [$copy, $cc] = [$cc, []];
             }
-            self::send($addr, $subject, $body, $html, $copy);
+            // An explicit recipient list (an automation) gets what it was set up to send.
+            $explicit = in_array(strtolower(trim($addr)), array_map(static fn ($e) => strtolower(trim((string) $e)), isset($extra['to']) ? (array) $extra['to'] : []), true);
+            if ($isRequester || $explicit) {
+                self::send($addr, $subject, $body, $html, $copy);
+            } else {
+                self::send($addr, $others[0], $others[1], $others[2], $copy);
+            }
         }
         // The requester opted out of this one (or has no address): the Cc'd
         // people still get it, on one message among themselves.
         if ($cc) {
-            self::send(array_shift($cc), $subject, $body, $html, $cc);
+            self::send(array_shift($cc), $others[0], $others[1], $others[2], $cc);
         }
     }
 

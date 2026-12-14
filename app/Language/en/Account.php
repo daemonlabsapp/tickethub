@@ -2,6 +2,15 @@
 
 /** Account pages (account/security.php, account/notifications.php), the language preference and AccountController. */
 return [
+    'confirm' => [
+        'title'       => 'Confirm it’s you',
+        'intro'       => 'This change needs a recent sign-in. Confirm who you are to continue; you will not be asked again for 15 minutes.',
+        'needed'      => 'Confirm it’s you first, then make the change again',
+        'continue'    => 'Continue',
+        'done'        => 'Confirmed. You can make the change now.',
+        'signInAgain' => 'Your account signs in through your organization, so sign out and sign in again to confirm it’s you.',
+        'signOut'     => 'Sign out',
+    ],
     'security' => [
         'title'           => 'Security',
         'intro'           => 'Two-factor authentication for {0}',

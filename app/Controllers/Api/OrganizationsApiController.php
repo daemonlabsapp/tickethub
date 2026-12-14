@@ -22,7 +22,7 @@ class OrganizationsApiController extends ApiController
         $b = $this->db->table('organizations');
         $q = trim((string) $this->request->getGet('q'));
         if ($q !== '') {
-            $b->groupStart()->like('name', $q)->orLike('domain', $q)->groupEnd();
+            $b->groupStart()->like('name', th_like($q))->orLike('domain', th_like($q))->groupEnd();
         }
 
         return $this->paginate($b, [$this, 'shape'], 'name', 'ASC');
@@ -120,7 +120,10 @@ class OrganizationsApiController extends ApiController
     protected function shape(array $o): array
     {
         return [
-            'id'         => (int) $o['id'], 'name' => $o['name'], 'domain' => $o['domain'], 'notes' => $o['notes'],
+            'id' => (int) $o['id'], 'name' => $o['name'], 'domain' => $o['domain'],
+            // Notes are the service desk's own ("VIP, handle with care"):
+            // staff only, never to a requester's token.
+            'notes'      => $this->isAgent() ? $o['notes'] : null,
             'members'    => (int) $this->db->table('users')->where('org_id', (int) $o['id'])->countAllResults(),
             'created_at' => $o['created_at'], 'updated_at' => $o['updated_at'],
         ];

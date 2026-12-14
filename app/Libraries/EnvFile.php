@@ -30,8 +30,12 @@ final class EnvFile
         $this->lines = $contents === '' ? [] : preg_split('/\R/', rtrim($contents, "\r\n"));
     }
 
-    public static function open(string $path): self
+    public static function open(string $path, bool $followLink = true): self
     {
+        if (! $followLink && is_link($path)) {
+            throw new RuntimeException($path . ' is a symbolic link; refusing to read or write through it.');
+        }
+
         return new self($path, is_file($path) ? (string) file_get_contents($path) : '');
     }
 
@@ -85,10 +89,16 @@ final class EnvFile
 
     /**
      * Writes atomically (temp file + rename) so a crash never leaves half a
-     * config behind. Writes through a symlink to its target, keeping the link.
+     * config behind. Writes through a symlink to its target, keeping the link,
+     * unless $followLink is false: then a symlink is refused. The container
+     * entrypoint runs as root on a path the PHP user could have replaced with
+     * a link to any file (/etc/shadow), so it never follows one.
      */
-    public function save(?int $mode = null): void
+    public function save(?int $mode = null, bool $followLink = true): void
     {
+        if (! $followLink && is_link($this->path)) {
+            throw new RuntimeException($this->path . ' is a symbolic link; refusing to write through it.');
+        }
         $target = is_link($this->path) ? (string) realpath($this->path) : $this->path;
         if ($target === '') {
             $target = $this->path;

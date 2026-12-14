@@ -213,9 +213,9 @@
 <?php $toast = session()->getFlashdata('toast'); ?>
 <script<?= \App\Libraries\Csp::attr() ?>>
 window.TH = {
-  csrfName: '<?= csrf_token() ?>',
-  csrfValue: '<?= csrf_hash() ?>',
-  appBase: '<?= site_url('app') ?>',
+  csrfName: <?= th_js(csrf_token()) ?>,
+  csrfValue: <?= th_js(csrf_hash()) ?>,
+  appBase: <?= th_js(site_url('app')) ?>,
   locale: <?= th_js(th_locale()) ?>,
   i18n: <?= th_js(th_js_i18n()) ?>,
   toast: <?= $toast ? th_js($toast) : 'null' ?>

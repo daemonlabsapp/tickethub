@@ -186,6 +186,29 @@ final class RetentionCommandTest extends FeatureTestCase
         $this->assertMatchesRegularExpression('/\d+ closed ticket\(s\) older than 30 days \(\d+ messages, 1 attachment file\(s\)\)/', $audit['detail']);
     }
 
+    public function testKeptAttachmentFilesReallyStay(): void
+    {
+        // Keeping the files used to last a week: the purge deleted the
+        // messages that named them, and the next orphan sweep deleted them.
+        $t = $this->db->table('tickets')->where('code', 'SR-4379')->get()->getRowArray();
+        $this->db->table('tickets')->where('id', $t['id'])->update(['status' => 'Closed', 'updated_at' => date('Y-m-d H:i:s', strtotime('-40 days'))]);
+        $file = bin2hex(random_bytes(16)) . '.txt';
+        file_put_contents($this->root . '/uploads/tickets/' . $file, 'attachment');
+        touch($this->root . '/uploads/tickets/' . $file, strtotime('-41 days'));
+        $this->db->table('ticket_messages')->insert([
+            'ticket_id'   => $t['id'], 'user_id' => 7, 'kind' => 'reply', 'body' => 'with a file',
+            'attachments' => json_encode([['n' => 'note.txt', 'f' => $file, 's' => 10]]), 'created_at' => date('Y-m-d H:i:s', strtotime('-41 days')),
+        ]);
+        Settings::saveMany(['retention_closed_days' => '30', 'retention_purge_attachments' => '0']);
+
+        $this->assertSame(EXIT_SUCCESS, $this->retention());
+        $this->assertSame(EXIT_SUCCESS, $this->retention(), 'a second run (the orphan sweep) leaves it too');
+
+        $this->dontSeeInDatabase('tickets', ['id' => $t['id']]);
+        $this->assertFileExists($this->root . '/uploads/retained/' . $file);
+        $this->assertFileDoesNotExist($this->root . '/uploads/tickets/' . $file, 'no longer served');
+    }
+
     public function testOrphanedUploadsOlderThanAWeekAreSwept(): void
     {
         Settings::set('retention_log_days', '0');

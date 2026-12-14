@@ -23,7 +23,7 @@ class ArticlesApiController extends ApiController
         }
         $q = trim((string) $this->request->getGet('q'));
         if ($q !== '') {
-            $b->groupStart()->like('title', $q)->orLike('tags', $q)->orLike('body', $q)->groupEnd();
+            $b->groupStart()->like('title', th_like($q))->orLike('tags', th_like($q))->orLike('body', th_like($q))->groupEnd();
         }
         if (($cat = trim((string) $this->request->getGet('category'))) !== '') {
             $b->where('category', $cat);

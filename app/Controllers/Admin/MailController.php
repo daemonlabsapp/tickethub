@@ -101,6 +101,7 @@ class MailController extends AdminBaseController
         Settings::set('inbound_trusted_authserv', $authserv);
         Settings::set('inbound_email_enabled', isset($p['inbound_email_enabled']) ? '1' : '0');
         Settings::set('inbound_unknown_policy', ($p['inbound_unknown_policy'] ?? '') === 'drop' ? 'drop' : 'create');
+        Settings::set('inbound_unverified_policy', ($p['inbound_unverified_policy'] ?? '') === 'drop' ? 'drop' : 'mark');
         Settings::set('inbound_reopen_days', (string) max(0, min(365, (int) ($p['inbound_reopen_days'] ?? 5))));
         if (isset($p['regenerate'])) {
             Settings::set('inbound_email_secret', bin2hex(random_bytes(16)));

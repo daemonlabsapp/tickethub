@@ -53,7 +53,7 @@ echo th_card(
         ? '<div class="px-4 py-3 bg-brand-50 border-b border-brand-100">'
           . '<div class="text-[12px] font-semibold text-brand mb-1">' . lang('Admin.webhooks.secret.title') . '</div>'
           . '<code class="block px-2.5 py-2 rounded-lg bg-white border border-brand-100 font-mono text-[12px] text-ink break-all">' . esc($freshSecret) . '</code>'
-          . '<div class="text-[12px] text-muted mt-1.5">' . lang('Admin.webhooks.secret.verify', ['<code class="font-mono">X-TicketHub-Signature: sha256=HMAC_SHA256(secret, raw body)</code>']) . '</div></div>'
+          . '<div class="text-[12px] text-muted mt-1.5">' . lang('Admin.webhooks.secret.verify', ['<code class="font-mono">X-TicketHub-Signature-V2: sha256=HMAC_SHA256(secret, X-TicketHub-Timestamp + "." + raw body)</code>']) . '</div></div>'
         : '')
     . '<div class="px-4 py-2.5 bg-canvas border-b border-line text-[12px] text-muted">' . lang('Admin.webhooks.intro', ['<code class="font-mono">{event, occurred_at, data}</code>', '<code class="font-mono">php spark tickethub:webhooks</code>', Webhooks::DISABLE_AFTER]) . '</div>'
     . $rows

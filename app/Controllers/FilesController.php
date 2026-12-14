@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Controllers;
 
+use App\Libraries\Attachments;
 use App\Libraries\TicketAccess;
 use CodeIgniter\HTTP\ResponseInterface;
 
@@ -49,9 +50,7 @@ class FilesController extends BaseController
             // public reply on this ticket actually embeds it (inline images are
             // parked on the first message whether they end up in a reply or a note).
             if (! empty($entry['inline'])) {
-                $allowed = $this->db->table('ticket_messages')
-                    ->where('ticket_id', $ticket['id'])->whereIn('kind', ['description', 'reply'])
-                    ->like('body', '/files/' . $stored)->countAllResults() > 0;
+                $allowed = Attachments::inlineUnlocked($this->db, (int) $ticket['id'], $entry);
             } elseif (in_array($owner['kind'] ?? '', ['note', 'system'], true)) {
                 $allowed = false;
             }

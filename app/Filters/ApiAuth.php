@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filters;
 
+use App\Libraries\Audit;
 use App\Libraries\StatelessSession;
 use CodeIgniter\Filters\FilterInterface;
 use CodeIgniter\HTTP\RequestInterface;
@@ -58,6 +59,15 @@ class ApiAuth implements FilterInterface
         $user = $db->table('users')->where('id', $row['user_id'])->where('active', 1)->get()->getRowArray();
         if (! $user) {
             return $this->deny('The account behind this token is inactive', 403);
+        }
+        // A token carries the powers of the role it was made for. Once its
+        // person's role changes (a demotion, or a promotion that should get a
+        // fresh token) it is revoked rather than quietly following the change.
+        if (! empty($row['issued_role']) && $row['issued_role'] !== $user['role']) {
+            $db->table('api_tokens')->where('id', $row['id'])->update(['revoked_at' => date('Y-m-d H:i:s')]);
+            Audit::log('api.token_revoked_role_change', $row['name'] . ' (' . $row['issued_role'] . ' → ' . $user['role'] . ')', (int) $user['id']);
+
+            return $this->deny('Invalid or revoked token', 401);
         }
 
         // Token bucket per token id: 120/min, refilling continuously.

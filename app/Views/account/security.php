@@ -105,8 +105,14 @@ $wrap = $layout === 'layouts/agent' ? 'p-5 max-w-[860px] mx-auto fade-in' : 'max
             <code class="block mt-1 font-mono text-[13px] bg-canvas border border-line rounded-sm px-2 py-1.5 select-all tracking-[.1em]"><?= esc(trim(chunk_split($pendingSecret, 4, ' '))) ?></code></li>
           <li><?= lang('Account.security.typeCode') ?></li>
         </ol>
-        <form method="post" action="<?= site_url('account/security/enable') ?>" class="flex items-end gap-2">
+        <form method="post" action="<?= site_url('account/security/enable') ?>" class="flex flex-wrap items-end gap-2">
           <?= csrf_field() ?>
+          <?php if ($localPassword): ?>
+          <div class="flex-1 min-w-[160px] max-w-[220px]">
+            <label for="sec-enable-password" class="block text-[12px] font-medium text-ink-500 mb-1.5"><?= esc(lang('Account.security.yourPassword')) ?></label>
+            <input id="sec-enable-password" name="password" type="password" required autocomplete="current-password" class="<?= $inputCls ?>">
+          </div>
+          <?php endif ?>
           <div class="flex-1 max-w-[200px]">
             <label for="sec-enable-code" class="block text-[12px] font-medium text-ink-500 mb-1.5"><?= lang('Account.security.codeFromApp') ?></label>
             <input id="sec-enable-code" name="code" required autofocus inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,7}" placeholder="123 456" class="<?= $inputCls ?> font-mono text-[16px] tracking-[.15em]">

@@ -57,6 +57,14 @@ wait_for_db() {
 
 # ------------------------------------------------------------------ write .env
 write_env() {
+    # writable/ belongs to the PHP user, who could have replaced the .env kept
+    # there with a symlink to any file (/etc/shadow). Everything below runs as
+    # root, so a link there is removed, never followed.
+    if [ -L writable/.env ]; then
+        rm -f writable/.env
+        log "WARNING: writable/.env was a symbolic link — removed it"
+    fi
+
     # A real .env mounted by the operator always wins.
     if [ -f .env ] && [ ! -L .env ]; then
         log ".env already present (mounted) — leaving it alone; TICKETHUB_DOMAIN etc. are not applied to it"
@@ -92,8 +100,8 @@ write_env() {
     fi
     umask 077
     php docker/env-sync.php "$SHARED_ENV"
-    # Readable by PHP, writable only by root.
-    chown root:www-data "$SHARED_ENV"
+    # Readable by PHP, writable only by root (env-sync refused a symlink).
+    chown -h root:www-data "$SHARED_ENV"
     chmod 640 "$SHARED_ENV"
     ln -sfn "$SHARED_ENV" .env
 }
@@ -120,8 +128,10 @@ mkdir -p writable/cache writable/logs writable/session writable/uploads writable
 chown -R www-data:www-data writable
 # ...except a generated .env still kept there (no app_config volume, or the
 # pre-1.2 copy left for rollbacks), which PHP may read but never rewrite.
-if [ -f writable/.env ]; then
-    chown root:www-data writable/.env
+# A symlink is not followed: chown -h changes the link itself, and chmod runs
+# only on a regular file.
+if [ -f writable/.env ] && [ ! -L writable/.env ]; then
+    chown -h root:www-data writable/.env
     chmod 640 writable/.env
 fi
 

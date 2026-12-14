@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Libraries;
 
+use App\Enums\Role;
 use CodeIgniter\Database\BaseConnection;
 use CodeIgniter\HTTP\Files\UploadedFile;
 
@@ -25,6 +26,13 @@ final class Attachments
 
     public const MAX_BYTES       = 10 * 1024 * 1024;
     public const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+
+    /**
+     * Pasted images kept on one ticket, and their bytes in all.
+     */
+    public const MAX_INLINE_PER_TICKET = 50;
+
+    public const MAX_INLINE_BYTES_PER_TICKET = 100 * 1024 * 1024;
 
     public static function dir(): string
     {
@@ -84,7 +92,7 @@ final class Attachments
      *
      * @return array{0: string|null, 1: string|null} [stored name, error message]
      */
-    public static function storeInlineImage(BaseConnection $db, int $ticketId, ?UploadedFile $file): array
+    public static function storeInlineImage(BaseConnection $db, int $ticketId, ?UploadedFile $file, ?int $by = null): array
     {
         if (! $file || ! $file->isValid()) {
             return [null, lang('Common.upload.noImage')];
@@ -96,19 +104,56 @@ final class Attachments
         if ($file->getSize() > self::MAX_IMAGE_BYTES) {
             return [null, lang('Common.upload.imageSize')];
         }
+        $first = $db->table('ticket_messages')->where('ticket_id', $ticketId)->orderBy('id')->limit(1)->get()->getRowArray();
+        $atts  = $first ? (json_decode($first['attachments'] ?? '[]', true) ?: []) : [];
+        // Each paste is a file on disk: a ticket gets a bounded number of them.
+        $inline = array_filter($atts, static fn ($a) => is_array($a) && ! empty($a['inline']));
+        if (count($inline) >= self::MAX_INLINE_PER_TICKET
+            || array_sum(array_map(static fn ($a) => (int) ($a['s'] ?? 0), $inline)) + (int) $file->getSize() > self::MAX_INLINE_BYTES_PER_TICKET) {
+            return [null, lang('Common.upload.inlineLimit')];
+        }
         $dir  = self::ensureDir();
         $name = bin2hex(random_bytes(16)) . '.' . $ext;
         $size = $file->getSize();
         $file->move($dir, $name);
 
-        $first = $db->table('ticket_messages')->where('ticket_id', $ticketId)->orderBy('id')->limit(1)->get()->getRowArray();
         if ($first) {
-            $atts   = json_decode($first['attachments'] ?? '[]', true) ?: [];
-            $atts[] = ['n' => UploadName::clean((string) $file->getClientName(), $name), 'f' => $name, 's' => $size, 'inline' => 1];
+            // 'by' is who pasted it: see inlineUnlocked().
+            $atts[] = ['n' => UploadName::clean((string) $file->getClientName(), $name), 'f' => $name, 's' => $size, 'inline' => 1] + ($by ? ['by' => $by] : []);
             $db->table('ticket_messages')->where('id', $first['id'])->update(['attachments' => json_encode($atts)]);
         }
 
         return [$name, null];
+    }
+
+    /**
+     * May a requester see this pasted image? Inline images are parked on the
+     * ticket's first message whether they end up in a reply or in a private
+     * note, so it is the message that shows one that decides: a public message
+     * written by staff, or by the person who pasted the image. A requester
+     * writing an image's address into their own reply unlocks nothing.
+     *
+     * @param array{f?: string, by?: int} $entry the attachment entry
+     */
+    public static function inlineUnlocked(BaseConnection $db, int $ticketId, array $entry): bool
+    {
+        $stored = (string) ($entry['f'] ?? '');
+        if ($stored === '' || ! preg_match('/^[A-Za-z0-9._-]+$/', $stored)) {
+            return false;
+        }
+        $by   = (int) ($entry['by'] ?? 0);
+        $rows = $db->table('ticket_messages m')->select('m.user_id, u.role')
+            ->join('users u', 'u.id = m.user_id', 'left')
+            ->where('m.ticket_id', $ticketId)->whereIn('m.kind', ['description', 'reply'])
+            ->like('m.body', '/files/' . $stored)->get()->getResultArray();
+
+        foreach ($rows as $r) {
+            if (Role::isStaff((string) ($r['role'] ?? '')) || ($by > 0 && (int) $r['user_id'] === $by)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static function ensureDir(): string

@@ -56,9 +56,36 @@ if ($baseUrl === '') {
 $baseUrl = rtrim($baseUrl, '/') . '/';
 
 // The app container publishes no ports: every request reaches it through the
-// bundled Caddy on the compose network, so the private ranges are exactly
-// "the proxy". Override with APP_PROXY_IPS if you publish the app yourself.
-$proxies = $get('APP_PROXY_IPS', '10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,fc00::/7');
+// bundled Caddy on the compose network. So the proxy to trust for
+// X-Forwarded-For is whatever shares that network: the container's own
+// subnets, read from its interfaces at every start (Docker's address pools
+// vary: 172.x by default, often 10.x where that clashes with the office
+// network). Not every private range: if the app port were ever published on
+// a LAN, anyone there could then set the client IP the app sees, and with it
+// the per-IP sign-in limits. Override with APP_PROXY_IPS.
+$ownSubnets = static function (): array {
+    $out = [];
+
+    foreach (function_exists('net_get_interfaces') ? (net_get_interfaces() ?: []) : [] as $name => $if) {
+        if ($name === 'lo') {
+            continue;
+        }
+
+        foreach ($if['unicast'] ?? [] as $u) {
+            $ip   = ip2long((string) ($u['address'] ?? ''));
+            $mask = ip2long((string) ($u['netmask'] ?? ''));
+            if ($ip === false || $mask === false || $mask === 0) {
+                continue; // IPv6, or no netmask
+            }
+            $bits  = substr_count(decbin($mask), '1');
+            $out[] = long2ip($ip & $mask) . '/' . $bits;
+        }
+    }
+
+    return array_values(array_unique($out));
+};
+$subnets = $ownSubnets();
+$proxies = $get('APP_PROXY_IPS', $subnets !== [] ? implode(',', $subnets) : '172.16.0.0/12,192.168.0.0/16,10.0.0.0/8');
 
 $isNew = ! is_file($path);
 if ($isNew) {
@@ -66,7 +93,7 @@ if ($isNew) {
         . "# address, proxies, database) are re-applied on every start; edit the Docker .env\n"
         . "# instead. Other keys you add here are kept. Mount your own .env to opt out.\n");
 }
-$env = EnvFile::open($path);
+$env = EnvFile::open($path, followLink: false);
 
 $env->set('CI_ENVIRONMENT', $get('CI_ENVIRONMENT', 'production'));
 $env->set('app.baseURL', $baseUrl, 'APP');
@@ -98,5 +125,5 @@ if ($key !== '') {
     fwrite(STDOUT, "[entrypoint] generated a new encryption.key (set ENCRYPTION_KEY to keep it stable across rebuilt volumes)\n");
 }
 
-$env->save(0640);
+$env->save(0640, followLink: false);
 fwrite(STDOUT, '[entrypoint] ' . ($isNew ? 'created' : 'updated') . " {$path}: address {$baseUrl}, environment " . $get('CI_ENVIRONMENT', 'production') . "\n");

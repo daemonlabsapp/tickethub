@@ -132,6 +132,29 @@ class Totp
     }
 
     /**
+     * Check a code from this user's authenticator and use it up: the matched
+     * time step is stored (users.totp_last_step) with a conditional write, so
+     * the same code, or an older one, never works twice, even in two requests
+     * racing each other. Every place that accepts a code goes through this.
+     *
+     * @param array{id: int|string, totp_secret?: ?string, totp_last_step?: int|string|null} $user a fresh users row
+     */
+    public static function verifyOnce(array $user, string $code): bool
+    {
+        $step = self::verifyStep(self::decryptSecret($user['totp_secret'] ?? null), $code);
+        $last = isset($user['totp_last_step']) ? (int) $user['totp_last_step'] : null;
+        if ($step === null || ($last !== null && $step <= $last)) {
+            return false;
+        }
+        $db = db_connect();
+        $q  = $db->table('users')->where('id', (int) $user['id']);
+        $last === null ? $q->where('totp_last_step IS NULL', null, false) : $q->where('totp_last_step', $last);
+        $q->update(['totp_last_step' => $step]);
+
+        return $db->affectedRows() === 1;
+    }
+
+    /**
      * otpauth:// URI for QR enrolment in Google Authenticator, Authy, 1Password etc.
      */
     public static function uri(string $secret, string $account, string $issuer = 'TicketHub'): string

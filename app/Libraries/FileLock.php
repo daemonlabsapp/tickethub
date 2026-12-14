@@ -99,6 +99,35 @@ final class FileLock
         }
     }
 
+    /**
+     * Run $work holding the named lock, waiting for it if another request
+     * has it. For short read-modify-write sections (counters in the cache)
+     * that must not interleave. Without a usable lock file it runs unlocked.
+     */
+    public static function serialize(string $name, callable $work): mixed
+    {
+        $path = self::path($name);
+        if (! is_dir(dirname($path))) {
+            @mkdir(dirname($path), 0775, true);
+        }
+        $handle = @fopen($path, 'cb');
+        if ($handle === false || ! flock($handle, LOCK_EX)) {
+            if ($handle !== false) {
+                fclose($handle);
+            }
+            log_message('warning', 'FileLock: could not lock {p}; running without the lock.', ['p' => $path]);
+
+            return $work();
+        }
+
+        try {
+            return $work();
+        } finally {
+            flock($handle, LOCK_UN);
+            fclose($handle);
+        }
+    }
+
     public function release(): void
     {
         if ($this->handle !== null) {

@@ -44,10 +44,31 @@ final class PasswordFailures
         return (int) cache(self::counter($email, $device)) >= self::LIMIT;
     }
 
+    /**
+     * Take one attempt from the allowance before checking a password: false
+     * when none is left (paused). Counting first, under a lock, is what stops
+     * a burst of parallel guesses all passing a separate locked() check
+     * before any of them is recorded. A right password then clear()s it.
+     */
+    public static function reserve(string $email, ?string $device = null): bool
+    {
+        $key = self::counter($email, $device);
+
+        return (bool) FileLock::serialize('password_failures', static function () use ($key): bool {
+            $n = (int) cache($key);
+            if ($n >= self::LIMIT) {
+                return false;
+            }
+            cache()->save($key, $n + 1, self::LOCK_SECONDS);
+
+            return true;
+        });
+    }
+
     public static function record(string $email, ?string $device = null): void
     {
         $key = self::counter($email, $device);
-        cache()->save($key, (int) cache($key) + 1, self::LOCK_SECONDS);
+        FileLock::serialize('password_failures', static fn () => cache()->save($key, (int) cache($key) + 1, self::LOCK_SECONDS));
     }
 
     /**

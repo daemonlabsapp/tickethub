@@ -26,7 +26,7 @@ class ProblemsApiController extends ApiController
             $b->where('status', $status);
         }
         if (($q = trim((string) $this->request->getGet('q'))) !== '') {
-            $b->groupStart()->like('title', $q)->orLike('code', $q)->groupEnd();
+            $b->groupStart()->like('title', th_like($q))->orLike('code', th_like($q))->groupEnd();
         }
 
         return $this->paginate($b, [$this, 'shape'], 'opened_at', 'DESC');

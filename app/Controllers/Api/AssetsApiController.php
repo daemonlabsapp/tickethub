@@ -23,7 +23,7 @@ class AssetsApiController extends ApiController
         }
         $q = trim((string) $this->request->getGet('q'));
         if ($q !== '') {
-            $b->groupStart()->like('name', $q)->orLike('tag', $q)->orLike('serial', $q)->orLike('model', $q)->groupEnd();
+            $b->groupStart()->like('name', th_like($q))->orLike('tag', th_like($q))->orLike('serial', th_like($q))->orLike('model', th_like($q))->groupEnd();
         }
 
         foreach (['type', 'status', 'site'] as $f) {

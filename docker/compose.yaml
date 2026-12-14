@@ -92,7 +92,7 @@ services:
     image: ghcr.io/daemonlabsapp/tickethub:${TICKETHUB_VERSION:-latest}
     restart: unless-stopped
     # No published ports: everything arrives through caddy, which is why the
-    # app trusts X-Forwarded-* from the private ranges (docker/env-sync.php).
+    # app trusts X-Forwarded-* from the networks its container is on (docker/env-sync.php).
     expose:
       - "80"
     environment: *app-env

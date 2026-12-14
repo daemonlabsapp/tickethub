@@ -184,8 +184,10 @@ $btnGhost    = 'inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg border bo
       </select>
       <button type="button" data-bulk-submit="merge" class="<?= $bulkCtl ?> px-2.5 font-medium hover:bg-ink-500 transition"><?= esc(lang('Tickets.bulk.merge')) ?></button>
       <button type="button" data-clear-selection class="ml-auto h-8 px-2 rounded-md text-[12px] text-inverse-soft hover:text-white hover:bg-white/10 transition"><?= esc(lang('Tickets.bulk.clear')) ?></button>
+      <?php if (\App\Enums\Role::isManager($me['role'] ?? '')): ?>
       <span class="w-px h-5 bg-white/15" aria-hidden="true"></span>
       <button type="button" data-bulk-submit="delete" class="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-md border border-alert-400/60 text-[12px] font-medium text-alert-400 hover:bg-alert-600 hover:border-alert-600 hover:text-white transition"><?= th_icon('trash', 'w-3.5 h-3.5') ?><?= esc(lang('Tickets.bulk.delete')) ?></button>
+      <?php endif ?>
     </div>
 
     <?php // Table semantics (WCAG 1.3.1) on the flex layout: role="table" / "row" / "columnheader" / "cell".

@@ -49,6 +49,28 @@ reads `X.Y.Z` and `docker/.env.example` pins `TICKETHUB_VERSION=X.Y`.
    shows a pass. Have your relay pass every `Authentication-Results` header,
    in order, as a list. Mail from requesters is unaffected.
 
+   **Everyone upgrading past 1.2.2 (the December 2026 security fixes):**
+   run the migrations as usual (they add two audit columns and one token
+   column). Then check:
+   - **Inbound email.** Name your **Trusted mail server** for IMAP and for
+     the webhook if you have not. Without it, Cc addresses on incoming mail
+     are no longer copied onto tickets.
+   - **API tokens** made before now keep their expiry (or none), but stop
+     working when their person's role changes. Integrations that update
+     users through `PATCH /api/users/{id}` need an Administrator token.
+   - **SSO.** A saved OIDC or SAML setup keeps its "Create an account on
+     first sign-in" choice. LDAP keeps its saved encryption; one saved as
+     "None" now warns each time it is saved with LDAP sign-in on.
+   - **Knowledge base** articles that show images from other sites now show
+     their alt text instead. Upload the image to an article or ticket, or
+     link to it.
+   - **Docker:** if you set `APP_PROXY_IPS` yourself nothing changes.
+     Otherwise the app trusts forwarded addresses only from the networks
+     its container is on, which is where Caddy is.
+   - People who stayed signed in for more than seven days sign in again
+     once, and agents see Delete only if they are supervisors or
+     administrators.
+
    **Everyone coming from 1.1:** the 1.2 migrations add foreign keys and
    move every table to `utf8mb4_unicode_ci`, which rebuilds each table. Back
    up first (step 1) and allow time on a large database. If your `.env` sets

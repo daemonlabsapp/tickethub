@@ -98,16 +98,18 @@ final class ApiResourcesTest extends FeatureTestCase
         $this->assertSame(1, (int) $row['must_change_password']);
     }
 
-    public function testAgentsMayOnlyEditRequesterContactDetails(): void
+    public function testOnlyAdministratorsEditUsers(): void
     {
-        $this->assertApiError($this->apiJson($this->requester)->patch('api/users/7', ['phone' => '1']), 403, 'Only agents can update users');
+        // As in the web UI, where only Administrators edit people.
+        $this->assertApiError($this->apiJson($this->requester)->patch('api/users/7', ['phone' => '1']), 403, 'Only an Administrator token can update users');
+        $this->assertApiError($this->apiJson($this->agent)->patch('api/users/7', ['phone' => '1']), 403, 'Only an Administrator token can update users');
 
-        $ok = $this->apiJson($this->agent)->patch('api/users/7', ['phone' => '+1 416 555 0000', 'title' => 'Controller']);
+        $ok = $this->apiJson($this->admin)->patch('api/users/7', ['phone' => '+1 416 555 0000', 'title' => 'Controller']);
         $ok->assertStatus(200);
         $this->assertSame(['+1 416 555 0000', 'Controller'], [$this->body($ok)['phone'], $this->body($ok)['title']]);
 
-        $this->assertApiError($this->apiJson($this->agent)->patch('api/users/7', ['role' => 'Administrator']), 403, 'Only an Administrator token can change role');
-        $this->assertApiError($this->apiJson($this->agent)->patch('api/users/3', ['title' => 'Boss']), 403, 'Only an Administrator token can change agents');
+        $this->assertApiError($this->apiJson($this->agent)->patch('api/users/7', ['role' => 'Administrator']), 403, 'Only an Administrator token can update users');
+        $this->assertApiError($this->apiJson($this->agent)->patch('api/users/3', ['title' => 'Boss']), 403, 'Only an Administrator token can update users');
         $this->assertSame('Requester', $this->userByEmail('jordan.whitfield@tickethub.co')['role']);
         $this->assertSame('Network Engineer', $this->userByEmail('priya.raman@tickethub.co')['title']);
     }
@@ -148,8 +150,9 @@ final class ApiResourcesTest extends FeatureTestCase
         $created->assertStatus(201);
         $org = $this->body($created);
         $this->assertSame('tickethub.co', $org['domain']);
-        $users = $this->db->table('users')->countAllResults();
-        $this->assertSame($users, $org['auto_assigned'], 'everyone @tickethub.co joins');
+        // Requesters only: staff with a company address are not its customers.
+        $users = $this->db->table('users')->where('role', 'Requester')->countAllResults();
+        $this->assertSame($users, $org['auto_assigned'], 'every requester @tickethub.co joins');
         $this->assertSame($users, $org['members']);
 
         $this->assertApiError($this->apiJson($this->admin)->post('api/organizations', ['name' => 'TicketHub Inc']), 422, 'An organization with that name already exists');

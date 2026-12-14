@@ -158,7 +158,7 @@ $anySsoOn = ($settings['azure_enabled'] ?? '0') === '1' || $oidcOn || $ldapOn ||
           <?php endif ?>
         </div>
         <label class="sm:col-span-2 flex items-center gap-2.5 rounded-lg border border-line bg-canvas p-3 cursor-pointer">
-          <input type="checkbox" name="oidc_autoprovision" value="1" <?= ($settings['oidc_autoprovision'] ?? '1') === '1' ? 'checked' : '' ?> class="<?= $check ?>">
+          <input type="checkbox" name="oidc_autoprovision" value="1" <?= ($settings['oidc_autoprovision'] ?? '0') === '1' ? 'checked' : '' ?> class="<?= $check ?>">
           <span class="text-[13px] font-medium text-ink"><?= lang('Admin.identity.autoprovision') ?></span>
           <span class="text-[12px] text-muted"><?= lang('Admin.identity.oidc.autoSub') ?></span>
         </label>
@@ -260,7 +260,7 @@ $anySsoOn = ($settings['azure_enabled'] ?? '0') === '1' || $oidcOn || $ldapOn ||
           <p class="<?= $hint ?>"><?= lang('Admin.identity.saml.domainsHint') ?></p>
         </div>
         <label class="sm:col-span-2 flex items-center gap-2.5 rounded-lg border border-line bg-canvas p-3 cursor-pointer">
-          <input type="checkbox" name="saml_autoprovision" value="1" <?= ($settings['saml_autoprovision'] ?? '1') === '1' ? 'checked' : '' ?> class="<?= $check ?>">
+          <input type="checkbox" name="saml_autoprovision" value="1" <?= ($settings['saml_autoprovision'] ?? '0') === '1' ? 'checked' : '' ?> class="<?= $check ?>">
           <span class="text-[13px] font-medium text-ink"><?= lang('Admin.identity.autoprovision') ?></span>
           <span class="text-[12px] text-muted"><?= lang('Admin.identity.saml.autoSub') ?></span>
         </label>
@@ -317,7 +317,7 @@ $anySsoOn = ($settings['azure_enabled'] ?? '0') === '1' || $oidcOn || $ldapOn ||
         <div class="grid grid-cols-[1fr_90px_130px] gap-2 sm:col-span-2">
           <label class="block"><span class="<?= $lbl ?>"><?= lang('Admin.identity.ldap.host') ?></span><input name="ldap_host" value="<?= $s('ldap_host') ?>" placeholder="dc01.corp.example.com" class="<?= $inputCls ?> font-mono text-[12px]"></label>
           <label class="block"><span class="<?= $lbl ?>"><?= lang('Admin.identity.ldap.port') ?></span><input name="ldap_port" value="<?= $s('ldap_port') ?>" placeholder="389" inputmode="numeric" class="<?= $inputCls ?> font-mono text-[12px]"></label>
-          <label class="block"><span class="<?= $lbl ?>"><?= lang('Admin.identity.ldap.encryption') ?></span><select name="ldap_encryption" class="<?= $inputCls ?>"><?php foreach (['none' => lang('Admin.identity.ldap.encNone'), 'starttls' => 'StartTLS', 'ldaps' => 'LDAPS (636)'] as $v => $l): ?><option value="<?= $v ?>" <?= ($settings['ldap_encryption'] ?? 'none') === $v ? 'selected' : '' ?>><?= $l ?></option><?php endforeach ?></select></label>
+          <label class="block"><span class="<?= $lbl ?>"><?= lang('Admin.identity.ldap.encryption') ?></span><select name="ldap_encryption" class="<?= $inputCls ?>"><?php foreach (['none' => lang('Admin.identity.ldap.encNone'), 'starttls' => 'StartTLS', 'ldaps' => 'LDAPS (636)'] as $v => $l): ?><option value="<?= $v ?>" <?= ($settings['ldap_encryption'] ?? 'starttls') === $v ? 'selected' : '' ?>><?= $l ?></option><?php endforeach ?></select></label>
         </div>
         <div>
           <label class="block"><span class="<?= $lbl ?>"><?= lang('Admin.identity.ldap.bindDn') ?></span>

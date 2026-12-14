@@ -41,7 +41,9 @@ class SecurityHeaders implements FilterInterface
             . $scripts
             . "style-src 'self' 'unsafe-inline'; "
             . "font-src 'self' data:; "
-            . "img-src 'self' data: blob: https:; "
+            // Only this site's images: the sanitizer and Markdown renderer keep
+            // no remote ones, and the policy enforces the same if one slips by.
+            . "img-src 'self' data: blob:; "
             . "connect-src 'self'; "
             . "object-src 'none'; "
             . "base-uri 'self'; "

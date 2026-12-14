@@ -30,6 +30,8 @@ $routes->group('', ['filter' => 'portalAuth'], static function ($routes) {
     $routes->post('account/security/enable', 'AccountController::securityEnable');
     $routes->post('account/security/recovery', 'AccountController::securityRecovery');
     $routes->post('account/security/disable', 'AccountController::securityDisable');
+    $routes->get('account/confirm', 'AccountController::confirm');
+    $routes->post('account/confirm', 'AccountController::confirmSubmit');
     $routes->get('account/notifications', 'AccountController::notifications');
     $routes->post('account/notifications', 'AccountController::saveNotifications');
 });

@@ -19,6 +19,11 @@ use CodeIgniter\HTTP\ResponseInterface;
  */
 class SessionEpoch implements FilterInterface
 {
+    /**
+     * Seconds a session may last from sign-in, whatever its activity.
+     */
+    public const MAX_AGE = 7 * 86400;
+
     public function before(RequestInterface $request, $arguments = null)
     {
         $session = session();
@@ -32,6 +37,17 @@ class SessionEpoch implements FilterInterface
             return null; // BaseController handles missing/deactivated users.
         }
         $current = (int) $row['session_epoch'];
+
+        // Absolute lifetime: however active, a session ends a week after the
+        // sign-in that made it. (The idle timeout is Config\Session.)
+        $loginAt = (int) $session->get('login_at');
+        if ($loginAt === 0) {
+            $session->set('login_at', time());
+        } elseif (time() - $loginAt > self::MAX_AGE) {
+            $session->destroy();
+
+            return redirect()->to('/login?signed_out=1');
+        }
 
         if (! $session->has('session_epoch')) {
             // Session minted by a path that does not record the epoch (e.g. a

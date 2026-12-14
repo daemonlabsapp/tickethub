@@ -767,19 +767,32 @@ function th_sanitize_html(string $html): string
     ];
     $allowedAttrs = ['a' => ['href', 'title'], 'img' => ['src', 'alt', 'title']];
 
-    $urlIsSafe = static function (string $url): bool {
+    $site      = strtolower((string) parse_url(base_url(), PHP_URL_HOST));
+    $urlIsSafe = static function (string $url, bool $image = false) use ($site): bool {
         // Normalise before checking: entities and control characters are how
-        // "javascript:" gets smuggled past naive filters.
-        $u = html_entity_decode($url, ENT_QUOTES | ENT_HTML5, 'UTF-8');
-        $u = preg_replace('/[\x00-\x20\x7F]/', '', $u) ?? '';
-        if ($u === '') {
+        // "javascript:" gets smuggled past naive filters. Spaces at either end
+        // are dropped (browsers ignore them); any other control character or
+        // whitespace inside the URL is refused rather than stripped.
+        $u = trim(html_entity_decode($url, ENT_QUOTES | ENT_HTML5, 'UTF-8'), " \t\n\r\f\v\0");
+        if ($u === '' || preg_match('/[\x00-\x1F\x7F]/', $u)) {
+            return false;
+        }
+        // "//host" (and "/\host", which browsers read the same way) leaves the
+        // site while looking relative.
+        if (preg_match('#^[/\\\\]{2}#', $u)) {
             return false;
         }
         if (! preg_match('#^([a-z][a-z0-9+.\-]*):#i', $u, $m)) {
-            return true; // relative URL
+            return true; // relative URL: this site
+        }
+        $scheme = strtolower($m[1]);
+        if ($image) {
+            // Images load by themselves for every reader, so only this site's:
+            // a remote one would log each reader's IP address and browser.
+            return in_array($scheme, ['http', 'https'], true) && strtolower((string) parse_url($u, PHP_URL_HOST)) === $site;
         }
 
-        return in_array(strtolower($m[1]), ['http', 'https', 'mailto'], true);
+        return in_array($scheme, ['http', 'https', 'mailto'], true);
     };
 
     $prev = libxml_use_internal_errors(true);
@@ -814,6 +827,17 @@ function th_sanitize_html(string $html): string
                     continue;
                 }
 
+                if ($tag === 'img' && ! $urlIsSafe($child->getAttribute('src'), true)) {
+                    // An image from elsewhere (or none): its alt text stays.
+                    $alt = trim($child->getAttribute('alt'));
+                    if ($alt !== '') {
+                        $child->parentNode->insertBefore($child->ownerDocument->createTextNode($alt), $child);
+                    }
+                    $child->parentNode->removeChild($child);
+
+                    continue;
+                }
+
                 foreach (iterator_to_array($child->attributes) as $attr) {
                     $name = strtolower($attr->nodeName);
                     if (! in_array($name, $allowedAttrs[$tag] ?? [], true)) {
@@ -821,7 +845,7 @@ function th_sanitize_html(string $html): string
 
                         continue;
                     }
-                    if (in_array($name, ['href', 'src'], true) && ! $urlIsSafe($attr->nodeValue ?? '')) {
+                    if ($name === 'href' && ! $urlIsSafe($attr->nodeValue ?? '')) {
                         $child->setAttribute($name, '#');
                     }
                 }
@@ -911,6 +935,17 @@ function th_kb_suggest(array $articles, string $q, int $limit = 3): array
  * status ("Status changed…", "Waiting on…"). The rest (assignments, routing,
  * escalations, automations, merges) is internal working detail.
  */
+/**
+ * A search term for the query builder's like(): its wildcards (% and _, and
+ * the escape character !) are matched literally. The builder appends
+ * ESCAPE '!' but leaves the term itself alone, so "50%" or "a_b" typed
+ * into a search box would otherwise act as patterns.
+ */
+function th_like(string $s): string
+{
+    return str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $s);
+}
+
 function th_requester_visible(array $m): bool
 {
     return match ($m['kind'] ?? '') {
@@ -1006,6 +1041,7 @@ function th_outbound_resolve(string $url, ?string &$error = null): ?array
     }
 
     $allowPrivate = Settings::get('outbound_allow_private') === '1';
+    $private      = false;
 
     foreach ($ips as $ip) {
         // Compare bytes, not text: an IPv6 literal can spell the same address
@@ -1023,9 +1059,10 @@ function th_outbound_resolve(string $url, ?string &$error = null): ?array
 
             return null;
         }
+        $private = $private || $public === false;
     }
 
-    return ['host' => $host, 'port' => $port, 'ip' => $ips[0]];
+    return ['host' => $host, 'port' => $port, 'ip' => $ips[0], 'private' => $private];
 }
 
 /**
@@ -1126,7 +1163,7 @@ function th_outbound_post(string $url, string $body, array $headers, int $timeou
     $err    = $ok === false ? curl_error($ch) : null;
     curl_close($ch);
 
-    return ['status' => $status, 'body' => $buffer, 'error' => $err];
+    return ['status' => $status, 'body' => $buffer, 'error' => $err, 'private' => $target['private']];
 }
 
 /**
@@ -1601,6 +1638,9 @@ function th_markdown(string $md): string
     if (strlen($md) > TH_MD_MAX_BYTES) {
         return '<p>' . nl2br(esc($md), false) . '</p>';
     }
+    // \x1A<n>\x1A marks a fragment the renderer set aside; one typed in the
+    // text could splice a stored fragment into the middle of another.
+    $md = str_replace("\x1A", '', $md);
 
     return th_sanitize_html(th_markdown_render($md, 0));
 }
@@ -1628,7 +1668,11 @@ function th_markdown_render(string $md, int $depth): string
 
     $urlOk = static function (string $url, bool $image): bool {
         $u = html_entity_decode($url, ENT_QUOTES | ENT_HTML5, 'UTF-8');
-        $u = preg_replace('/[\x00-\x20\x7F]/', '', $u) ?? '';
+        // A URL with a control character or a stash marker in it is refused,
+        // not cleaned up: stripping first is how one slips past the check.
+        if (preg_match('/[\x00-\x20\x7F]/', $u)) {
+            return false;
+        }
         if ($image) {
             $base = rtrim(base_url(), '/');
             if (str_starts_with($u, $base . '/files/')) {

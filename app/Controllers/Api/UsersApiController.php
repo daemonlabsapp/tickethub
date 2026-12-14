@@ -27,7 +27,7 @@ class UsersApiController extends ApiController
         }
         $q = trim((string) $this->request->getGet('q'));
         if ($q !== '') {
-            $b->groupStart()->like('name', $q)->orLike('email', $q)->groupEnd();
+            $b->groupStart()->like('name', th_like($q))->orLike('email', th_like($q))->groupEnd();
         }
         $role = (string) $this->request->getGet('role');
         if ($role !== '') {
@@ -109,11 +109,9 @@ class UsersApiController extends ApiController
         if (! $u) {
             return $this->fail('User not found', 404);
         }
-        if (! $this->isAgent()) {
-            return $this->fail('Only agents can update users', 403);
-        }
-        if (! $this->isAdmin() && $u['role'] !== Role::Requester->value) {
-            return $this->fail('Only an Administrator token can change agents', 403);
+        // The same rule as the web UI, where only Administrators edit people.
+        if (! $this->isAdmin()) {
+            return $this->fail('Only an Administrator token can update users', 403);
         }
         $in = $this->json();
         if ($in === null) {
@@ -131,57 +129,45 @@ class UsersApiController extends ApiController
                 $upd[$k] = $v !== '' ? $v : null;
             }
         }
-        // Organization, like role and group, is an admin decision (the web UI
-        // only lets Administrators edit people), so check before applying it.
-        $adminOnly = array_intersect(array_keys($in), ['email', 'role', 'active', 'group_id', 'org_id']);
-        if ($adminOnly && ! $this->isAdmin()) {
-            return $this->fail('Only an Administrator token can change ' . implode(', ', $adminOnly), 403);
-        }
         if ($err = $this->applyOrg($upd, $in)) {
             return $err;
         }
 
-        $adminOnly = array_intersect(array_keys($in), ['email', 'role', 'active', 'group_id']);
-        if ($adminOnly && ! $this->isAdmin()) {
-            return $this->fail('Only an Administrator token can change ' . implode(', ', $adminOnly), 403);
+        if (array_key_exists('email', $in)) {
+            $email = Users::normalize((string) $in['email']);
+            if (! filter_var($email, FILTER_VALIDATE_EMAIL)) {
+                return $this->fail('email is not a valid address', 422);
+            }
+            if (Users::emailTaken($email, $id)) {
+                return $this->fail('That email is already registered', 422);
+            }
+            $upd['email'] = $email;
         }
-        if ($this->isAdmin()) {
-            if (array_key_exists('email', $in)) {
-                $email = Users::normalize((string) $in['email']);
-                if (! filter_var($email, FILTER_VALIDATE_EMAIL)) {
-                    return $this->fail('email is not a valid address', 422);
-                }
-                if (Users::emailTaken($email, $id)) {
-                    return $this->fail('That email is already registered', 422);
-                }
-                $upd['email'] = $email;
+        if (array_key_exists('role', $in)) {
+            if (! in_array($in['role'], self::ROLES, true)) {
+                return $this->fail('role must be one of ' . implode(', ', self::ROLES), 422);
             }
-            if (array_key_exists('role', $in)) {
-                if (! in_array($in['role'], self::ROLES, true)) {
-                    return $this->fail('role must be one of ' . implode(', ', self::ROLES), 422);
-                }
-                if ((int) $u['id'] === (int) $this->me['id'] && $in['role'] !== Role::Administrator->value) {
-                    return $this->fail('You cannot demote your own account', 422);
-                }
-                $upd['role'] = $in['role'];
+            if ((int) $u['id'] === (int) $this->me['id'] && $in['role'] !== Role::Administrator->value) {
+                return $this->fail('You cannot demote your own account', 422);
             }
-            if (array_key_exists('active', $in)) {
-                $active = filter_var($in['active'], FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
-                if ($active === null) {
-                    return $this->fail('active must be true or false', 422);
-                }
-                if (! $active && (int) $u['id'] === (int) $this->me['id']) {
-                    return $this->fail('You cannot deactivate your own account', 422);
-                }
-                $upd['active'] = $active ? 1 : 0;
+            $upd['role'] = $in['role'];
+        }
+        if (array_key_exists('active', $in)) {
+            $active = filter_var($in['active'], FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
+            if ($active === null) {
+                return $this->fail('active must be true or false', 422);
             }
-            if (array_key_exists('group_id', $in)) {
-                $gid = $in['group_id'] === null || $in['group_id'] === '' ? null : (int) $in['group_id'];
-                if ($gid && ! $this->db->table('groups')->where('id', $gid)->countAllResults()) {
-                    return $this->fail('group_id does not match a group', 422);
-                }
-                $upd['group_id'] = $gid;
+            if (! $active && (int) $u['id'] === (int) $this->me['id']) {
+                return $this->fail('You cannot deactivate your own account', 422);
             }
+            $upd['active'] = $active ? 1 : 0;
+        }
+        if (array_key_exists('group_id', $in)) {
+            $gid = $in['group_id'] === null || $in['group_id'] === '' ? null : (int) $in['group_id'];
+            if ($gid && ! $this->db->table('groups')->where('id', $gid)->countAllResults()) {
+                return $this->fail('group_id does not match a group', 422);
+            }
+            $upd['group_id'] = $gid;
         }
         if (! $upd) {
             return $this->fail('Nothing to change', 422);

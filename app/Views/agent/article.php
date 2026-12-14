@@ -20,7 +20,7 @@
             <?= csrf_field() ?><?= th_btn(esc(lang('Common.btn.delete')), 'type="submit"', 'danger', 'trash') ?></form>
         </div>
       </div>
-      <div class="prose-kb mt-4 text-[14px]"><?= $a['body'] ?></div>
+      <div class="prose-kb mt-4 text-[14px]"><?= th_sanitize_html((string) $a['body']) /* sanitised on save too; again here so no other writer can slip markup in */ ?></div>
       <?php if ($tags): ?><div class="flex flex-wrap gap-1.5 mt-6"><?= implode('', array_map('th_tag_pill', $tags)) ?></div><?php endif ?>
       <div class="mt-6 pt-4 border-t border-line flex flex-wrap items-center gap-3">
         <span class="text-[13px] text-muted"><?= lang('Kb.article.solved') ?></span>

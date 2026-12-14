@@ -8,6 +8,7 @@ use App\Libraries\Audit;
 use App\Libraries\Ldap;
 use App\Libraries\Oidc;
 use App\Libraries\Saml;
+use App\Libraries\SecurityNotice;
 use App\Libraries\Settings;
 use App\Libraries\Users;
 use CodeIgniter\HTTP\IncomingRequest;
@@ -92,6 +93,7 @@ class IdentityController extends AdminBaseController
         // means a lost or stolen phone, so every one of them signs in fresh.
         Users::signOutEverywhere($id);
         Audit::log('2fa.reset_by_admin', $u['email'] . ' by ' . $this->me['email'], $id);
+        SecurityNotice::send((string) $u['email'], (string) ($u['name'] ?? ''), SecurityNotice::MFA_RESET);
         $this->toast(lang('Admin.msg.identity.mfaReset', [$u['name']]));
 
         return redirect()->to(self::TAB);
@@ -126,6 +128,7 @@ class IdentityController extends AdminBaseController
         }
         Audit::log('settings.oidc', $issuer !== '' ? $issuer : '(cleared)');
         $this->toast(lang('Admin.msg.sso.saved'));
+        $this->warnOpenSignUp('oidc');
 
         return redirect()->to(self::TAB);
     }
@@ -156,9 +159,9 @@ class IdentityController extends AdminBaseController
     public function saveLdap(): RedirectResponse
     {
         $p   = $this->request->getPost();
-        $enc = (string) ($p['ldap_encryption'] ?? 'none');
+        $enc = (string) ($p['ldap_encryption'] ?? 'starttls');
         if (! in_array($enc, ['none', 'starttls', 'ldaps'], true)) {
-            $enc = 'none';
+            $enc = 'starttls';
         }
         $port   = (int) ($p['ldap_port'] ?? 0);
         $filter = trim((string) ($p['ldap_user_filter'] ?? ''));
@@ -187,7 +190,13 @@ class IdentityController extends AdminBaseController
             'ldap_create_users'   => isset($p['ldap_create_users']) ? '1' : '0',
         ], ['ldap_bind_password']);
         Audit::log('settings.ldap', trim((string) ($p['ldap_host'] ?? '')) ?: '(cleared)');
-        $this->toast(Ldap::available() ? lang('Admin.msg.identity.ldapSaved') : lang('Admin.msg.identity.ldapSavedNoExt'), Ldap::available() ? 'ok' : 'warn');
+        if ($enc === 'none' && isset($p['ldap_enabled'])) {
+            // Allowed (a lab, or a link already encrypted another way), but said plainly.
+            Audit::log('admin.ldap_unencrypted', (string) ($p['ldap_host'] ?? ''));
+            $this->toast(lang('Admin.msg.identity.ldapClear'), 'warn');
+        } else {
+            $this->toast(Ldap::available() ? lang('Admin.msg.identity.ldapSaved') : lang('Admin.msg.identity.ldapSavedNoExt'), Ldap::available() ? 'ok' : 'warn');
+        }
 
         return redirect()->to(self::TAB);
     }
@@ -227,8 +236,23 @@ class IdentityController extends AdminBaseController
         if (Saml::available()) {
             $this->toast(lang('Admin.msg.identity.samlSaved'));
         }
+        $this->warnOpenSignUp('saml');
 
         return redirect()->to(self::TAB);
+    }
+
+    /**
+     * Creating accounts on first sign-in with no allowed domains lets anyone
+     * the identity provider knows in: with a public one (Google, a personal
+     * Microsoft account) that is anyone at all. Allowed, but said plainly.
+     */
+    private function warnOpenSignUp(string $provider): void
+    {
+        if (Settings::get($provider . '_enabled') === '1' && Settings::get($provider . '_autoprovision') === '1'
+            && trim(Settings::get($provider . '_allowed_domains')) === '') {
+            Audit::log('settings.' . $provider . '_open_signup');
+            $this->toast(lang('Admin.msg.identity.openSignUp'), 'warn');
+        }
     }
 
     /**

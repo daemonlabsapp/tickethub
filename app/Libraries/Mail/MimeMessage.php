@@ -21,6 +21,11 @@ final class MimeMessage
     public const MAX_PARTS = 100;
 
     /**
+     * Bytes of HTML a body is converted from; the rest is dropped.
+     */
+    public const HTML_MAX = 262144;
+
+    /**
      * @var list<array{0: string, 1: string}> [lower-case name, unfolded raw value], in message order
      */
     public array $headers = [];
@@ -109,25 +114,96 @@ final class MimeMessage
      */
     public static function parseAddress(string $raw): array
     {
-        $raw = self::oneLine($raw);
-        if (preg_match('/^(.*?)<\s*([^<>\s]+@[^<>\s]+?)\s*>/', $raw, $m)) {
-            $name = trim(self::decodeWords(trim($m[1])));
-            if (strlen($name) >= 2 && $name[0] === '"' && str_ends_with($name, '"')) {
-                $name = stripcslashes(substr($name, 1, -1));
-            }
+        $none = ['email' => '', 'name' => ''];
+        $raw  = self::oneLine($raw);
 
-            return ['email' => strtolower($m[2]), 'name' => self::oneLine($name)];
+        // Read the header the way RFC 5322 does: a "quoted string" and a
+        // (comment) are display text even when they hold something that looks
+        // like <an@address>. Matching a pattern over the raw text instead let
+        // `From: "<agent@company.com>" <attacker@evil.example>` pass as the agent.
+        $angles    = []; // addresses inside <...>
+        $plain     = ''; // text outside quotes, comments and <...>
+        $quoted    = ''; // display name written as a quoted string
+        $comment   = '';
+        $mailboxes = 1;
+        $len       = strlen($raw);
+
+        for ($i = 0; $i < $len; $i++) {
+            $c = $raw[$i];
+            if ($c === '"') {
+                for ($i++; $i < $len && $raw[$i] !== '"'; $i++) {
+                    if ($raw[$i] === '\\' && $i + 1 < $len) {
+                        $i++;
+                    }
+                    $quoted .= $raw[$i];
+                }
+                $plain .= ' ';
+            } elseif ($c === '(') {
+                $depth = 1;
+                $text  = '';
+
+                for ($i++; $i < $len && $depth > 0; $i++) {
+                    if ($raw[$i] === '\\' && $i + 1 < $len) {
+                        $text .= $raw[++$i];
+
+                        continue;
+                    }
+                    $depth += $raw[$i] === '(' ? 1 : ($raw[$i] === ')' ? -1 : 0);
+                    if ($depth > 0) {
+                        $text .= $raw[$i];
+                    }
+                }
+                $i--;
+                $comment = $comment === '' ? $text : $comment;
+                $plain .= ' ';
+            } elseif ($c === '<') {
+                $end = strpos($raw, '>', $i);
+                if ($end === false) {
+                    return $none;
+                }
+                $angles[] = trim(substr($raw, $i + 1, $end - $i - 1));
+                $i        = $end;
+                $plain .= ' ';
+            } elseif ($c === ',') {
+                $mailboxes++;
+                $plain .= ' ';
+            } else {
+                $plain .= $c;
+            }
         }
-        if (preg_match('/([^\s<>",;:()]+@[^\s<>",;:()]+)/', $raw, $m)) {
+
+        // One mailbox only: a From with two addresses is ambiguous about who
+        // sent it, and no mail client writes one for a single person.
+        preg_match_all('/[^\s<>",;:()\[\]\\\\]+@[^\s<>",;:()\[\]\\\\]+/', $plain, $bare);
+        $bare = array_values(array_unique(array_map(static fn ($a) => strtolower(rtrim($a, '.')), $bare[0])));
+        if ($mailboxes > 1 || count($angles) > 1) {
+            return $none;
+        }
+        if (count($angles) === 1) {
+            $email = strtolower($angles[0]);
+            // "jo@x.com <jo@x.com>" is a common sloppy form; a different bare
+            // address beside the real one is not.
+            if (array_diff($bare, [$email]) !== []) {
+                return $none;
+            }
+            $name = trim(self::decodeWords(trim($quoted !== '' ? $quoted : (string) preg_replace('/[^\s<>",;:()\[\]\\\\]+@[^\s<>",;:()\[\]\\\\]+/', '', $plain))));
+        } elseif (count($bare) === 1) {
+            $email = $bare[0];
+            $name  = trim(self::decodeWords($quoted !== '' ? $quoted : $comment));
+        } else {
+            return $none;
+        }
+        if (! preg_match('/^[^\s<>",;:()\[\]\\\\@]+@[^\s<>",;:()\[\]\\\\@]+$/', $email)) {
+            return $none;
+        }
+        $name = self::oneLine($name);
+        // A display name that carries an address (or brackets) is only there
+        // to make the sender look like someone else: show the address instead.
+        if ($name !== '' && strpbrk($name, '@<>') !== false && strtolower($name) !== $email) {
             $name = '';
-            if (preg_match('/\(([^()]*)\)/', $raw, $c)) {
-                $name = self::oneLine(self::decodeWords($c[1]));
-            }
-
-            return ['email' => strtolower(rtrim($m[1], '.')), 'name' => $name];
         }
 
-        return ['email' => '', 'name' => ''];
+        return ['email' => $email, 'name' => $name];
     }
 
     // ------------------------------------------------------------ structure
@@ -525,7 +601,11 @@ final class MimeMessage
      */
     public static function htmlToText(string $html): string
     {
-        $html = (string) preg_replace('/<(style|script|head)\b[^>]*>.*?<\/\1>/is', '', $html);
+        // A ticket body needs no more than this; it also bounds the work below.
+        if (strlen($html) > self::HTML_MAX) {
+            $html = substr($html, 0, self::HTML_MAX);
+        }
+        $html = self::dropElements($html, ['style', 'script', 'head']);
         $html = (string) preg_replace('/<br\s*\/?>|<\/p>|<\/div>|<\/li>|<\/tr>|<\/h[1-6]>/i', "\n", $html);
         $text = html_entity_decode(strip_tags($html), ENT_QUOTES | ENT_HTML5, 'UTF-8');
         $text = (string) preg_replace("/[ \t\\x{00A0}]+/u", ' ', $text);
@@ -533,6 +613,54 @@ final class MimeMessage
         $text = (string) preg_replace("/\n{3,}/", "\n\n", $text);
 
         return trim($text);
+    }
+
+    /**
+     * $html without the named elements and what they hold, in one pass. A
+     * regular expression with a lazy .*? to the closing tag rescanned the rest
+     * of the text for every unclosed opening tag: quadratic, so a mail of
+     * many "<style>" stalled intake. An element left unclosed runs to the end.
+     *
+     * @param list<string> $tags lower case
+     */
+    public static function dropElements(string $html, array $tags): string
+    {
+        $out   = '';
+        $pos   = 0;
+        $lower = strtolower($html);
+        $len   = strlen($html);
+
+        while ($pos < $len) {
+            $lt = strpos($lower, '<', $pos);
+            if ($lt === false) {
+                break;
+            }
+            $hit = null;
+
+            foreach ($tags as $tag) {
+                $after = $lower[$lt + 1 + strlen($tag)] ?? '';
+                if ($lt + 1 + strlen($tag) <= $len && substr_compare($lower, $tag, $lt + 1, strlen($tag)) === 0
+                    && ($after === '' || (! ctype_alnum($after) && $after !== '-' && $after !== '_'))) {
+                    $hit = $tag;
+                    break;
+                }
+            }
+            if ($hit === null) {
+                $out .= substr($html, $pos, $lt + 1 - $pos);
+                $pos = $lt + 1;
+
+                continue;
+            }
+            $out .= substr($html, $pos, $lt - $pos);
+            $close = strpos($lower, '</' . $hit, $lt);
+            if ($close === false) {
+                return $out;
+            }
+            $gt  = strpos($lower, '>', $close);
+            $pos = $gt === false ? $len : $gt + 1;
+        }
+
+        return $out . substr($html, $pos);
     }
 
     private static function oneLine(string $s): string

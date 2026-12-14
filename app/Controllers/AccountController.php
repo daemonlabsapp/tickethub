@@ -9,7 +9,9 @@ use App\Libraries\Audit;
 use App\Libraries\KnownDevice;
 use App\Libraries\NotificationPrefs;
 use App\Libraries\PasswordFailures;
+use App\Libraries\SecurityNotice;
 use App\Libraries\Settings;
+use App\Libraries\StepUp;
 use App\Libraries\Totp;
 use CodeIgniter\HTTP\RedirectResponse;
 
@@ -20,7 +22,7 @@ class AccountController extends BaseController
      * only (it reaches every view), so the password hash, the 2FA secret and
      * recovery codes are read here, for this one account, when needed.
      */
-    private const ACCOUNT_COLUMNS = 'password_hash, totp_secret, totp_recovery, totp_enabled_at, auth_provider, must_change_password, notify_digest';
+    private const ACCOUNT_COLUMNS = 'id, password_hash, totp_secret, totp_last_step, totp_recovery, totp_enabled_at, auth_provider, must_change_password, notify_digest';
 
     /**
      * @var array<string, mixed>|null
@@ -69,18 +71,24 @@ class AccountController extends BaseController
         // stolen session cannot guess the current password without limit.
         // A browser known for the account has a cap of its own (KnownDevice).
         $device = KnownDevice::token($this->request, $this->me['email']);
-        if (PasswordFailures::locked($this->me['email'], $device)) {
+        if (! PasswordFailures::reserve($this->me['email'], $device)) {
             Audit::log('password.change_paused', $this->me['email']);
             $this->toast(self::passwordPausedMessage(), 'warn');
-        } elseif (! password_verify($current, (string) $this->account()['password_hash'])) {
-            PasswordFailures::record($this->me['email'], $device);
-            $this->toast(lang('Account.toast.wrongCurrent'), 'warn');
-        } elseif ($problem = self::passwordProblem($new, $this->me['email'])) {
+
+            return redirect()->back();
+        }
+        if (! password_verify($current, (string) $this->account()['password_hash'])) {
+            $this->toast(lang('Account.toast.wrongCurrent'), 'warn'); // counted by reserve()
+
+            return redirect()->back();
+        }
+        // The current password was right: this attempt is not a failure.
+        PasswordFailures::clear($this->me['email'], $device);
+        if ($problem = self::passwordProblem($new, $this->me['email'])) {
             $this->toast($problem, 'warn');
         } elseif ($new !== $confirm) {
             $this->toast(lang('Account.toast.mismatch'), 'warn');
         } else {
-            PasswordFailures::clear($this->me['email'], $device);
             $this->db->table('users')->where('id', $this->me['id'])->update([
                 'password_hash'        => password_hash($new, PASSWORD_DEFAULT),
                 'must_change_password' => 0,
@@ -91,6 +99,7 @@ class AccountController extends BaseController
             $this->bumpSessionEpoch();
             $this->db->table('password_resets')->where('email', $this->me['email'])->delete();
             Audit::log('password.changed', $this->me['email']);
+            SecurityNotice::send((string) $this->me['email'], (string) $this->me['name'], SecurityNotice::PASSWORD_CHANGED);
             $this->toast(lang('Account.toast.passwordChanged'));
 
             return redirect()->to($this->isAgentRole() ? '/app/dashboard' : '/portal');
@@ -198,6 +207,17 @@ class AccountController extends BaseController
 
             return redirect()->to('/account/security');
         }
+        // Turning two-factor on binds the account to an authenticator: a
+        // hijacked session must not be able to bind it to the attacker's and
+        // lock the owner out. The password, or (for directory and SSO
+        // accounts, which have none here) a sign-in within StepUp::WINDOW.
+        if ($this->hasLocalPassword() ? ! $this->confirmIdentity() : ! StepUp::recent()) {
+            if (! $this->hasLocalPassword()) {
+                $this->toast(lang('Account.confirm.signInAgain'), 'warn');
+            }
+
+            return redirect()->to('/account/security');
+        }
         if (! Totp::verify($secret, (string) $this->request->getPost('code'))) {
             $this->toast(lang('Account.toast.codeMismatch'), 'warn');
 
@@ -217,6 +237,7 @@ class AccountController extends BaseController
         $this->bumpSessionEpoch();
         $this->session->setFlashdata('recovery_codes', $codes);
         Audit::log('2fa.enabled', $this->me['email']);
+        SecurityNotice::send((string) $this->me['email'], (string) $this->me['name'], SecurityNotice::MFA_ENABLED);
         $this->toast(lang('Account.toast.mfaOn'));
 
         return redirect()->to('/account/security');
@@ -234,9 +255,47 @@ class AccountController extends BaseController
         $this->db->table('users')->where('id', $this->me['id'])->update(['totp_recovery' => json_encode(Totp::hashRecovery($codes))]);
         $this->session->setFlashdata('recovery_codes', $codes);
         Audit::log('2fa.recovery_regenerated', $this->me['email']);
+        SecurityNotice::send((string) $this->me['email'], (string) $this->me['name'], SecurityNotice::RECOVERY_CODES);
         $this->toast(lang('Account.toast.codesRegenerated'));
 
         return redirect()->to('/account/security');
+    }
+
+    /**
+     * GET account/confirm: prove it is you before a sensitive change (StepUp).
+     */
+    public function confirm(): string
+    {
+        return view('account/confirm', $this->accountShared(lang('Account.confirm.title')) + ['method' => $this->confirmMethod()]);
+    }
+
+    /**
+     * POST account/confirm: on success, back to the page that asked.
+     */
+    public function confirmSubmit(): RedirectResponse
+    {
+        if ($this->confirmMethod() === 'none' || ! $this->confirmIdentity()) {
+            return redirect()->to('/account/confirm');
+        }
+        $back = (string) $this->session->get('stepup_return');
+        $this->session->remove('stepup_return');
+        $this->toast(lang('Account.confirm.done'));
+
+        // A path on this site: "/x", never "//host" or "/\host".
+        return redirect()->to(preg_match('~^/(?![/\\\\])~', $back) ? $back : '/');
+    }
+
+    /**
+     * How this account confirms it is them: its password, else a code from
+     * its authenticator, else only by signing in again ('none').
+     */
+    private function confirmMethod(): string
+    {
+        if ($this->hasLocalPassword()) {
+            return 'password';
+        }
+
+        return ! empty($this->account()['totp_secret']) && $this->twoFactorOn() ? 'code' : 'none';
     }
 
     public function securityDisable(): RedirectResponse
@@ -251,6 +310,7 @@ class AccountController extends BaseController
             'totp_secret' => null, 'totp_enabled_at' => null, 'totp_recovery' => null,
         ]);
         Audit::log('2fa.disabled', $this->me['email']);
+        SecurityNotice::send((string) $this->me['email'], (string) $this->me['name'], SecurityNotice::MFA_DISABLED);
         $this->toast(self::mfaRequiredFor($this->me)
             ? lang('Account.toast.mfaOffRequired')
             : lang('Account.toast.mfaOff'), self::mfaRequiredFor($this->me) ? 'warn' : 'ok');
@@ -271,7 +331,7 @@ class AccountController extends BaseController
         }
         if ($this->hasLocalPassword()) {
             $device = KnownDevice::token($this->request, $this->me['email']);
-            if (PasswordFailures::locked($this->me['email'], $device)) {
+            if (! PasswordFailures::reserve($this->me['email'], $device)) {
                 Audit::log('2fa.confirm_paused', $this->me['email']);
                 $this->toast(self::passwordPausedMessage(), 'warn');
 
@@ -279,15 +339,19 @@ class AccountController extends BaseController
             }
             if (password_verify((string) $this->request->getPost('password'), (string) $this->account()['password_hash'])) {
                 PasswordFailures::clear($this->me['email'], $device);
+                StepUp::mark();
 
                 return true;
             }
-            PasswordFailures::record($this->me['email'], $device);
-            $this->toast(lang('Account.toast.wrongPassword'), 'warn');
+            $this->toast(lang('Account.toast.wrongPassword'), 'warn'); // counted by reserve()
 
             return false;
         }
-        if (Totp::verify(Totp::decryptSecret($this->account()['totp_secret']), (string) $this->request->getPost('code'))) {
+        // A code works once (as at sign-in): one seen over a shoulder or in a
+        // log cannot be replayed to turn two-factor off.
+        if (! empty($this->account()['totp_secret']) && Totp::verifyOnce($this->account(), (string) $this->request->getPost('code'))) {
+            StepUp::mark();
+
             return true;
         }
         $this->toast(lang('Account.toast.enterCode'), 'warn');

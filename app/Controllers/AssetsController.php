@@ -9,6 +9,7 @@ use App\Libraries\Audit;
 use App\Libraries\PdqConnect;
 use App\Libraries\Settings;
 use App\Libraries\TicketValues;
+use App\Libraries\UserDirectory;
 use App\Models\AssetModel;
 use CodeIgniter\HTTP\RedirectResponse;
 use CodeIgniter\HTTP\ResponseInterface;
@@ -62,7 +63,7 @@ class AssetsController extends BaseController
             'pdqConfigured'    => PdqConnect::configured(),
             'pdqLastSync'      => Settings::get('pdq_last_sync'),
             'pdqLastError'     => Settings::get('pdq_last_error'),
-            'assignablePeople' => $this->db->table('users')->where('active', 1)->orderBy('name')->get()->getResultArray(),
+            'assignablePeople' => $this->db->table('users')->select(implode(', ', UserDirectory::COLUMNS))->where('active', 1)->orderBy('name')->get()->getResultArray(),
             'canManage'        => $this->canManage(),
             'importOpen'       => $this->request->getUri()->getSegment(3) === 'import',
         ]);
@@ -236,7 +237,7 @@ class AssetsController extends BaseController
         // has no matching option and silently unassigns on save.
         return view('agent/_asset_edit', [
             'a'      => $a,
-            'people' => $this->db->table('users')->where('active', 1)->orderBy('name')->get()->getResultArray(),
+            'people' => $this->db->table('users')->select(implode(', ', UserDirectory::COLUMNS))->where('active', 1)->orderBy('name')->get()->getResultArray(),
         ]);
     }
 
@@ -308,7 +309,7 @@ class AssetsController extends BaseController
         }
 
         $q      = mb_strtolower(trim((string) $this->request->getGet('q')));
-        $people = $this->db->table('users')->where('active', 1)->orderBy('name')->get()->getResultArray();
+        $people = $this->db->table('users')->select(implode(', ', UserDirectory::COLUMNS))->where('active', 1)->orderBy('name')->get()->getResultArray();
 
         // How much kit each person already holds, for context in the list.
         $held = [];
@@ -365,7 +366,7 @@ class AssetsController extends BaseController
 
         $user = null;
         if ($userId !== null) {
-            $user = $this->db->table('users')->where('id', $userId)->where('active', 1)->get()->getRowArray();
+            $user = $this->db->table('users')->select(implode(', ', UserDirectory::COLUMNS))->where('id', $userId)->where('active', 1)->get()->getRowArray();
             if (! $user) {
                 $this->toast(lang('Assets.toast.unavailable'), 'warn');
 

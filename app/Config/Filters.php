@@ -11,6 +11,7 @@ use App\Filters\MustChangePassword;
 use App\Filters\PortalAuth;
 use App\Filters\SecurityHeaders;
 use App\Filters\SessionEpoch;
+use App\Filters\StepUp;
 use CodeIgniter\Config\Filters as BaseFilters;
 use CodeIgniter\Filters\Cors;
 use CodeIgniter\Filters\CSRF;
@@ -40,6 +41,7 @@ class Filters extends BaseFilters
         'apiAuth'       => ApiAuth::class,
         'mustChangePw'  => MustChangePassword::class,
         'sessionEpoch'  => SessionEpoch::class,
+        'stepUp'        => StepUp::class,
         'locale'        => Locale::class,
         'mfaRequired'   => MfaRequired::class,
         'appHeaders'    => SecurityHeaders::class,
@@ -140,5 +142,11 @@ class Filters extends BaseFilters
      *
      * @var array<string, array<string, list<string>>>
      */
-    public array $filters = [];
+    public array $filters = [
+        // Sensitive admin changes need a recent password (App\Libraries\StepUp).
+        'stepUp' => ['before' => [
+            'app/admin/identity/*', 'app/admin/sso', 'app/admin/tokens', 'app/admin/tokens/*',
+            'app/admin/agents', 'app/admin/agents/*', 'app/admin/people', 'app/admin/people/*',
+        ]],
+    ];
 }

@@ -19,7 +19,7 @@ class KnowledgeController extends BaseController
         if ($q !== '') {
             // Search narrows the list; the category rail keeps counting the full set.
             $b = $this->db->table('articles')->orderBy('updated_at', 'DESC')
-                ->groupStart()->like('title', $q)->orLike('body', $q)->orLike('tags', $q)->groupEnd();
+                ->groupStart()->like('title', th_like($q))->orLike('body', th_like($q))->orLike('tags', th_like($q))->groupEnd();
             $articles = $b->get()->getResultArray();
         }
 

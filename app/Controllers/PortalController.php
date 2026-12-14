@@ -155,6 +155,11 @@ class PortalController extends CatalogController
 
             return redirect()->back();
         }
+        if (TicketIntake::bodyTooLong((string) $p['body'])) {
+            $this->toast(lang('Common.upload.bodyTooLong'), 'warn');
+
+            return redirect()->back()->withInput();
+        }
 
         // Enforce required portal custom fields.
         foreach ($this->db->table('ticket_fields')->where('portal', 1)->where('required', 1)->get()->getResultArray() as $f) {
@@ -239,6 +244,11 @@ class PortalController extends CatalogController
 
             return redirect()->to('/portal/tickets/' . $code);
         }
+        if (TicketIntake::bodyTooLong($body)) {
+            $this->toast(lang('Common.upload.bodyTooLong'), 'warn');
+
+            return redirect()->back()->withInput();
+        }
         $atts = $this->storeUploads();
         if ($body === '' && ! $atts) {
             $this->toast(lang('Portal.toast.writeFirst'), 'warn');
@@ -277,27 +287,39 @@ class PortalController extends CatalogController
         $score   = (int) $this->request->getPost('score');
         $comment = trim((string) $this->request->getPost('comment'));
 
-        // The rating is the requester's own say; a colleague who can see the
-        // ticket through organization sharing does not get a vote.
-        if ($t && $this->viewingAsColleague($t)) {
+        // The rating is the requester's own say: not a colleague who can see
+        // the ticket through organization sharing, and not an agent looking
+        // at it through the portal.
+        if ($t && ! TicketAccess::isRequester($this->me, $t)) {
             $this->toast(lang('Portal.toast.rateOwnOnly'), 'warn');
 
             return redirect()->to('/portal/tickets/' . $code);
         }
 
         // A second pass carries only the comment: the stars are recorded first,
-        // then a low score is asked why. Never overwrite a score with nothing.
+        // then a low score is asked why. Same rules as the emailed link: one
+        // comment, within seven days of the rating, never overwritten.
         if ($t && $comment !== '' && $t['csat_score'] !== null) {
-            $this->db->table('tickets')->where('id', $t['id'])
-                ->update(['csat_comment' => mb_substr($comment, 0, 2000)]);
-            $this->toast(lang('Portal.csat.commentThanks'));
+            if ($this->canComment($t)) {
+                $this->db->table('tickets')->where('id', $t['id'])->where('csat_comment', null)
+                    ->update(['csat_comment' => mb_substr($comment, 0, 2000)]);
+                $this->toast(lang('Portal.csat.commentThanks'));
+            } else {
+                $this->toast(lang('Portal.rate.alreadyRated'), 'warn');
+            }
 
             return redirect()->to('/portal/tickets/' . $code);
         }
 
+        // A score is given once: the first one stands, as on the emailed link.
         if ($t && $score >= 1 && $score <= 5 && ! th_is_open($t)) {
-            $this->db->table('tickets')->where('id', $t['id'])->update(['csat_score' => $score, 'csat_comment' => null]);
-            $this->toast(lang($score <= 3 ? 'Portal.csat.thanksLow' : 'Portal.csat.thanks'));
+            $this->db->table('tickets')->where('id', $t['id'])->where('csat_score', null)
+                ->update(['csat_score' => $score, 'csat_comment' => null, 'csat_rated_at' => date('Y-m-d H:i:s')]);
+            if ($this->db->affectedRows() > 0) {
+                $this->toast(lang($score <= 3 ? 'Portal.csat.thanksLow' : 'Portal.csat.thanks'));
+            } else {
+                $this->toast(lang('Portal.rate.alreadyRated'), 'warn');
+            }
         }
 
         return redirect()->to('/portal/tickets/' . $code);
@@ -333,7 +355,7 @@ class PortalController extends CatalogController
 
         // Tickets this person may see: their own, plus their organization's when shared.
         $tickets = TicketAccess::scope($this->db->table('tickets'), $this->me)
-            ->groupStart()->like('code', $q)->orLike('subject', $q)->groupEnd()
+            ->groupStart()->like('code', th_like($q))->orLike('subject', th_like($q))->groupEnd()
             ->orderBy('updated_at', 'DESC')->limit(3)->get()->getResultArray();
 
         $results = [

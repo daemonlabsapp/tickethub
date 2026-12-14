@@ -17,6 +17,13 @@ use CodeIgniter\HTTP\RedirectResponse;
 class IntegrationsController extends AdminBaseController
 {
     /**
+     * Days a new API token lasts when none is given, and at most.
+     */
+    private const TOKEN_DEFAULT_DAYS = 90;
+
+    private const TOKEN_MAX_DAYS = 365;
+
+    /**
      * Tab data: every API token with the person it acts as, and a token just
      * created (shown exactly once, straight after creation).
      */
@@ -110,26 +117,27 @@ class IntegrationsController extends AdminBaseController
             return redirect()->to('/app/admin/integrations');
         }
 
-        $expiresAt = null;
-        $days      = trim((string) $this->request->getPost('expires_days'));
-        if ($days !== '') {
-            if (! ctype_digit($days) || (int) $days < 1 || (int) $days > 3650) {
-                $this->toast(lang('Admin.msg.api.badExpiry'), 'warn');
+        // Every token expires: a forgotten one in a script or a leaked log
+        // stops working by itself. Blank means the default.
+        $days = trim((string) $this->request->getPost('expires_days'));
+        $days = $days === '' ? (string) self::TOKEN_DEFAULT_DAYS : $days;
+        if (! ctype_digit($days) || (int) $days < 1 || (int) $days > self::TOKEN_MAX_DAYS) {
+            $this->toast(lang('Admin.msg.api.badExpiry', [self::TOKEN_MAX_DAYS]), 'warn');
 
-                return redirect()->to('/app/admin/integrations');
-            }
-            $expiresAt = date('Y-m-d H:i:s', time() + (int) $days * 86400);
+            return redirect()->to('/app/admin/integrations');
         }
+        $expiresAt = date('Y-m-d H:i:s', time() + (int) $days * 86400);
 
         // Shown once. Only the hash is kept, so this is the single opportunity
         // to copy it — same contract as every other API token worth trusting.
         $token = bin2hex(random_bytes(24));
         $this->db->table('api_tokens')->insert([
-            'user_id'    => (int) $actsAs['id'],
-            'name'       => mb_substr($name, 0, 60),
-            'token_hash' => hash('sha256', $token),
-            'expires_at' => $expiresAt,
-            'created_at' => date('Y-m-d H:i:s'),
+            'user_id'     => (int) $actsAs['id'],
+            'issued_role' => $actsAs['role'],
+            'name'        => mb_substr($name, 0, 60),
+            'token_hash'  => hash('sha256', $token),
+            'expires_at'  => $expiresAt,
+            'created_at'  => date('Y-m-d H:i:s'),
         ]);
         Audit::log('admin.api_token_created', $name . ' (acts as ' . $actsAs['email'] . ($expiresAt ? ', expires ' . $expiresAt : '') . ')');
         $this->session->setFlashdata('new_api_token', $token);

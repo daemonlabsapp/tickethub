@@ -61,7 +61,8 @@ final class SsoCallbackTest extends FeatureTestCase
 
     private function enableOidc(array $extra = []): void
     {
-        foreach ($extra + ['oidc_enabled' => '1', 'oidc_issuer' => self::ISSUER, 'oidc_client_id' => self::CLIENT] as $k => $v) {
+        // Creating accounts on first sign-in is off by default; these tests turn it on unless they say otherwise.
+        foreach ($extra + ['oidc_enabled' => '1', 'oidc_issuer' => self::ISSUER, 'oidc_client_id' => self::CLIENT, 'oidc_autoprovision' => '1'] as $k => $v) {
             Settings::set($k, $v);
         }
         Settings::flush();

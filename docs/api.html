@@ -203,7 +203,7 @@
 <tr><td>Supervisor / Agent</td><td>Their own team's queue plus tickets assigned to them; can assign only within their team. Supervisors can approve and reject changes.</td></tr>
 </tbody>
 </table></div>
-<p>Tokens are shown once and stored hashed, can expire after a number of days, and can be revoked at any time. The audit log names the person a token acts as. The limit is <strong>120 requests per minute per token</strong>; beyond it you get <code>429</code> with a <code>Retry-After</code> header. API calls never receive a session cookie.</p>
+<p>Tokens are shown once and stored hashed, expire after a number of days (90 unless chosen, at most 365), stop working if their person's role changes, and can be revoked at any time. The audit log names the person a token acts as. The limit is <strong>120 requests per minute per token</strong>; beyond it you get <code>429</code> with a <code>Retry-After</code> header. API calls never receive a session cookie.</p>
 <pre><code>Authorization: Bearer &lt;token&gt;
 Content-Type: application/json</code></pre>
 
@@ -222,7 +222,7 @@ Content-Type: application/json</code></pre>
 <tbody>
 <tr><td>Me</td><td><code>GET /me</code></td></tr>
 <tr><td>Tickets</td><td><code>GET /tickets</code>, <code>POST /tickets</code>, <code>GET /tickets/{code}</code>, <code>PATCH /tickets/{code}</code>, <code>GET /tickets/{code}/messages</code>, <code>POST /tickets/{code}/reply</code></td></tr>
-<tr><td>Users</td><td><code>GET /users?q=&amp;role=&amp;org=</code>, <code>GET /users/{id}</code>, <code>POST /users</code> (admin; creates a requester), <code>PATCH /users/{id}</code></td></tr>
+<tr><td>Users</td><td><code>GET /users?q=&amp;role=&amp;org=</code>, <code>GET /users/{id}</code>, <code>POST /users</code> (admin; creates a requester), <code>PATCH /users/{id}</code> (admin)</td></tr>
 <tr><td>Organizations</td><td><code>GET /organizations</code>, <code>GET /organizations/{id}</code>, <code>POST /organizations</code> (admin), <code>PATCH /organizations/{id}</code> (admin)</td></tr>
 <tr><td>Knowledge base</td><td><code>GET /kb/articles</code>, <code>GET /kb/articles/{id}</code>, <code>POST /kb/articles</code>, <code>PATCH /kb/articles/{id}</code></td></tr>
 <tr><td>Assets</td><td><code>GET /assets</code>, <code>GET /assets/{id}</code>, <code>POST /assets</code>, <code>PATCH /assets/{id}</code></td></tr>
@@ -262,9 +262,11 @@ Content-Type: application/json
 X-TicketHub-Event: ticket.updated
 X-TicketHub-Delivery: 1234
 X-TicketHub-Signature: sha256=&lt;hex HMAC-SHA256 of the raw body, keyed with the endpoint secret&gt;
+X-TicketHub-Timestamp: 1790058000
+X-TicketHub-Signature-V2: sha256=&lt;hex HMAC-SHA256 of timestamp + "." + raw body&gt;
 
 {"event": "ticket.updated", "occurred_at": "…", "data": {"ticket": {"code": "INC-2107", "status": "Open", …}}}</code></pre>
-<p>Verify the signature before trusting a payload, for example in PHP: <code>hash_equals($header, 'sha256=' . hash_hmac('sha256', $rawBody, $secret))</code>. Use <code>X-TicketHub-Delivery</code> to de-duplicate retries. Answer with any 2xx within 5 seconds; anything else is retried after 1 min, 5 min, 30 min, 2 h and 12 h, and an endpoint that fails 20 times in a row is disabled (re-enable it from Admin).</p>
+<p>Verify the signature before trusting a payload. Prefer <code>X-TicketHub-Signature-V2</code>, which also covers the timestamp, and refuse a request whose timestamp is more than five minutes from your clock, so a captured request cannot be replayed later. In PHP: <code>abs(time() - (int) $ts) &lt;= 300 &amp;&amp; hash_equals($header, 'sha256=' . hash_hmac('sha256', $ts . '.' . $rawBody, $secret))</code>. <code>X-TicketHub-Signature</code> (the body alone) is still sent for existing receivers. When the target is on a private network, only the response status is stored, not its body. Use <code>X-TicketHub-Delivery</code> to de-duplicate retries. Answer with any 2xx within 5 seconds; anything else is retried after 1 min, 5 min, 30 min, 2 h and 12 h, and an endpoint that fails 20 times in a row is disabled (re-enable it from Admin).</p>
 <div class="table-wrap"><table>
 <thead><tr><th>Event</th><th>When</th></tr></thead>
 <tbody>

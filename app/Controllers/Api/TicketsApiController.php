@@ -109,6 +109,9 @@ class TicketsApiController extends ApiController
         if (empty($in['subject']) || empty($in['body'])) {
             return $this->fail('subject and body are required', 422);
         }
+        if (! is_string($in['body']) || TicketIntake::bodyTooLong($in['body'])) {
+            return $this->fail('body must be a string of at most ' . TicketIntake::BODY_MAX_BYTES . ' bytes', 422);
+        }
 
         $requesterId = (int) ($in['requester_id'] ?? 0);
         if ($requesterId && ! $this->db->table('users')->where('id', $requesterId)->where('active', 1)->countAllResults()) {
@@ -356,6 +359,9 @@ class TicketsApiController extends ApiController
         $body = trim((string) ($in['body'] ?? ''));
         if ($body === '') {
             return $this->fail('body is required', 422);
+        }
+        if (TicketIntake::bodyTooLong($body)) {
+            return $this->fail('body must be at most ' . TicketIntake::BODY_MAX_BYTES . ' bytes', 422);
         }
         $kind = ($in['kind'] ?? 'reply') === 'note' ? 'note' : 'reply';
         if ($kind === 'note' && ! $this->isAgent()) {

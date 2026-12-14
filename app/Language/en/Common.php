@@ -149,12 +149,14 @@ return [
 
     // Attachments (forms) and images pasted into the Markdown editor.
     'upload' => [
-        'tooMany'   => 'Only the first 10 files were kept',
-        'badType'   => 'Skipped {0} — file type not allowed',
-        'tooLarge'  => 'Skipped {0} — larger than 10 MB',
-        'noImage'   => 'No image received',
-        'imageType' => 'Only PNG, JPG, GIF or WebP images can be pasted',
-        'imageSize' => 'Images must be 5 MB or smaller',
+        'tooMany'     => 'Only the first 10 files were kept',
+        'badType'     => 'Skipped {0} — file type not allowed',
+        'tooLarge'    => 'Skipped {0} — larger than 10 MB',
+        'noImage'     => 'No image received',
+        'imageType'   => 'Only PNG, JPG, GIF or WebP images can be pasted',
+        'imageSize'   => 'Images must be 5 MB or smaller',
+        'bodyTooLong' => 'That message is too long. Attach long logs or text as a file instead.',
+        'inlineLimit' => 'This ticket has reached its limit of pasted images. Attach the file instead.',
     ],
 
     // Knowledge-base article votes (agent and portal).

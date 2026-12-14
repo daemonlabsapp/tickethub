@@ -81,6 +81,8 @@ class InboundEmailController extends BaseController
             return $this->response->setStatusCode(400)->setJSON(['error' => 'Invalid JSON body']);
         }
 
+        TicketIntake::takeRefusedAttachments(); // nothing left over from an earlier request
+
         // Optional attachments: [{ "name": "log.txt", "content": "<base64>" }, ...]
         // Decoded and written only once intake has accepted the sender.
         $stored = [];

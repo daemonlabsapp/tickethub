@@ -6,6 +6,7 @@ use App\Libraries\GraphMail;
 use App\Libraries\GraphToken;
 use App\Libraries\Http\PinnedCurlRequest;
 use App\Libraries\ImapMail;
+use App\Libraries\LockedThrottler;
 use App\Libraries\Mailer;
 use CodeIgniter\Config\BaseService;
 use CodeIgniter\HTTP\CURLRequest;
@@ -30,9 +31,19 @@ use CodeIgniter\HTTP\URI;
  */
 class Services extends BaseService
 {
+    /** Outgoing notification email (SMTP or Microsoft Graph). */
     /**
-     * Outgoing notification email (SMTP or Microsoft Graph).
+     * The throttler with atomic checks (App\Libraries\LockedThrottler).
      */
+    public static function throttler(bool $getShared = true): LockedThrottler
+    {
+        if ($getShared) {
+            return static::getSharedInstance('throttler');
+        }
+
+        return new LockedThrottler(service('cache'));
+    }
+
     public static function mailer(bool $getShared = true): Mailer
     {
         if ($getShared) {
