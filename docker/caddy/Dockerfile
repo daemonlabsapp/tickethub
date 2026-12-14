@@ -18,7 +18,7 @@ RUN GOOS=$TARGETOS GOARCH=$TARGETARCH xcaddy build "$CADDY_VERSION" \
     --with github.com/caddy-dns/azure@v0.6.0 \
     --with github.com/caddy-dns/route53@v1.6.2
 
-FROM caddy:2.11.9@sha256:4851e54a46b206517c574821bb5cc67f170d2156041e9fbc4c9193b45e84a75b
+FROM caddy:2.11.9@sha256:ba5419d52b77fc3e52d78418342ed27f009d9d36dbae790d12a5dfbbde1b4ab7
 COPY --from=build /usr/bin/caddy /usr/bin/caddy
 # Fails the build if the binary and the image disagree on the version.
 RUN caddy version | grep -qF "$CADDY_VERSION"
